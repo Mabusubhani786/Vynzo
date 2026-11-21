@@ -186,14 +186,14 @@ Vynzo
 └── User Account
     └── Workspace
         ├── Workspace Members
-        ├── Working Groups
-        │   └── Group Members
+        ├── Teams
+        │   └── Team Members
         ├── Invitations
         └── Projects
             ├── Project Overview
             ├── Project Members
-            ├── Project Groups
-            │   └── Group Memberships
+            ├── Project Teams
+            │   └── Team Memberships
             ├── Board
             │   ├── Columns
             │   └── Tasks
@@ -360,126 +360,130 @@ Projects organize related work within a workspace.
 -   Archived projects are clearly distinguished and do not appear as
     active work by default.
 
-## 5.5 Group and Team Management
+## 5.5 Team Management (Groups)
 
 ### Description
 
-Groups are working units within a workspace or project. They allow teams to organize people around a department, function, squad, delivery stream, or project responsibility. Group-based task management must make it possible to assign a task to a group while retaining clear individual accountability.
+Teams are working units within a workspace and project. They organize people around a department, function, squad, delivery stream, or project responsibility. **Every project must have at least one Team, and every task must belong to a Team.** Team-based task management keeps clear accountability while allowing optional individual assignment.
 
-### Group model
+### Team model
 
-- A workspace may contain reusable groups.
-- A project may use one or more workspace groups, and may optionally create project-specific groups where permitted.
-- A group has a name, optional description, membership, and active status.
-- A user may belong to multiple groups.
-- Group membership does not automatically grant access to every project. Project access must still be checked.
-- A group must belong to one workspace. A project-specific group must also be scoped to its parent project.
-- A group must not contain users who are not active members of its workspace.
-- Removing a user from a group must not silently delete tasks, comments, or historical activity created by that user.
+- A workspace may contain reusable teams.
+- **Every project must have at least one active Team.** Project creation must create or associate an initial Team before the project becomes usable.
+- A project may use one or more workspace teams, and may optionally create project-specific teams where permitted.
+- A team has a name, optional description, membership, and active status.
+- A user may belong to multiple teams.
+- Team membership does not automatically grant access to every project. Project access must still be checked.
+- A team must belong to one workspace. A project-specific team must also be scoped to its parent project.
+- A team must not contain users who are not active members of its workspace.
+- Removing a user from a team must not silently delete tasks, comments, or historical activity created by that user.
+- A project cannot remove/archive its last active Team while active tasks or active project state require it; the system must require a replacement Team or explicit project archive flow.
 
 ### Requirements
 
-- Authorized workspace users must be able to create, rename, archive, and manage groups.
-- Authorized users must be able to add or remove group members.
-- Users must be able to view groups they are permitted to see.
-- Project managers must be able to associate eligible groups with a project.
-- Project boards must support filtering tasks by group.
-- Task creation and editing must allow assignment to an eligible group.
-- A task may have one accountable group and, optionally, one individual assignee.
-- The interface must distinguish group ownership from individual assignment.
-- A group view must show the group's assigned tasks, subtasks, members, and progress.
-- Group membership changes must be reflected in access checks and live collaboration authorization.
-- Group ownership must not bypass project-level access restrictions.
+- Authorized workspace users must be able to create, rename, archive, and manage teams.
+- Authorized users must be able to add or remove team members.
+- Users must be able to view teams they are permitted to see.
+- Project managers must be able to associate eligible teams with a project and manage project teams.
+- Project creation must require/select an initial Team (or create a default Team).
+- Project boards must support filtering and grouping tasks by team.
+- **Task creation and editing must require assignment to an eligible Team.**
+- A task may have one accountable Team and, optionally, one individual assignee.
+- The interface must distinguish team ownership from individual assignment.
+- A team view must show the team's assigned tasks, subtasks, members, and progress.
+- Team membership changes must be reflected in access checks and live collaboration authorization.
+- Team ownership must not bypass project-level access restrictions.
 
-### Group roles
+### Team roles
 
-The MVP should keep group roles simple:
+The MVP should keep team roles simple:
 
-- **Group Lead:** Can coordinate group work and manage group task assignments within projects where the group is authorized.
-- **Group Member:** Can view group work and perform task actions allowed by their project permissions.
+- **Team Lead:** Can coordinate team work and manage team task assignments within projects where the team is authorized.
+- **Team Member:** Can view team work and perform task actions allowed by their project permissions.
 
-Group roles supplement, but do not replace, workspace and project permissions.
+Team roles supplement, but do not replace, workspace and project permissions.
 
 ### Acceptance criteria
 
-- An authorized user can create a group within a workspace.
-- An authorized user can add eligible workspace members to a group.
-- A project manager can associate a group with a project.
-- An eligible task can be assigned to a group.
-- Group members can see group work only when they also have access to the relevant project.
-- Removing a member from a group updates future access and assignment eligibility without deleting historical records.
+- An authorized user can create a team within a workspace.
+- An authorized user can add eligible workspace members to a team.
+- A project manager can associate a team with a project.
+- **Project creation creates/associates at least one Team.**
+- **A task cannot be created or saved without an eligible Team.**
+- Team members can see team work only when they also have access to the relevant project.
+- Removing a member from a team updates future access and assignment eligibility without deleting historical records.
 
-## 5.6 Group-Based Task Management and Subtasks
+## 5.6 Team-Based Task Management and Subtasks
 
 ### Description
 
-Vynzo must support work organized at both the project level and the group level. A project can contain multiple groups, and each group can own or contribute to tasks. A parent task can be decomposed into subtasks so that a larger deliverable can be distributed across a group or multiple individuals while retaining a single progress view.
+Vynzo must support work organized at both the project level and the team level. **Every project must have at least one Team, and every task must belong to exactly one Team.** A project can contain multiple teams, and each team owns tasks. A parent task can be decomposed into subtasks so that a larger deliverable can be distributed within or across eligible teams while retaining a single progress view.
 
 ### Task ownership model
 
 Each task must support:
 
 - **Project:** The project to which the task belongs.
-- **Group owner:** The group accountable for delivery, when applicable.
+- **Team owner:** The Team accountable for delivery (required).
 - **Individual assignee:** The person currently responsible for the next action, when applicable.
 - **Reporter:** The user who created the task.
 - **Parent task:** The parent task, if this task is a subtask.
 - **Status and priority:** The current workflow state and urgency.
 - **Position:** The task's order within its board column.
 
-A task may be assigned to a group without an individual assignee. A task may also have an individual assignee within a group. The product must clearly communicate who is accountable and who is doing the work.
+A task must be assigned to a Team. A task may also have an individual assignee within that Team context. The product must clearly communicate team accountability and individual responsibility.
 
 ### Subtask requirements
 
 - Authorized users must be able to create subtasks from a parent task.
 - A subtask must belong to the same project as its parent task.
 - A subtask must inherit the parent task's project access boundary.
-- A subtask may be assigned to an eligible group, an individual, or both.
+- A subtask must be assigned to an eligible Team (required), and may also have an individual assignee.
 - A parent task may contain multiple subtasks.
 - The MVP should support one level of subtasks. Deeper nesting may be introduced later only if it does not create confusing progress or permission behavior.
-- Each subtask must have its own title, status, priority, assignee, due date, and activity history as appropriate.
+- Each subtask must have its own title, status, priority, team, assignee, due date, and activity history as appropriate.
 - Users must be able to edit, move, complete, and delete subtasks subject to permissions.
 - A subtask must not be moved to another project independently of its parent.
 - The parent task must display subtask completion progress.
 - The system must show the number of completed and total subtasks.
 - The system must not automatically mark a parent task Done merely because all subtasks are complete unless the product explicitly enables that rule. For the MVP, completion should be suggested or reflected as a prompt, not silently applied.
 - Deleting a parent task must follow an explicit policy for its subtasks. The MVP should use a confirmation step and delete or archive the hierarchy consistently.
-- Group-level views must include both directly assigned tasks and relevant subtasks, without double-counting the same work.
+- Team-level views must include both directly assigned tasks and relevant subtasks, without double-counting the same work.
 
-### Group task views
+### Team task views
 
-Users with project access must be able to view group work through:
+Users with project access must be able to view team work through:
 
-- Group task list.
-- Group Kanban filter.
+- Team task list.
+- Team Kanban filter.
 - Tasks grouped by status.
 - Tasks grouped by assignee.
-- Unassigned group tasks.
-- Overdue group tasks.
+- Tasks with no individual assignee (but still owned by a Team).
+- Overdue team tasks.
 - Parent tasks with incomplete subtasks.
-- Group workload and completion summary.
+- Team workload and completion summary.
 
-### Group progress rules
+### Team progress rules
 
-- Group progress must be calculated from a clearly defined set of in-scope work items.
-- A task assigned to a group counts once in that group's workload.
-- A subtask assigned to a group counts once in that group's workload.
-- If a parent task is assigned to Group A and its subtasks are assigned to Group B, the system must not count the parent and all subtasks as equivalent independent deliverables in a single completion percentage.
-- The MVP should calculate group completion using the group's assigned leaf work items (tasks without subtasks, plus subtasks) and display parent tasks as context.
+- Team progress must be calculated from a clearly defined set of in-scope work items.
+- A task assigned to a team counts once in that team's workload.
+- A subtask assigned to a team counts once in that team's workload.
+- If a parent task is assigned to Team A and its subtasks are assigned to Team B, the system must not count the parent and all subtasks as equivalent independent deliverables in a single completion percentage.
+- The MVP should calculate team completion using the team's assigned leaf work items (tasks without subtasks, plus subtasks) and display parent tasks as context.
 - The interface must explain the denominator used for any progress percentage.
-- Unassigned tasks must be shown separately and must not be silently attributed to a group.
+- Every task has a Team owner; there are no team-unassigned tasks.
 
 ### Acceptance criteria
 
-- A project can have multiple participating groups.
-- A task can be assigned to a group and an individual.
-- A task can be assigned to a group without an individual.
+- **Every project has at least one Team.**
+- A project can have multiple participating teams.
+- **A task must be assigned to a Team and may also have an individual assignee.**
 - A parent task can have subtasks.
-- A subtask can be assigned to a different eligible group from the parent.
+- A subtask can be assigned to a different eligible Team from the parent (when permitted by policy).
 - A parent task displays accurate subtask completion counts.
-- Group views show assigned tasks and subtasks without duplicate counting.
+- Team views show assigned tasks and subtasks without duplicate counting.
 - Unauthorized users cannot access subtasks by guessing their identifiers.
-- Changes to a subtask update relevant parent and group progress views.
+- Changes to a subtask update relevant parent and team progress views.
 
 ## 5.7 Board and Column Management
 
@@ -529,6 +533,7 @@ Tasks represent units of work within a project board.
   Title           Yes        Short task name
   Description     No         Detailed context
   Column/status   Yes        Current workflow position
+  Team            Yes        Accountable Team (Group) in the project
   Priority        No         Low, Medium, High, Critical
   Assignee        No         Responsible project member
   Reporter        System     User who created the task
@@ -541,20 +546,17 @@ Tasks represent units of work within a project board.
 ### Requirements
 
 -   Authorized users must be able to create tasks.
--   A task must belong to a project and a board column.
+-   A task must belong to a project, a board column, and an eligible Team.
 -   The task creator must be recorded.
 -   Users with permission must be able to edit task fields.
--   Authorized users must be able to assign a task to an eligible
-    project member.
--   The system must validate that an assignee belongs to the relevant
-    project or workspace according to the access policy.
+-   Authorized users must be able to assign/reassign a task to an eligible Team.
+-   Authorized users must be able to assign a task to an eligible project member.
+-   The system must validate that the Team belongs to the project/workspace and the assignee is eligible.
 -   Users must be able to change task priority and due date.
 -   Authorized users must be able to delete tasks.
 -   The task detail view must show its key fields and discussion.
--   The system must preserve task history where required by the activity
-    policy.
--   The system must prevent access to tasks through unauthorized direct
-    requests.
+-   The system must preserve task history where required by the activity policy.
+-   The system must prevent access to tasks through unauthorized direct requests.
 
 ### Acceptance criteria
 
@@ -919,75 +921,65 @@ invitation permission.
 **Postcondition:** The invitee is an active workspace member with the
 intended role.
 
-## Flow 4 --- Create a Project and Open Its Board
+## Flow 4 --- Create a Project, Initial Team, and Open Its Board
 
 **Actor:** Workspace Owner, Admin, or authorized Project Manager
 
-**Precondition:** The actor has project-creation permission in the
-workspace.
+**Precondition:** The actor has project-creation permission in the workspace.
 
 **Main flow:**
 
 1.  Actor opens the workspace dashboard.
 2.  Actor selects Create Project.
-3.  Actor enters project name and optional description and dates.
-4.  Actor selects project visibility or membership settings where
-    available.
-5.  System validates the request.
+3.  Actor enters project name, optional description/dates, and initial Team name (or selects an existing eligible workspace Team).
+4.  Actor selects project visibility or membership settings where available.
+5.  System validates the request, including that the project will have at least one active Team.
 6.  System creates the project under the selected workspace.
-7.  System creates the project's primary board.
-8.  System creates the default workflow columns: To Do, In Progress,
-    Review, Done.
-9.  System assigns the creator the appropriate project management
-    access.
-10. System displays the project board or project overview.
-11. Actor can begin adding tasks.
+7.  System creates/associates the initial Team and project-team association.
+8.  System creates the project's primary board.
+9.  System creates the default workflow columns: To Do, In Progress, Review, Done.
+10. System assigns the creator the appropriate project management access.
+11. System displays the project board or project overview.
+12. Actor can begin adding tasks assigned to a Team.
 
 **Alternative flows:**
 
 -   Missing or invalid project name is rejected.
+-   Missing initial Team or invalid Team association is rejected.
 -   A user without project-creation permission is denied.
--   If board initialization fails, the system must avoid leaving a
-    project in a misleading partially initialized state; use an atomic
-    operation or a recoverable initialization state.
+-   If initialization fails, the system must avoid leaving a project in a misleading partially initialized state; use an atomic/recoverable operation.
 
-**Postcondition:** The project and its default board are available to
-authorized users.
+**Postcondition:** The project, its initial Team, and its default board are available to authorized users.
 
 ## Flow 5 --- Create and Assign a Task
 
 **Actor:** Authorized project member
 
-**Precondition:** The actor can access the project and create tasks.
+**Precondition:** The actor can access the project, the project has at least one eligible Team, and the actor can create tasks.
 
 **Main flow:**
 
 1.  Actor opens the project board.
 2.  Actor selects Add Task in a column.
 3.  Actor enters a title and optional description.
-4.  Actor selects priority, assignee, and due date if applicable.
-5.  System validates required fields and project membership of the
-    assignee.
-6.  System creates the task in the selected column.
+4.  Actor selects the required Team, and optional priority, assignee, and due date.
+5.  System validates required fields, Team eligibility/association, and project membership of the assignee.
+6.  System creates the task in the selected column with required Team ownership.
 7.  System records the creator and timestamps.
 8.  System records a task-created activity.
 9.  The board displays the new task.
-10. If an assignee was selected, the system creates a relevant
-    notification.
-11. Other authorized users viewing the board receive the task-created
-    event.
+10. If an assignee was selected, the system creates a relevant notification.
+11. Other authorized users viewing the board receive the task-created event.
 
 **Alternative flows:**
 
 -   A task title is required.
+-   A Team is required; missing/invalid/ineligible Team is rejected.
 -   An assignee outside the permitted project membership is rejected.
--   If the save fails, the interface communicates the error and does not
-    present the task as persisted.
--   If the user loses permission during the operation, the server
-    rejects the request.
+-   If the save fails, the interface communicates the error and does not present the task as persisted.
+-   If the user loses permission during the operation, the server rejects the request.
 
-**Postcondition:** The task exists in the selected column and is visible
-to authorized project members.
+**Postcondition:** The task exists in the selected column, belongs to an eligible Team, and is visible to authorized project members.
 
 ## Flow 6 --- Move and Reorder a Task
 
@@ -1221,6 +1213,7 @@ project.
 ### 7.2 Project rules
 
 -   Every project belongs to one workspace.
+-   **Every project must have at least one active Team.**
 -   Project access must be explicitly established through the applicable
     membership and visibility rules.
 -   A project cannot be moved across workspaces through an ordinary
@@ -1242,26 +1235,28 @@ project.
 
 -   Every task belongs to one project and one column within that
     project's board.
+-   **Every task must belong to exactly one eligible Team in the project.**
 -   Task title is required.
 -   Task creator and creation time are system-managed.
--   An assignee must be eligible to participate in the project.
+-   An assignee, if present, must be eligible to participate in the project.
 -   Task movement must preserve a valid column and position.
 -   A task update must not silently overwrite a newer update.
 -   Task deletion must be permission-checked and recorded according to
     the activity policy.
 
-### 7.5 Group and subtask rules
+### 7.5 Team and subtask rules
 
-- A group belongs to one workspace.
-- A project may use only groups belonging to its workspace.
-- Group membership does not automatically grant project access.
-- A group assignment is valid only when the group is associated with the task's project or otherwise authorized for that project.
-- An individual assignee must be an eligible member of the task's project and, when group assignment is used, must satisfy the product's group assignment policy.
-- A subtask belongs to the same project and board context as its parent.
+- A team belongs to one workspace.
+- A project may use only teams belonging to its workspace.
+- **Every project must have at least one active Team; every task must belong to exactly one eligible Team.**
+- Team membership does not automatically grant project access.
+- A task's Team assignment is valid only when the team is active and associated with the task's project.
+- An individual assignee must be an eligible member of the task's project and must satisfy the product's team assignment policy.
+- A subtask belongs to the same project and board context as its parent and must have an eligible Team.
 - The MVP supports one level of subtasks to keep progress and authorization rules predictable.
 - Parent task and subtask records must be updated or deleted consistently.
-- Group progress must use a documented counting rule and must avoid counting a parent and its child work as duplicate deliverables.
-- Historical attribution must remain available when a group or member is archived or removed.
+- Team progress must use a documented counting rule and must avoid counting a parent and its child work as duplicate deliverables.
+- Historical attribution must remain available when a team or member is archived or removed.
 
 ### 7.6 Comment rules
 
@@ -1300,6 +1295,9 @@ project.
 -   Invitation
 -   Project
 -   Project Membership
+-   Team (Group)
+-   Team Membership
+-   Project-Team Association
 -   Board
 -   Board Column
 -   Task
@@ -1314,27 +1312,27 @@ project.
 
 -   A user can belong to many workspaces.
 -   A workspace can have many users through workspace memberships.
--   A workspace can contain many projects.
+-   A workspace can contain many projects and teams.
 -   A project can have many project members.
+-   **A project must have at least one active Team.**
+-   A team can be associated with one or more projects according to workspace rules.
 -   A project has one primary board in the MVP.
 -   A board has many ordered columns.
 -   A column has many ordered tasks.
+-   **Every task belongs to exactly one Team and one project/column.**
 -   A task can have many comments and activity records.
 -   A user can receive many notifications.
 -   A task can have multiple labels.
 
 ### 8.3 Data integrity requirements
 
--   Required relationships must be enforced.
--   Deleting or archiving a parent resource must follow an explicit
-    lifecycle policy.
+-   Required relationships must be enforced, including required Team on Project and Task.
+-   Deleting or archiving a parent resource must follow an explicit lifecycle policy.
 -   Cross-workspace relationships must be rejected.
 -   Task ordering must remain valid after moves and deletions.
 -   Timestamps must be consistently stored and displayed.
--   Important mutations must be atomic where partial completion would
-    create inconsistent data.
--   Records used for authorization must be checked against the current
-    persisted membership state.
+-   Important mutations must be atomic where partial completion would create inconsistent data.
+-   Records used for authorization must be checked against the current persisted membership state.
 
 ------------------------------------------------------------------------
 
@@ -1560,13 +1558,13 @@ This section defines the system's logical architecture and design constraints. I
 
 The architecture must:
 
-- Keep workspace, project, group, board, task, and subtask responsibilities clearly separated.
+- Keep workspace, project, team, board, task, and subtask responsibilities clearly separated.
 - Enforce tenant and resource isolation consistently.
 - Support real-time collaboration without making live connections the source of truth.
-- Preserve data integrity during task moves, group assignments, and hierarchy changes.
+- Preserve data integrity during task moves, team assignments, and hierarchy changes.
 - Allow modules to evolve independently while keeping the MVP operationally simple.
 - Make authorization, validation, and business rules reusable across request types.
-- Support future growth in users, workspaces, projects, groups, tasks, and concurrent board sessions.
+- Support future growth in users, workspaces, projects, teams, tasks, and concurrent board sessions.
 - Make failures observable and recovery behavior explicit.
 
 ### 13.2 Recommended architectural style
@@ -1582,7 +1580,7 @@ Potential future extraction into separate services should be driven by real scal
 ```mermaid
 flowchart TB
     U1[Workspace Owner / Admin]
-    U2[Project Manager / Group Lead]
+    U2[Project Manager / Team Lead]
     U3[Member / Viewer]
     UI[Vynzo Web Application]
     API[Application Entry and Request Handling]
@@ -1631,7 +1629,7 @@ flowchart TB
 
     subgraph Domain[Domain Layer]
         WORK[Workspace and Membership]
-        GROUP[Group Management]
+        TEAM[Team Management]
         PROJECT[Project Management]
         BOARD[Board and Workflow]
         TASK[Task and Subtask Management]
@@ -1675,8 +1673,8 @@ flowchart TB
 |---|---|---|
 | Identity and Accounts | User identity, account state, sessions | Workspace-specific permissions |
 | Workspace | Workspace lifecycle, workspace membership, workspace roles | Task workflow rules |
-| Groups | Group lifecycle, group membership, group lead | Project task persistence |
-| Projects | Project lifecycle, project membership, project-group associations | Board ordering implementation |
+| Teams | Team lifecycle, team membership, team lead | Project task persistence |
+| Projects | Project lifecycle, project membership, project-team associations, initial team requirement | Board ordering implementation |
 | Boards | Board lifecycle, columns, column ordering | Account identity |
 | Tasks | Task lifecycle, assignment, status, ordering, parent/subtask relationships | Session management |
 | Collaboration | Comments, activity records, notification intent | Independent authorization rules |
@@ -1689,16 +1687,17 @@ The following invariants must always hold:
 
 1. A workspace is the top-level tenant boundary.
 2. A project belongs to exactly one workspace.
-3. A group belongs to exactly one workspace.
-4. A project can be associated only with groups from its own workspace.
-5. Group membership does not itself grant project access.
-6. A board belongs to one project.
-7. A column belongs to one board.
-8. A task belongs to one project and one valid board column.
-9. A subtask belongs to the same project as its parent.
-10. A task's group and individual assignees must be eligible for the project.
-11. Every mutation must be authorized against current resource membership and role rules.
-12. Real-time delivery must never broaden access beyond the persisted authorization model.
+3. A team belongs to exactly one workspace.
+4. A project can be associated only with teams from its own workspace.
+5. **Every project must have at least one active Team.**
+6. Team membership does not itself grant project access.
+7. A board belongs to one project.
+8. A column belongs to one board.
+9. A task belongs to one project, one valid board column, and one eligible Team.
+10. A subtask belongs to the same project as its parent and must have an eligible Team.
+11. A task's Team and individual assignee must be eligible for the project.
+12. Every mutation must be authorized against current resource membership and role rules.
+13. Real-time delivery must never broaden access beyond the persisted authorization model.
 
 ### 13.7 Core relationship model
 
@@ -1706,20 +1705,20 @@ The following invariants must always hold:
 erDiagram
     USER ||--o{ WORKSPACE_MEMBER : joins
     WORKSPACE ||--o{ WORKSPACE_MEMBER : has
-    WORKSPACE ||--o{ GROUP : contains
-    GROUP ||--o{ GROUP_MEMBER : has
-    USER ||--o{ GROUP_MEMBER : joins
+    WORKSPACE ||--o{ TEAM : contains
+    TEAM ||--o{ TEAM_MEMBER : has
+    USER ||--o{ TEAM_MEMBER : joins
     WORKSPACE ||--o{ PROJECT : contains
     PROJECT ||--o{ PROJECT_MEMBER : has
-    PROJECT ||--o{ PROJECT_GROUP : uses
-    GROUP ||--o{ PROJECT_GROUP : participates
+    PROJECT ||--o{ PROJECT_TEAM : requires
+    TEAM ||--o{ PROJECT_TEAM : participates
     PROJECT ||--|| BOARD : has
     BOARD ||--o{ BOARD_COLUMN : contains
     BOARD_COLUMN ||--o{ TASK : contains
+    PROJECT ||--o{ TEAM : has_at_least_one
+    TEAM ||--o{ TASK : owns
+    USER ||--o{ TASK : assigned_to_optional
     TASK ||--o{ TASK : parent_of
-    GROUP ||--o{ TASK_GROUP_ASSIGNMENT : receives
-    TASK ||--o{ TASK_GROUP_ASSIGNMENT : assigned
-    USER ||--o{ TASK : assigned_to
     TASK ||--o{ COMMENT : has
     TASK ||--o{ ACTIVITY : records
     USER ||--o{ NOTIFICATION : receives
@@ -1747,16 +1746,13 @@ All mutations—whether initiated through a normal request or a real-time intera
 
 The real-time gateway must call the same application operations as the request handlers. It must not implement a weaker or separate set of business rules.
 
-### 13.9 Group assignment and subtask transaction boundaries
+### 13.9 Team assignment and subtask transaction boundaries
 
-A group assignment operation must validate, within one consistent operation:
+A task create/update operation must validate, within one consistent operation:
 
-- The task exists.
-- The task belongs to the requested project.
+- The task exists or is being created in a valid project/board/column.
 - The project belongs to the requested workspace.
-- The group belongs to the same workspace.
-- The group is associated with the project.
-- The group is active.
+- **The Team is present, active, belongs to the same workspace, and is associated with the project.**
 - The acting user can manage the task.
 - Any individual assignee is eligible.
 
@@ -1765,10 +1761,11 @@ A subtask creation operation must validate:
 - The parent task exists and is accessible.
 - The parent belongs to the selected project and board.
 - The actor can create subtasks.
-- The requested assignee and group are eligible.
+- **The requested Team is eligible and associated with the project.**
+- Any individual assignee is eligible.
 - The hierarchy depth does not exceed the MVP limit.
 
-The system must persist the subtask, assignment, initial activity, and any durable event intent consistently. It must not leave a subtask with a missing parent or an assignment to an unrelated group.
+The system must persist the task/subtask, required Team assignment, initial activity, and any durable event intent consistently. It must not leave a task/subtask without a valid Team or with an unrelated Team.
 
 ### 13.10 Data ownership and consistency
 
@@ -1912,7 +1909,7 @@ The following decisions should be documented as the product evolves:
 | Authorization | Centralized resource-level policy | Reduces inconsistent access checks |
 | Task conflicts | Version-based conflict detection | Prevents silent lost updates |
 | Real-time updates | Persist first, publish confirmed events | Avoids broadcasting uncommitted state |
-| Group assignment | Group owner plus optional individual assignee | Supports team accountability and personal responsibility |
+| Team assignment | Required Team owner plus optional individual assignee | Supports team accountability and personal responsibility |
 | Subtask depth | One level in MVP | Keeps progress, permissions, and hierarchy manageable |
 | Progress calculation | Defined leaf-work-item counting | Prevents parent/subtask double counting |
 | Secondary effects | Durable event intent and retryable processing | Keeps core actions independent of delivery failures |
