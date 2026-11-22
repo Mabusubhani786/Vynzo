@@ -54,8 +54,10 @@ cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
 ```
 
-- `backend/.env`: set MongoDB/JWT/server values.
-- `frontend/.env`: set `VITE_API_URL` to the backend API base URL.
+- `backend/.env`: set MongoDB/JWT values. Keep `PORT=4000` and `FRONTEND_ORIGIN=http://localhost:5173` so the local frontend is allowed by CORS.
+- `frontend/.env`: `VITE_API_URL=http://localhost:4000` (already set in the tracked template). The browser sends the refresh cookie to this exact origin — use `localhost`, not `127.0.0.1`, unless the backend uses the same host.
+
+With both dev servers running (`http://localhost:5173` and `http://localhost:4000`), sign-in/sign-up, `/api/v1/auth/refresh`, and sign-out work without further configuration. The backend API contract is served at `http://localhost:4000/docs` in non-production.
 
 ### 2. Install dependencies
 
@@ -114,3 +116,36 @@ Planning, design, and implementation docs grounded in `PRD/Vynzo_PRD.md` and `PR
 ### Scope Note
 
 P0 core journey first: sign in -> workspace -> invite -> project -> initial team -> board -> task (team required) -> assign/move -> realtime. **Every project must have at least one Team, and every task must belong to a Team.** One-level subtasks are Release 2. Deployment infrastructure remains on hold until explicitly approved.
+### Role seed
+
+Pre-set roles live in `backend/src/modules/identity/seeds/roles.json` and are inserted with one command from `backend/`:
+
+```bash
+npm run db:seed:roles                 # seeds app "vynzo" from the checked-in JSON
+npm run db:seed:roles -- --app team2  # seed a different app name
+npm run db:seed:roles -- --file ./my-roles.json
+```
+
+The command upserts by `(app_name, role_code)` and never deletes existing roles, so it is safe to re-run. It never writes raw credentials; the MongoDB connection comes from `backend/.env`.
+
+### Generic JSON seed
+
+Seed any registered collection from a JSON file with one command (run from `backend/`):
+
+```bash
+npm run db:seed -- --file src/modules/identity/seeds/user.json
+npm run db:seed -- --file src/modules/identity/seeds/user.json --app team2
+```
+
+Registered collections: `role`, `user`. The file envelope is:
+
+```json
+{
+  "app_name": "vynzo",
+  "collection": "user",
+  "key_fields": ["app_name", "email"],
+  "documents": [{ "email": "admin@vynzo.local", "name": "Seed Admin", "password": "<bcrypt hash>", "role_codes": ["OWNER"], "is_active": true }]
+}
+```
+
+Documents are upserted on `key_fields` (`app_name` is injected from the envelope or `--app`) and the command is safe to re-run. Unknown keys and invalid values are rejected before any database write. Passwords must be **precomputed bcrypt hashes** — plaintext values fail validation. `user.json` contains the hash of a known development password; rotate it before using this seed anywhere shared or production-like.

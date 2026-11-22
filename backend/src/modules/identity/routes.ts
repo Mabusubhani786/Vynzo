@@ -1,0 +1,186 @@
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import { getEnv } from "../../config/env.ts";
+import { makeAuthenticate } from "../../shared/auth/authenticate.ts";
+import { AppError } from "../../shared/errors/index.ts";
+import {
+  created,
+  errorResponses,
+  message,
+  ok,
+  successSchema,
+} from "../../shared/utils/response.ts";
+import * as service from "./service.ts";
+import type { IdentityRepository } from "./types.ts";
+
+const userSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string(),
+  createdAt: z.string(),
+});
+
+const registerBody = z.object({
+  name: z.string().trim().min(1).max(100),
+  email: z.string().trim().email().max(254),
+  password: z.string().min(8).max(128),
+});
+
+const loginBody = z.object({
+  email: z.string().trim().email().max(254),
+  password: z.string().min(1).max(128),
+});
+
+const profileBody = z.object({
+  name: z.string().trim().min(1).max(100),
+});
+
+const authResponse = successSchema(
+  z.object({ user: userSchema, accessToken: z.string() }),
+);
+const userResponse = successSchema(userSchema);
+const messageResponse = successSchema(z.null());
+
+const cookieAttributes = (maxAge: number): string => {
+  const env = getEnv();
+  const secure =
+    env.NODE_ENV === "production" || env.COOKIE_SECURE === "true" ? "; Secure" : "";
+  return `Path=/api/v1/auth; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure}`;
+};
+
+const setRefreshCookie = (
+  reply: { header: (key: string, value: string) => unknown },
+  token: string,
+  maxAge: number,
+): void => {
+  reply.header("Set-Cookie", `vynzo_refresh=${token}; ${cookieAttributes(maxAge)}`);
+};
+
+export const registerIdentityRoutes = (
+  server: FastifyInstance,
+  repo: IdentityRepository,
+): void => {
+  const authRateLimit = {
+    rateLimit: { max: getEnv().RATE_LIMIT_MAX, timeWindow: "1 minute" },
+  };
+  const authenticate = { preHandler: makeAuthenticate(repo.findUserById) };
+
+  server.post(
+    "/api/v1/auth/register",
+    {
+      schema: {
+        tags: ["Identity"],
+        summary: "Register an account and start a session",
+        body: registerBody,
+        response: {
+          201: authResponse,
+          ...errorResponses(401, 409, 422, 429, 500),
+        },
+      },
+      config: authRateLimit,
+    },
+    async (request, reply) => {
+      const result = await service.register(repo, request.body as z.infer<typeof registerBody>);
+      setRefreshCookie(reply, result.refreshToken, result.maxAge);
+      return reply
+        .code(201)
+        .send(
+          created(
+            { user: result.user, accessToken: result.accessToken },
+            { message: "Account created" },
+          ),
+        );
+    },
+  );
+
+  server.post(
+    "/api/v1/auth/login",
+    {
+      schema: {
+        tags: ["Identity"],
+        summary: "Sign in with email and password",
+        body: loginBody,
+        response: { 200: authResponse, ...errorResponses(401, 422, 429, 500) },
+      },
+      config: authRateLimit,
+    },
+    async (request, reply) => {
+      const result = await service.login(repo, request.body as z.infer<typeof loginBody>);
+      setRefreshCookie(reply, result.refreshToken, result.maxAge);
+      return reply.send(ok({ user: result.user, accessToken: result.accessToken }));
+    },
+  );
+
+  server.post(
+    "/api/v1/auth/refresh",
+    {
+      schema: {
+        tags: ["Identity"],
+        summary: "Rotate the refresh session and issue a new access token",
+        response: { 200: authResponse, ...errorResponses(401, 429, 500) },
+      },
+      config: authRateLimit,
+    },
+    async (request, reply) => {
+      const token = request.cookies.vynzo_refresh ?? "";
+      if (!token) throw new AppError(401, "unauthorized", "Unauthorized");
+      const result = await service.refresh(repo, token);
+      setRefreshCookie(reply, result.refreshToken, result.maxAge);
+      return reply.send(ok({ user: result.user, accessToken: result.accessToken }));
+    },
+  );
+
+  server.post(
+    "/api/v1/auth/logout",
+    {
+      schema: {
+        tags: ["Identity"],
+        summary: "Revoke the current refresh session",
+        response: { 200: messageResponse, ...errorResponses(429, 500) },
+      },
+      config: authRateLimit,
+    },
+    async (request, reply) => {
+      await service.logout(repo, request.cookies.vynzo_refresh ?? "");
+      setRefreshCookie(reply, "", 0);
+      return reply.send(message("Signed out successfully"));
+    },
+  );
+
+  server.get(
+    "/api/v1/auth/me",
+    {
+      ...authenticate,
+      schema: {
+        tags: ["Identity"],
+        summary: "Get the current user",
+        security: [{ bearerAuth: [] }],
+        response: { 200: userResponse, ...errorResponses(401, 500) },
+      },
+    },
+    async (request) => ok(service.toPublicUser(request.authUser!)),
+  );
+
+  server.patch(
+    "/api/v1/auth/me",
+    {
+      ...authenticate,
+      schema: {
+        tags: ["Identity"],
+        summary: "Update the current user's profile",
+        security: [{ bearerAuth: [] }],
+        body: profileBody,
+        response: { 200: userResponse, ...errorResponses(401, 422, 500) },
+      },
+    },
+    async (request) =>
+      ok(
+        await service.updateProfile(
+          repo,
+          request.authUser!.id,
+          request.body as z.infer<typeof profileBody>,
+        ),
+        { message: "Profile updated" },
+      ),
+  );
+};

@@ -1,0 +1,51 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { hasZodFastifySchemaValidationErrors } from "fastify-type-provider-zod";
+import { ZodError } from "zod";
+import { logger } from "../utils/logger.ts";
+import { fail } from "../utils/response.ts";
+
+export class AppError extends Error {
+  constructor(
+    readonly statusCode: number,
+    readonly code: string,
+    message: string,
+    readonly details?: unknown[],
+  ) {
+    super(message);
+  }
+}
+
+export const installErrorHandler = (server: FastifyInstance): void => {
+  server.setErrorHandler(
+    (error: unknown, request: FastifyRequest, reply: FastifyReply) => {
+      if (error instanceof AppError) {
+        return reply
+          .code(error.statusCode)
+          .send(fail(error.code, error.message, error.details));
+      }
+      if (hasZodFastifySchemaValidationErrors(error)) {
+        const details = error.validation.map((issue) => ({
+          field: issue.instancePath.replace(/^\//, ""),
+          message: issue.message,
+        }));
+        return reply.code(422).send(fail("validation_error", "Validation failed", details));
+      }
+      if (error instanceof ZodError) {
+        const details = error.issues.map((issue) => ({
+          field: issue.path.join("."),
+          message: issue.message,
+        }));
+        return reply.code(422).send(fail("validation_error", "Validation failed", details));
+      }
+      // Log class + correlation id only: messages and stacks can carry user input.
+      logger.error(
+        {
+          reqId: request.id,
+          name: error instanceof Error ? error.name : "Unknown",
+        },
+        "Unhandled request error",
+      );
+      return reply.code(500).send(fail("internal_error", "Internal server error"));
+    },
+  );
+};

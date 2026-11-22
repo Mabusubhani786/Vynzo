@@ -1,0 +1,19 @@
+{
+  "app_name": "vynzo",
+  "collection": "user",
+  "key_fields": [
+    "app_name",
+    "email"
+  ],
+  "documents": [
+    {
+      "email": "admin@vynzo.local",
+      "name": "Seed Admin",
+      "password": "$2b$12$TQJVxcdOOa1GwD91b/oHbeGaBRWxyhozaZy9dNDBtdCHwOogm61Na",
+      "role_codes": [
+        "OWNER"
+      ],
+      "is_active": true
+    }
+  ]
+}

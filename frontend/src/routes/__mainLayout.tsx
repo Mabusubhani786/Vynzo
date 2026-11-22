@@ -1,9 +1,16 @@
+import { useState } from "react"
 import {
   Link,
   Outlet,
   createFileRoute,
+  redirect,
+  useNavigate,
   useRouterState,
 } from "@tanstack/react-router"
+import { Loader2, LogOut } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { isAuthenticated } from "@/lib/auth.ts"
+import { useAuth } from "@/lib/auth.tsx"
 import { menuItems } from "@/config/menu"
 import {
   Sidebar,
@@ -29,6 +36,11 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { ThemeToggle } from "@/components/theme-toggle"
 
 export const Route = createFileRoute("/__mainLayout")({
+  beforeLoad: () => {
+    if (!isAuthenticated()) {
+      throw redirect({ to: "/sign-in" })
+    }
+  },
   component: RouteComponent,
 })
 
@@ -53,6 +65,9 @@ function AppSidebar() {
     select: (state) => state.location.pathname,
   })
   const { state } = useSidebar()
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+  const [signingOut, setSigningOut] = useState(false)
 
   return (
     <Sidebar collapsible="icon">
@@ -123,7 +138,9 @@ function AppSidebar() {
                 {state === "expanded" && (
                   <div className="flex flex-col gap-0.5 leading-none">
                     <span className="font-semibold">User</span>
-                    <span className="text-xs text-muted-foreground">user@email.com</span>
+                    <span className="text-xs text-muted-foreground">
+                      {user?.email ?? "Not signed in"}
+                    </span>
                   </div>
                 )}
               </PopoverTrigger>
@@ -137,7 +154,9 @@ function AppSidebar() {
                     </Avatar>
                     <div className="flex flex-col gap-0.5 leading-none">
                       <span className="font-semibold">User</span>
-                      <span className="text-xs text-muted-foreground">user@email.com</span>
+                      <span className="text-xs text-muted-foreground">
+                      {user?.email ?? "Not signed in"}
+                    </span>
                     </div>
                   </div>
                   <div className="h-px bg-border" />
@@ -148,9 +167,29 @@ function AppSidebar() {
                     Settings
                   </button>
                   <div className="h-px bg-border" />
-                  <button className="flex items-center gap-2 rounded-md p-2 text-sm text-destructive hover:bg-destructive/10">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={signingOut}
+                    aria-label="Log out"
+                    onClick={async () => {
+                      setSigningOut(true)
+                      try {
+                        await logout()
+                      } finally {
+                        setSigningOut(false)
+                        await navigate({ to: "/sign-in" })
+                      }
+                    }}
+                    className="w-full justify-start text-destructive hover:text-destructive"
+                  >
+                    {signingOut ? (
+                      <Loader2 className="animate-spin" aria-hidden="true" />
+                    ) : (
+                      <LogOut aria-hidden="true" />
+                    )}
                     Log out
-                  </button>
+                  </Button>
                 </div>
               </PopoverContent>
             </Popover>

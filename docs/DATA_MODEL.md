@@ -102,3 +102,32 @@ erDiagram
 - **Soft delete/archive:** explicit policy; deleted/archived records excluded from active queries.
 - **Isolation:** reject cross-workspace/project IDs. No resource leaks in 403/404.
 - **Subtasks (R2):** one level; same project/board context; progress uses leaf work items.
+## Canonical identity collections (app-scoped)
+
+Collection names are **singular** with no trailing `s`; all keys are snake_case. `app_name` defaults to `vynzo` and scopes the seeded role set.
+
+### `role`
+
+| Key | Type | Notes |
+|---|---|---|
+| `app_name` | string | App discriminator, default `vynzo`; unique with `role_code` |
+| `role_code` | string | Uppercase code, e.g. `OWNER`, `PROJECT_MANAGER` |
+| `role_name` | string | Human label |
+| `scope` | `workspace \| project \| team` | Primary scope |
+| `description` | string? | Short purpose |
+| `permissions` | string[] | Action strings, e.g. `task.create`, `board.view` |
+| `is_system` | boolean | Seeded role; not user-editable |
+| `is_active` | boolean | Soft-disable |
+| `created_date`, `updated_date` | Date | Timestamps |
+
+Indexes: unique `(app_name, role_code)`; `(app_name, scope, is_active)`.
+
+### `user`
+
+Keys: `app_name` (default `vynzo`), `role_codes` (string[], default `["MEMBER"]`, references `role.role_code`), `name`, `email` (unique), `password` (bcrypt hash, never returned), `is_active`, `created_date`, `updated_date`.
+
+### `user_auth_token`
+
+Keys: `app_name` (default `vynzo`), `user_id`, `token_hash` (SHA-256 of the refresh token, unique), `rotated_from`, `family_id`, `expires_at`, `revoked_at`, `device_info`, `ip_address`, `created_date`, `updated_date`. No raw token and no role snapshot is stored; roles are resolved from the user at request time.
+
+Indexes: unique `token_hash`; `(app_name, user_id)`; `expires_at`.

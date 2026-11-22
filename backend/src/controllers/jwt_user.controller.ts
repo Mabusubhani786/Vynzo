@@ -98,12 +98,12 @@ class JwtUserController {
 
       const accessToken = generateAccessToken({
         sub: userId,
-        user_name: user.user_name,
+        user_name: user.user_name ?? user.email ?? "",
         user_data: userSnapshot,
       });
       const refreshToken = generateRefreshToken({
         sub: userId,
-        user_name: user.user_name,
+        user_name: user.user_name ?? user.email ?? "",
       });
 
       const deviceInfo = String(request.headers["user-agent"] ?? "");
@@ -218,12 +218,12 @@ class JwtUserController {
 
       const accessToken = generateAccessToken({
         sub: userId,
-        user_name: user.user_name,
+        user_name: user.user_name ?? user.email ?? "",
         user_data: userSnapshot,
       });
       const refreshToken = generateRefreshToken({
         sub: userId,
-        user_name: user.user_name,
+        user_name: user.user_name ?? user.email ?? "",
       });
 
       await JwtAuth.updateOne(

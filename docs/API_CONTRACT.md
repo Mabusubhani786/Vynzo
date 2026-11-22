@@ -4,12 +4,64 @@ Base: `/api/v1`. REST authoritative. JSON request/response. Auth via Bearer acce
 
 ## Conventions
 
-- Success: `{ "data": ..., "meta": { ... } }`
-- Error: `{ "error": { "code": "validation_error", "message": "...", "details": [] } }`
+Every response uses the **one envelope** defined in `backend/src/shared/utils/response.ts`. Routes must not invent other shapes; the matching Zod schemas (`successSchema`, `errorSchema`) generate the OpenAPI contract, and `npm run openapi:check` fails if that contract drifts.
+
+### Success — `{ data, message?, meta? }`
+
+`data` is always present (use `null` for acknowledgement-only responses). `message` and `meta` are optional and omitted when empty.
+
+```json
+{ "data": { "id": "abc-123", "email": "alice@example.com" }, "message": "Account created" }
+```
+
+```json
+{ "data": null, "message": "Signed out successfully" }
+```
+
+`meta` carries pagination and/or a correlation id:
+
+```json
+{
+  "data": [ { "id": "task_1" } ],
+  "message": "Fetched",
+  "meta": {
+    "requestId": "req_123",
+    "pagination": { "page": 2, "perPage": 20, "total": 45, "totalPages": 3, "hasNext": true }
+  }
+}
+```
+
+### Error — `{ error: { code, message, details? } }`
+
+`details` is omitted unless field-level or domain detail is useful. Messages are generic; never return stack traces, secrets, or private data.
+
+```json
+{
+  "error": {
+    "code": "validation_error",
+    "message": "Validation failed",
+    "details": [ { "field": "email", "message": "Invalid email" } ]
+  }
+}
+```
+
+Standard codes: `bad_request`, `unauthorized`, `forbidden`, `not_found`, `conflict`, `validation_error`, `rate_limited`, `unavailable`, `internal_error`.
+
+### Formatter helpers
+
+| Helper | Response | Use |
+|---|---|---|
+| `ok(data, options?)` | `{ data, message?, meta? }` | Normal success |
+| `created(data, options?)` | success + `"Created successfully"` default message | `201` responses |
+| `message(text, options?)` | `{ data: null, message: text }` | Acknowledgement-only responses |
+| `paginated(data, pagination, options?)` | success + `meta.pagination` | List endpoints |
+| `fail(code, message, details?)` | `{ error: ... }` | All error paths (used by the global handler) |
+
 - IDs: opaque strings. Timestamps: ISO 8601.
-- Pagination: cursor-based for lists/activity/notifications (`?cursor=&limit=`).
+- Pagination: cursor-based for lists/activity/notifications (`?cursor=&limit=`); offset where page numbers are needed.
 - Mutations that can conflict accept `expectedVersion`.
 - **Team required:** project creation requires initial Team; task create/update requires `teamId`.
+- Generated contract snapshot: [`docs/openapi/openapi.json`](./openapi/openapi.json).
 
 ## Auth
 

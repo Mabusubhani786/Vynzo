@@ -2,10 +2,12 @@ import mongoose, { type Model } from "mongoose";
 import { hashPassword, isPasswordHashed } from "@/helper/password.helper.ts";
 
 export interface IUser {
-  first_name: string;
+  name: string;
+  email: string;
+  first_name?: string;
   middle_name?: string;
-  last_name: string;
-  user_name: string;
+  last_name?: string;
+  user_name?: string;
   password: string;
   is_active: boolean;
   created_date?: Date;
@@ -18,11 +20,13 @@ type UserDocument = mongoose.Document<unknown, object, IUser> & IUser;
 
 const userSchema = new mongoose.Schema<UserDocument>(
   {
-    first_name: { type: String, required: true, trim: true },
+    name: { type: String, trim: true },
+    email: { type: String, trim: true, lowercase: true, unique: true, sparse: true },
+    first_name: { type: String, trim: true },
     middle_name: { type: String, trim: true },
-    last_name: { type: String, required: true, trim: true },
-    user_name: { type: String, required: true, unique: true, trim: true },
-    password: { type: String, required: true, minlength: 8 },
+    last_name: { type: String, trim: true },
+    user_name: { type: String, trim: true, unique: true, sparse: true },
+    password: { type: String, required: true, minlength: 8, select: false },
     is_active: { type: Boolean, default: true },
     created_by: { type: String, trim: true },
     updated_by: { type: String, trim: true },
@@ -36,6 +40,8 @@ const userSchema = new mongoose.Schema<UserDocument>(
   }
 );
 
+userSchema.index({ email: 1 }, { unique: true, sparse: true });
+
 userSchema.pre("save", async function hashPasswordOnSave(next) {
   if (!this.isModified("password")) {
     next();
@@ -43,12 +49,7 @@ userSchema.pre("save", async function hashPasswordOnSave(next) {
   }
 
   const rawPassword = this.get("password");
-  if (typeof rawPassword !== "string") {
-    next();
-    return;
-  }
-
-  if (isPasswordHashed(rawPassword)) {
+  if (typeof rawPassword !== "string" || isPasswordHashed(rawPassword)) {
     next();
     return;
   }
