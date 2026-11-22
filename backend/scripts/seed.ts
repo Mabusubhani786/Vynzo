@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import connectDB from "../src/infrastructure/db/dbConfig.ts";
 import Role from "../src/modules/identity/role.model.ts";
 import User from "../src/modules/identity/user.model.ts";
+import Workspace from "../src/modules/identity/workspace.model.ts";
 import {
   parseCollectionSeed,
   seedCollection,
@@ -21,7 +22,7 @@ const getArg = (name: string): string | undefined => {
   return value;
 };
 
-const models = { role: Role, user: User } as const;
+const models = { role: Role, user: User, workspace: Workspace } as const;
 
 const main = async (): Promise<void> => {
   const file = getArg("file");

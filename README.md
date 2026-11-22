@@ -137,6 +137,12 @@ npm run db:seed -- --file src/modules/identity/seeds/user.json
 npm run db:seed -- --file src/modules/identity/seeds/user.json --app team2
 ```
 
+For the minimal seeded users only:
+
+```bash
+npm run db:seed:users
+```
+
 Registered collections: `role`, `user`. The file envelope is:
 
 ```json

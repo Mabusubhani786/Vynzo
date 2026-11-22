@@ -3,17 +3,48 @@
   "collection": "user",
   "key_fields": [
     "app_name",
+    "user_id",
     "email"
   ],
   "documents": [
     {
-      "email": "admin@vynzo.local",
-      "name": "Seed Admin",
-      "password": "$2b$12$TQJVxcdOOa1GwD91b/oHbeGaBRWxyhozaZy9dNDBtdCHwOogm61Na",
+      "user_id": "f233c871-7542-4390-bde5-edf1e7a1b19d",
+      "workspace_id": "20a416df-1c54-4c7d-b568-fd5d54a643e7",
+      "email": "owner@vynzo.local",
+      "name": "Seed Owner",
+      "password": "$2b$12$VJc.Ba.s4btSxlKQhasA0uFkil10of3I28WOgAyYnofTw1ZK5rBQ6",
       "role_codes": [
         "OWNER"
       ],
-      "is_active": true
+      "is_active": true,
+      "role_id": "0e4984174551ea544a5966ce",
+      "role_name": "Workspace Owner"
+    },
+    {
+      "user_id": "c406dbf4-a7d2-4e35-b3f5-f711c60e1063",
+      "workspace_id": "20a416df-1c54-4c7d-b568-fd5d54a643e7",
+      "email": "project-manager@vynzo.local",
+      "name": "Seed Project Manager",
+      "password": "$2b$12$VJc.Ba.s4btSxlKQhasA0uFkil10of3I28WOgAyYnofTw1ZK5rBQ6",
+      "role_codes": [
+        "PROJECT_MANAGER"
+      ],
+      "is_active": true,
+      "role_id": "fa7fd414d4872a71ad90f9da",
+      "role_name": "Project Manager"
+    },
+    {
+      "user_id": "af392ad0-f728-4f44-8605-ba5ae23326b9",
+      "workspace_id": "20a416df-1c54-4c7d-b568-fd5d54a643e7",
+      "email": "team-lead@vynzo.local",
+      "name": "Seed Team Lead",
+      "password": "$2b$12$VJc.Ba.s4btSxlKQhasA0uFkil10of3I28WOgAyYnofTw1ZK5rBQ6",
+      "role_codes": [
+        "TEAM_LEAD"
+      ],
+      "is_active": true,
+      "role_id": "b6046ecb698e9c40bb4f34d3",
+      "role_name": "Team Lead"
     }
   ]
 }

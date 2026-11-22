@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { IRole } from "../role.model.ts";
 
 export const seedRoleSchema = z.strictObject({
+  _id: z.string().regex(/^[0-9a-fA-F]{24}$/).optional(),
   role_code: z.string().trim().min(2).max(50).transform((code) => code.toUpperCase()),
   role_name: z.string().trim().min(1).max(100),
   scope: z.enum(["workspace", "project", "team"]),

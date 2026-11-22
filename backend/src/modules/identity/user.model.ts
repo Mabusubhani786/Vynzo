@@ -3,7 +3,11 @@ import { hashPassword, isPasswordHashed } from "../../shared/auth/password.ts";
 
 export interface IUser {
   app_name: string;
+  user_id: string;
+  workspace_id: string;
   role_codes: string[];
+  role_id: string;
+  role_name: string;
   name: string;
   email: string;
   first_name?: string;
@@ -25,7 +29,11 @@ type UserDocument = mongoose.Document<unknown, object, IUser> & IUser;
 const userSchema = new mongoose.Schema<UserDocument>(
   {
     app_name: { type: String, trim: true, default: "vynzo" },
+    user_id: { type: String, required: true, trim: true, unique: true, sparse: true },
+    workspace_id: { type: String, required: true, trim: true, sparse: true },
     role_codes: { type: [String], default: ["MEMBER"] },
+    role_id: { type: String, trim: true, default: "5a83fc7af9199ed7de5c4c38" },
+    role_name: { type: String, trim: true, default: "Member" },
     name: { type: String, trim: true },
     email: { type: String, trim: true, lowercase: true, unique: true, sparse: true },
     first_name: { type: String, trim: true },
@@ -45,6 +53,7 @@ const userSchema = new mongoose.Schema<UserDocument>(
 );
 
 userSchema.index({ email: 1 }, { unique: true, sparse: true });
+userSchema.index({ app_name: 1, workspace_id: 1 });
 
 userSchema.pre("save", async function hashPasswordOnSave(next) {
   if (!this.isModified("password")) {

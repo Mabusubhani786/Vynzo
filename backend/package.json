@@ -13,7 +13,8 @@
     "openapi:check": "tsx scripts/check-openapi.ts",
     "verify": "npm run build && npm run test && npm run openapi:check",
     "db:seed:roles": "tsx scripts/seed-roles.ts",
-    "db:seed": "tsx scripts/seed.ts"
+    "db:seed": "tsx scripts/seed.ts",
+    "db:seed:users": "tsx scripts/seed.ts --file src/modules/identity/seeds/user.json"
   },
   "keywords": [],
   "author": "",

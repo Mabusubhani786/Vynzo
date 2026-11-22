@@ -15,8 +15,24 @@ import type { IdentityRepository } from "./types.ts";
 
 const userSchema = z.object({
   id: z.string(),
+  user_id: z.string(),
+  workspace_id: z.string(),
+  role_codes: z.array(z.string()),
+  role_id: z.string(),
+  role_name: z.string(),
+  app_name: z.string(),
   name: z.string(),
   email: z.string(),
+  first_name: z.string().optional(),
+  middle_name: z.string().optional(),
+  last_name: z.string().optional(),
+  user_name: z.string().optional(),
+  avatar: z.string().optional(),
+  is_active: z.boolean(),
+  created_date: z.string().optional(),
+  updated_date: z.string().optional(),
+  created_by: z.string().optional(),
+  updated_by: z.string().optional(),
   createdAt: z.string(),
 });
 
@@ -36,7 +52,7 @@ const profileBody = z.object({
 });
 
 const authResponse = successSchema(
-  z.object({ user: userSchema, accessToken: z.string() }),
+  z.object({ user: userSchema, access_token: z.string(), refresh_token: z.string() }),
 );
 const userResponse = successSchema(userSchema);
 const messageResponse = successSchema(z.null());
@@ -86,7 +102,7 @@ export const registerIdentityRoutes = (
         .code(201)
         .send(
           created(
-            { user: result.user, accessToken: result.accessToken },
+            { user: result.user, access_token: result.accessToken, refresh_token: result.refreshToken },
             { message: "Account created" },
           ),
         );
@@ -107,7 +123,7 @@ export const registerIdentityRoutes = (
     async (request, reply) => {
       const result = await service.login(repo, request.body as z.infer<typeof loginBody>);
       setRefreshCookie(reply, result.refreshToken, result.maxAge);
-      return reply.send(ok({ user: result.user, accessToken: result.accessToken }));
+      return reply.send(ok({ user: result.user, access_token: result.accessToken, refresh_token: result.refreshToken }));
     },
   );
 
@@ -122,11 +138,11 @@ export const registerIdentityRoutes = (
       config: authRateLimit,
     },
     async (request, reply) => {
-      const token = request.cookies.vynzo_refresh ?? "";
+      const token = request.cookies?.vynzo_refresh ?? "";
       if (!token) throw new AppError(401, "unauthorized", "Unauthorized");
       const result = await service.refresh(repo, token);
       setRefreshCookie(reply, result.refreshToken, result.maxAge);
-      return reply.send(ok({ user: result.user, accessToken: result.accessToken }));
+      return reply.send(ok({ user: result.user, access_token: result.accessToken, refresh_token: result.refreshToken }));
     },
   );
 
@@ -141,7 +157,7 @@ export const registerIdentityRoutes = (
       config: authRateLimit,
     },
     async (request, reply) => {
-      await service.logout(repo, request.cookies.vynzo_refresh ?? "");
+      await service.logout(repo, request.cookies?.vynzo_refresh ?? "");
       setRefreshCookie(reply, "", 0);
       return reply.send(message("Signed out successfully"));
     },

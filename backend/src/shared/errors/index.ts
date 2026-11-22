@@ -37,11 +37,17 @@ export const installErrorHandler = (server: FastifyInstance): void => {
         }));
         return reply.code(422).send(fail("validation_error", "Validation failed", details));
       }
-      // Log class + correlation id only: messages and stacks can carry user input.
+      // Local diagnostics: include a scrubbed message; never log raw headers or tokens.
+      const detail = error instanceof Error ? error.message : String(error);
+      const scrubbed = detail
+        .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+        .replace(/vynzo_refresh=[^;\s]*/gi, "vynzo_refresh=[redacted]")
+        .slice(0, 300);
       logger.error(
         {
           reqId: request.id,
           name: error instanceof Error ? error.name : "Unknown",
+          ...(process.env.NODE_ENV === "production" ? {} : { detail: scrubbed }),
         },
         "Unhandled request error",
       );

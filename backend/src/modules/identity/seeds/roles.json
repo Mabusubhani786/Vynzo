@@ -22,7 +22,8 @@
         "comment.create",
         "activity.view"
       ],
-      "is_system": true
+      "is_system": true,
+      "_id": "0e4984174551ea544a5966ce"
     },
     {
       "role_code": "ADMIN",
@@ -44,7 +45,8 @@
         "comment.create",
         "activity.view"
       ],
-      "is_system": true
+      "is_system": true,
+      "_id": "c4de3e13b4429b45ca9a985a"
     },
     {
       "role_code": "PROJECT_MANAGER",
@@ -62,7 +64,8 @@
         "comment.create",
         "activity.view"
       ],
-      "is_system": true
+      "is_system": true,
+      "_id": "fa7fd414d4872a71ad90f9da"
     },
     {
       "role_code": "MEMBER",
@@ -78,7 +81,8 @@
         "comment.create",
         "activity.view"
       ],
-      "is_system": true
+      "is_system": true,
+      "_id": "5a83fc7af9199ed7de5c4c38"
     },
     {
       "role_code": "VIEWER",
@@ -90,7 +94,8 @@
         "board.view",
         "activity.view"
       ],
-      "is_system": true
+      "is_system": true,
+      "_id": "8dc9bfb716e2dcede47aae4e"
     },
     {
       "role_code": "TEAM_LEAD",
@@ -107,23 +112,8 @@
         "comment.create",
         "activity.view"
       ],
-      "is_system": true
-    },
-    {
-      "role_code": "TEAM_MEMBER",
-      "role_name": "Team Member",
-      "scope": "team",
-      "description": "Views team work and performs task actions allowed by project permissions.",
-      "permissions": [
-        "workspace.view",
-        "board.view",
-        "task.create",
-        "task.edit",
-        "task.move",
-        "comment.create",
-        "activity.view"
-      ],
-      "is_system": true
+      "is_system": true,
+      "_id": "b6046ecb698e9c40bb4f34d3"
     }
   ]
 }

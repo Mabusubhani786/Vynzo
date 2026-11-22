@@ -4,8 +4,24 @@ import { verifyAccessToken } from "./token.ts";
 
 export interface AuthenticatedUser {
   id: string;
+  user_id: string;
+  workspace_id: string;
+  role_codes: string[];
+  role_id: string;
+  role_name: string;
+  app_name: string;
   name: string;
   email: string;
+  first_name: string | undefined;
+  middle_name: string | undefined;
+  last_name: string | undefined;
+  user_name: string | undefined;
+  avatar: string | undefined;
+  is_active: boolean;
+  created_date: string | undefined;
+  updated_date: string | undefined;
+  created_by: string | undefined;
+  updated_by: string | undefined;
   createdAt: string;
 }
 

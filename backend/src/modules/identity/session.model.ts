@@ -4,6 +4,10 @@ export interface IUserAuthToken {
   app_name: string;
   user_id: mongoose.Types.ObjectId;
   token_hash: string;
+  access_token?: string;
+  refresh_token?: string;
+  expire_date?: Date;
+  limit?: number;
   rotated_from?: string | null;
   family_id: string;
   expires_at: Date;
@@ -19,6 +23,10 @@ const sessionSchema = new mongoose.Schema<IUserAuthToken>(
     app_name: { type: String, trim: true, default: "vynzo" },
     user_id: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
     token_hash: { type: String, required: true, unique: true },
+    access_token: { type: String },
+    refresh_token: { type: String },
+    expire_date: { type: Date },
+    limit: { type: Number, default: 10 },
     rotated_from: { type: String, default: null },
     family_id: { type: String, required: true, index: true },
     expires_at: { type: Date, required: true, index: true },

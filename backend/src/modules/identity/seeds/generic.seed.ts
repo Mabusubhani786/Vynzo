@@ -14,12 +14,23 @@ const appNameSchema = z
 
 const collectionSeedSchema = z.strictObject({
   app_name: appNameSchema.default("vynzo"),
-  collection: z.enum(["role", "user"]),
+  collection: z.enum(["role", "user", "workspace"]),
   key_fields: z.array(z.string().trim().min(1)).min(1),
   documents: z.array(z.record(z.string(), z.unknown())).min(1),
 });
 
+const seedWorkspaceDocument = z.strictObject({
+  workspace_id: z.string().uuid(),
+  name: z.string().trim().min(1),
+  owner_user_id: z.string().uuid(),
+  status: z.enum(["active", "archived"]).default("active"),
+});
+
 const seedUserDocument = z.strictObject({
+  user_id: z.string().uuid(),
+  workspace_id: z.string().uuid(),
+  role_id: z.string().regex(/^[0-9a-fA-F]{24}$/),
+  role_name: z.string().trim().min(1),
   email: z.string().trim().email(),
   name: z.string().trim().min(1),
   password: z.string().regex(/^\$2[aby]\$\d{2}\$/, "Password must be a bcrypt hash"),
@@ -29,7 +40,7 @@ const seedUserDocument = z.strictObject({
 
 export interface CollectionSeed {
   app_name: string;
-  collection: "role" | "user";
+  collection: "role" | "user" | "workspace";
   key_fields: string[];
   documents: Record<string, unknown>[];
 }
@@ -70,10 +81,31 @@ export const parseCollectionSeed = (
 export const buildCollectionUpserts = (seed: CollectionSeed): CollectionUpsert[] => {
   if (seed.collection === "role") {
     const legacy = parseSeedFile({ app_name: seed.app_name, roles: seed.documents });
-    return buildRoleUpserts(legacy).map((upsert) => ({
-      filter: upsert.filter as Record<string, unknown>,
-      update: upsert.update as { $set: Record<string, unknown> },
-    }));
+    return buildRoleUpserts(legacy).map((upsert, index) => {
+      const documentId = seed.documents[index]?._id;
+      return {
+        filter: upsert.filter as Record<string, unknown>,
+        update: {
+          $set: {
+            ...(upsert.update as { $set: Record<string, unknown> }).$set,
+            ...(typeof documentId === "string" ? { _id: documentId } : {}),
+          },
+        },
+      };
+    });
+  }
+
+  if (seed.collection === "workspace") {
+    return seed.documents.map((document) => {
+      const workspace = seedWorkspaceDocument.parse(document);
+      const filter = Object.fromEntries(
+        seed.key_fields.map((field) => [
+          field,
+          field === "app_name" ? seed.app_name : document[field],
+        ]),
+      );
+      return { filter, update: { $set: { app_name: seed.app_name, ...workspace } } };
+    });
   }
 
   return seed.documents.map((document) => {

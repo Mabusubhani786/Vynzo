@@ -1,3 +1,5 @@
+import { saveSession, updateAccessSession } from "@/lib/session-token.ts";
+
 export interface ApiErrorBody {
   code: string;
   message: string;
@@ -34,6 +36,7 @@ let accessToken: string | null = null;
 
 export const setAccessToken = (token: string | null): void => {
   accessToken = token;
+  if (token) updateAccessSession(token);
 };
 
 export const request = async <T>(
@@ -41,7 +44,7 @@ export const request = async <T>(
   options: RequestInit = {},
 ): Promise<T> => {
   const headers = new Headers(options.headers);
-  headers.set("Content-Type", "application/json");
+  if (options.body !== undefined) headers.set("Content-Type", "application/json");
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
 
   const response = await fetch(`${API_URL}${path}`, {
@@ -83,10 +86,13 @@ export const apiFetch = async <T>(
       retry &&
       !isAuthPath(path)
     ) {
-      const refreshed = await request<{ accessToken: string }>("/api/v1/auth/refresh", {
-        method: "POST",
-      });
-      setAccessToken(refreshed.accessToken);
+      const refreshed = await request<{
+        access_token: string;
+        refresh_token: string;
+        user: Record<string, unknown>;
+      }>("/api/v1/auth/refresh", { method: "POST" });
+      saveSession(refreshed.access_token, refreshed.refresh_token, refreshed.user);
+      setAccessToken(refreshed.access_token);
       return apiFetch<T>(path, options, false);
     }
     throw error;

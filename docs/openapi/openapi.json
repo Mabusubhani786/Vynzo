@@ -211,10 +211,61 @@
                             "id": {
                               "type": "string"
                             },
+                            "user_id": {
+                              "type": "string"
+                            },
+                            "workspace_id": {
+                              "type": "string"
+                            },
+                            "role_codes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "role_id": {
+                              "type": "string"
+                            },
+                            "role_name": {
+                              "type": "string"
+                            },
+                            "app_name": {
+                              "type": "string"
+                            },
                             "name": {
                               "type": "string"
                             },
                             "email": {
+                              "type": "string"
+                            },
+                            "first_name": {
+                              "type": "string"
+                            },
+                            "middle_name": {
+                              "type": "string"
+                            },
+                            "last_name": {
+                              "type": "string"
+                            },
+                            "user_name": {
+                              "type": "string"
+                            },
+                            "avatar": {
+                              "type": "string"
+                            },
+                            "is_active": {
+                              "type": "boolean"
+                            },
+                            "created_date": {
+                              "type": "string"
+                            },
+                            "updated_date": {
+                              "type": "string"
+                            },
+                            "created_by": {
+                              "type": "string"
+                            },
+                            "updated_by": {
                               "type": "string"
                             },
                             "createdAt": {
@@ -223,19 +274,30 @@
                           },
                           "required": [
                             "id",
+                            "user_id",
+                            "workspace_id",
+                            "role_codes",
+                            "role_id",
+                            "role_name",
+                            "app_name",
                             "name",
                             "email",
+                            "is_active",
                             "createdAt"
                           ],
                           "additionalProperties": false
                         },
-                        "accessToken": {
+                        "access_token": {
+                          "type": "string"
+                        },
+                        "refresh_token": {
                           "type": "string"
                         }
                       },
                       "required": [
                         "user",
-                        "accessToken"
+                        "access_token",
+                        "refresh_token"
                       ],
                       "additionalProperties": false
                     },
@@ -529,10 +591,61 @@
                             "id": {
                               "type": "string"
                             },
+                            "user_id": {
+                              "type": "string"
+                            },
+                            "workspace_id": {
+                              "type": "string"
+                            },
+                            "role_codes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "role_id": {
+                              "type": "string"
+                            },
+                            "role_name": {
+                              "type": "string"
+                            },
+                            "app_name": {
+                              "type": "string"
+                            },
                             "name": {
                               "type": "string"
                             },
                             "email": {
+                              "type": "string"
+                            },
+                            "first_name": {
+                              "type": "string"
+                            },
+                            "middle_name": {
+                              "type": "string"
+                            },
+                            "last_name": {
+                              "type": "string"
+                            },
+                            "user_name": {
+                              "type": "string"
+                            },
+                            "avatar": {
+                              "type": "string"
+                            },
+                            "is_active": {
+                              "type": "boolean"
+                            },
+                            "created_date": {
+                              "type": "string"
+                            },
+                            "updated_date": {
+                              "type": "string"
+                            },
+                            "created_by": {
+                              "type": "string"
+                            },
+                            "updated_by": {
                               "type": "string"
                             },
                             "createdAt": {
@@ -541,19 +654,30 @@
                           },
                           "required": [
                             "id",
+                            "user_id",
+                            "workspace_id",
+                            "role_codes",
+                            "role_id",
+                            "role_name",
+                            "app_name",
                             "name",
                             "email",
+                            "is_active",
                             "createdAt"
                           ],
                           "additionalProperties": false
                         },
-                        "accessToken": {
+                        "access_token": {
+                          "type": "string"
+                        },
+                        "refresh_token": {
                           "type": "string"
                         }
                       },
                       "required": [
                         "user",
-                        "accessToken"
+                        "access_token",
+                        "refresh_token"
                       ],
                       "additionalProperties": false
                     },
@@ -784,10 +908,61 @@
                             "id": {
                               "type": "string"
                             },
+                            "user_id": {
+                              "type": "string"
+                            },
+                            "workspace_id": {
+                              "type": "string"
+                            },
+                            "role_codes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "role_id": {
+                              "type": "string"
+                            },
+                            "role_name": {
+                              "type": "string"
+                            },
+                            "app_name": {
+                              "type": "string"
+                            },
                             "name": {
                               "type": "string"
                             },
                             "email": {
+                              "type": "string"
+                            },
+                            "first_name": {
+                              "type": "string"
+                            },
+                            "middle_name": {
+                              "type": "string"
+                            },
+                            "last_name": {
+                              "type": "string"
+                            },
+                            "user_name": {
+                              "type": "string"
+                            },
+                            "avatar": {
+                              "type": "string"
+                            },
+                            "is_active": {
+                              "type": "boolean"
+                            },
+                            "created_date": {
+                              "type": "string"
+                            },
+                            "updated_date": {
+                              "type": "string"
+                            },
+                            "created_by": {
+                              "type": "string"
+                            },
+                            "updated_by": {
                               "type": "string"
                             },
                             "createdAt": {
@@ -796,19 +971,30 @@
                           },
                           "required": [
                             "id",
+                            "user_id",
+                            "workspace_id",
+                            "role_codes",
+                            "role_id",
+                            "role_name",
+                            "app_name",
                             "name",
                             "email",
+                            "is_active",
                             "createdAt"
                           ],
                           "additionalProperties": false
                         },
-                        "accessToken": {
+                        "access_token": {
+                          "type": "string"
+                        },
+                        "refresh_token": {
                           "type": "string"
                         }
                       },
                       "required": [
                         "user",
-                        "accessToken"
+                        "access_token",
+                        "refresh_token"
                       ],
                       "additionalProperties": false
                     },
@@ -1154,10 +1340,61 @@
                         "id": {
                           "type": "string"
                         },
+                        "user_id": {
+                          "type": "string"
+                        },
+                        "workspace_id": {
+                          "type": "string"
+                        },
+                        "role_codes": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "role_id": {
+                          "type": "string"
+                        },
+                        "role_name": {
+                          "type": "string"
+                        },
+                        "app_name": {
+                          "type": "string"
+                        },
                         "name": {
                           "type": "string"
                         },
                         "email": {
+                          "type": "string"
+                        },
+                        "first_name": {
+                          "type": "string"
+                        },
+                        "middle_name": {
+                          "type": "string"
+                        },
+                        "last_name": {
+                          "type": "string"
+                        },
+                        "user_name": {
+                          "type": "string"
+                        },
+                        "avatar": {
+                          "type": "string"
+                        },
+                        "is_active": {
+                          "type": "boolean"
+                        },
+                        "created_date": {
+                          "type": "string"
+                        },
+                        "updated_date": {
+                          "type": "string"
+                        },
+                        "created_by": {
+                          "type": "string"
+                        },
+                        "updated_by": {
                           "type": "string"
                         },
                         "createdAt": {
@@ -1166,8 +1403,15 @@
                       },
                       "required": [
                         "id",
+                        "user_id",
+                        "workspace_id",
+                        "role_codes",
+                        "role_id",
+                        "role_name",
+                        "app_name",
                         "name",
                         "email",
+                        "is_active",
                         "createdAt"
                       ],
                       "additionalProperties": false
@@ -1347,10 +1591,61 @@
                         "id": {
                           "type": "string"
                         },
+                        "user_id": {
+                          "type": "string"
+                        },
+                        "workspace_id": {
+                          "type": "string"
+                        },
+                        "role_codes": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "role_id": {
+                          "type": "string"
+                        },
+                        "role_name": {
+                          "type": "string"
+                        },
+                        "app_name": {
+                          "type": "string"
+                        },
                         "name": {
                           "type": "string"
                         },
                         "email": {
+                          "type": "string"
+                        },
+                        "first_name": {
+                          "type": "string"
+                        },
+                        "middle_name": {
+                          "type": "string"
+                        },
+                        "last_name": {
+                          "type": "string"
+                        },
+                        "user_name": {
+                          "type": "string"
+                        },
+                        "avatar": {
+                          "type": "string"
+                        },
+                        "is_active": {
+                          "type": "boolean"
+                        },
+                        "created_date": {
+                          "type": "string"
+                        },
+                        "updated_date": {
+                          "type": "string"
+                        },
+                        "created_by": {
+                          "type": "string"
+                        },
+                        "updated_by": {
                           "type": "string"
                         },
                         "createdAt": {
@@ -1359,8 +1654,15 @@
                       },
                       "required": [
                         "id",
+                        "user_id",
+                        "workspace_id",
+                        "role_codes",
+                        "role_id",
+                        "role_name",
+                        "app_name",
                         "name",
                         "email",
+                        "is_active",
                         "createdAt"
                       ],
                       "additionalProperties": false

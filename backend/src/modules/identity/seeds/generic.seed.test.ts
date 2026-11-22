@@ -55,6 +55,16 @@ describe("generic JSON seeder", () => {
     expect(() => parseCollectionSeed(seed)).toThrow();
   });
 
+  it("applies the app override to upsert filters and sets for both collections", () => {
+    const userUpserts = buildCollectionUpserts(parseCollectionSeed(userSeed, "other"));
+    expect(userUpserts[0]?.filter.app_name).toBe("other");
+    expect(userUpserts[0]?.update.$set.app_name).toBe("other");
+
+    const roleUpserts = buildCollectionUpserts(parseCollectionSeed(roleSeed, "other"));
+    expect(roleUpserts[0]?.filter.app_name).toBe("other");
+    expect(roleUpserts[0]?.update.$set.app_name).toBe("other");
+  });
+
   it("rejects a plaintext password and accepts a bcrypt hash", () => {
     const plain = {
       ...userSeed,

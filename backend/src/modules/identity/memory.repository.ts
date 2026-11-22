@@ -5,6 +5,7 @@ import type { IdentityRepository, SessionRecord, UserRecord } from "./types.ts";
 export const createMemoryRepository = () => {
   const users: UserRecord[] = [];
   const sessions: SessionRecord[] = [];
+  const workspaces: Array<{ workspace_id: string; owner_user_id: string }> = [];
 
   const repository: IdentityRepository = {
     findUserByEmail: async (email) => users.find((user) => user.email === email) ?? null,
@@ -12,13 +13,35 @@ export const createMemoryRepository = () => {
     createUser: async (input) => {
       const user: UserRecord = {
         id: randomUUID(),
+        user_id: input.user_id,
+        workspace_id: input.workspace_id,
+        role_codes: ["MEMBER"],
+        role_id: "5a83fc7af9199ed7de5c4c38",
+        role_name: "Member",
+        app_name: "vynzo",
         name: input.name,
         email: input.email,
+        first_name: undefined,
+        middle_name: undefined,
+        last_name: undefined,
+        user_name: input.email,
+        avatar: undefined,
+        is_active: true,
+        created_date: undefined,
+        updated_date: undefined,
+        created_by: undefined,
+        updated_by: undefined,
         passwordHash: input.passwordHash,
         createdAt: new Date().toISOString(),
       };
       users.push(user);
       return user;
+    },
+    createWorkspace: async (input) => {
+      workspaces.push({
+        workspace_id: input.workspace_id,
+        owner_user_id: input.owner_user_id,
+      });
     },
     updateUser: async (id, patch) => {
       const user = users.find((item) => item.id === id);
@@ -31,6 +54,10 @@ export const createMemoryRepository = () => {
         id: randomUUID(),
         userId: input.userId,
         tokenHash: input.tokenHash,
+        accessToken: input.accessToken,
+        refreshToken: input.refreshToken,
+        expireDate: input.expireDate,
+        limit: input.limit,
         rotatedFrom: input.rotatedFrom,
         familyId: input.familyId,
         expiresAt: input.expiresAt,
@@ -50,5 +77,5 @@ export const createMemoryRepository = () => {
     },
   };
 
-  return { repository, users, sessions };
+  return { repository, users, sessions, workspaces };
 };
