@@ -6,6 +6,7 @@ export interface StoredSession {
   user_id: string;
   role_id: string;
   name: string;
+  email: string;
 }
 
 const KEYS = [
@@ -16,6 +17,7 @@ const KEYS = [
   "user_id",
   "role_id",
   "name",
+  "email",
 ] as const;
 
 const decodeBase64Url = (value: string): string => {
@@ -57,22 +59,20 @@ export const saveSession = (
   user_data: Record<string, unknown>,
 ): void => {
   const decoded_token = decodeAccessToken(access_token);
-  const user_id =
-    typeof user_data.user_id === "string"
-      ? user_data.user_id
-      : typeof decoded_token.user_id === "string"
-        ? decoded_token.user_id
-        : "";
-  const role_id =
-    typeof user_data.role_id === "string"
-      ? user_data.role_id
-      : Array.isArray(user_data.role_codes) && typeof user_data.role_codes[0] === "string"
-        ? user_data.role_codes[0]
-        : "";
-  const name =
-    typeof user_data.name === "string"
-      ? user_data.name
-      : ((decoded_token.user_data as Record<string, unknown> | undefined)?.name as string) ?? "";
+  const claim =
+    decoded_token.user_data && typeof decoded_token.user_data === "object"
+      ? (decoded_token.user_data as Record<string, unknown>)
+      : {};
+  const pick = (field: string): string => {
+    if (typeof claim[field] === "string") return claim[field] as string;
+    return typeof user_data[field] === "string" ? (user_data[field] as string) : "";
+  };
+  const user_id = pick("user_id");
+  const codes = claim.role_codes ?? user_data.role_codes;
+  const firstCode = Array.isArray(codes) && typeof codes[0] === "string" ? codes[0] : "";
+  const role_id = pick("role_id") || firstCode;
+  const name = pick("name");
+  const email = pick("email");
   const values: Record<string, string> = {
     access_token,
     decoded_token: JSON.stringify(decoded_token),
@@ -81,6 +81,7 @@ export const saveSession = (
     user_id,
     role_id,
     name,
+    email,
   };
   try {
     for (const key of KEYS) sessionStorage.setItem(key, values[key] ?? "");
@@ -105,6 +106,7 @@ export const readSession = (): StoredSession | null => {
       user_id: sessionStorage.getItem("user_id") ?? "",
       role_id: sessionStorage.getItem("role_id") ?? "",
       name: sessionStorage.getItem("name") ?? "",
+      email: sessionStorage.getItem("email") ?? "",
     };
   } catch {
     clearSession();
@@ -124,5 +126,10 @@ export const clearSession = (): void => {
 export const updateAccessSession = (access_token: string): void => {
   const current = readSession();
   if (current)
-    saveSession(access_token, current.refresh_token, { ...current.user_data, name: current.name });
+    saveSession(access_token, current.refresh_token, {
+      user_id: current.user_id,
+      role_id: current.role_id,
+      name: current.name,
+      email: current.email,
+    });
 };

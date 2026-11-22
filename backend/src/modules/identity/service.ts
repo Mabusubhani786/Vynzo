@@ -40,6 +40,8 @@ const issueTokens = async (
     user_data: {
       user_id: user.user_id,
       role_codes: user.role_codes,
+      role_id: user.role_id,
+      role_name: user.role_name,
       name: user.name,
       email: user.email,
     },
