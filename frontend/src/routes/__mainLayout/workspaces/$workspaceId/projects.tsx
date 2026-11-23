@@ -1,0 +1,39 @@
+import { useEffect, useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { ProjectCreateForm } from "@/features/project/components/project-create-form.tsx";
+import { ProjectList } from "@/features/project/components/project-list.tsx";
+import { createProject, listProjects, type Project } from "@/features/project/api.ts";
+
+export const Route = createFileRoute("/__mainLayout/workspaces/$workspaceId/projects")({
+  component: WorkspaceProjectsPage,
+});
+
+function WorkspaceProjectsPage() {
+  const { workspaceId } = Route.useParams();
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void listProjects(workspaceId).then(setProjects).catch((cause) =>
+      setError(cause instanceof Error ? cause.message : "Unable to load projects"),
+    );
+  }, [workspaceId]);
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div>
+        <h2 className="vynzo-section-title">Projects</h2>
+        <p className="vynzo-subtitle">Every project starts with a team and a board.</p>
+      </div>
+      <ProjectCreateForm
+        onCreate={async (name, teamName) => {
+          const created = await createProject(workspaceId, name, teamName);
+          setProjects((current) => [...current, created]);
+          return created;
+        }}
+      />
+      {error ? <p role="alert" className="vynzo-error">{error}</p> : null}
+      <ProjectList projects={projects} />
+    </div>
+  );
+}

@@ -1,4 +1,4 @@
-import { saveSession, updateAccessSession } from "@/lib/session-token.ts";
+import { readSession, saveSession, updateAccessSession } from "@/lib/session-token.ts";
 
 export interface ApiErrorBody {
   code: string;
@@ -9,6 +9,12 @@ export interface ApiErrorBody {
 export interface ApiFieldDetail {
   field: string;
   message: string;
+}
+
+export interface RefreshResult {
+  access_token: string;
+  refresh_token: string;
+  user: Record<string, unknown>;
 }
 
 const isFieldDetail = (value: unknown): value is ApiFieldDetail => {
@@ -32,17 +38,15 @@ export class ApiError extends Error {
 
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:4000").replace(/\/$/, "");
 
-let accessToken: string | null = null;
+// Restore on page load so requests before bootstrap finishes still carry the token.
+let accessToken: string | null = readSession()?.access_token ?? null;
 
 export const setAccessToken = (token: string | null): void => {
   accessToken = token;
   if (token) updateAccessSession(token);
 };
 
-export const request = async <T>(
-  path: string,
-  options: RequestInit = {},
-): Promise<T> => {
+const execute = async <T>(path: string, options: RequestInit): Promise<T> => {
   const headers = new Headers(options.headers);
   if (options.body !== undefined) headers.set("Content-Type", "application/json");
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
@@ -69,6 +73,47 @@ export const request = async <T>(
   return (payload?.data ?? payload) as T;
 };
 
+// Identical in-flight GETs share one promise (StrictMode effects, sibling components).
+const inFlightGets = new Map<string, Promise<unknown>>();
+
+export const request = <T>(path: string, options: RequestInit = {}): Promise<T> => {
+  const method = (options.method ?? "GET").toUpperCase();
+  if (method !== "GET") return execute<T>(path, options);
+
+  const key = `${method} ${path}`;
+  const pending = inFlightGets.get(key);
+  if (pending) return pending as Promise<T>;
+
+  const promise = execute<T>(path, options);
+  inFlightGets.set(key, promise);
+  const clear = () => {
+    if (inFlightGets.get(key) === promise) inFlightGets.delete(key);
+  };
+  promise.then(clear, clear);
+  return promise;
+};
+
+// One refresh at a time; concurrent 401s share the same rotation.
+let refreshInFlight: Promise<RefreshResult> | null = null;
+
+export const refreshSession = (): Promise<RefreshResult> => {
+  if (!refreshInFlight) {
+    const promise = request<RefreshResult>("/api/v1/auth/refresh", { method: "POST" }).then(
+      (result) => {
+        saveSession(result.access_token, result.refresh_token, result.user);
+        setAccessToken(result.access_token);
+        return result;
+      },
+    );
+    refreshInFlight = promise;
+    const clear = () => {
+      refreshInFlight = null;
+    };
+    promise.then(clear, clear);
+  }
+  return refreshInFlight;
+};
+
 const isAuthPath = (path: string): boolean => path.startsWith("/api/v1/auth/");
 
 /** Retries once after rotating the refresh cookie when an access token expires. */
@@ -86,13 +131,7 @@ export const apiFetch = async <T>(
       retry &&
       !isAuthPath(path)
     ) {
-      const refreshed = await request<{
-        access_token: string;
-        refresh_token: string;
-        user: Record<string, unknown>;
-      }>("/api/v1/auth/refresh", { method: "POST" });
-      saveSession(refreshed.access_token, refreshed.refresh_token, refreshed.user);
-      setAccessToken(refreshed.access_token);
+      await refreshSession();
       return apiFetch<T>(path, options, false);
     }
     throw error;

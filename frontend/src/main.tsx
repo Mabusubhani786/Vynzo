@@ -5,6 +5,7 @@ import { routeTree } from "./routeTree.gen"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { AuthProvider } from "@/lib/auth.tsx"
+import { WorkspaceProvider } from "@/features/workspace/context.tsx"
 
 import "./index.css"
 
@@ -21,7 +22,9 @@ createRoot(document.getElementById("root")!).render(
     <ThemeProvider>
       <TooltipProvider>
         <AuthProvider>
-          <RouterProvider router={router} />
+          <WorkspaceProvider>
+            <RouterProvider router={router} />
+          </WorkspaceProvider>
         </AuthProvider>
       </TooltipProvider>
     </ThemeProvider>

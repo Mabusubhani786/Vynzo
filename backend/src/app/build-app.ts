@@ -18,12 +18,20 @@ import { isDbConnected } from "../infrastructure/db/health.ts";
 import { registerIdentityRoutes } from "../modules/identity/routes.ts";
 import { mongoIdentityRepository } from "../modules/identity/mongo.repository.ts";
 import type { IdentityRepository } from "../modules/identity/types.ts";
+import { registerWorkspaceRoutes } from "../modules/workspace/routes.ts";
+import { mongoWorkspaceRepository } from "../modules/workspace/mongo.workspace.repository.ts";
+import type { WorkspaceRepository } from "../modules/workspace/types.ts";
+import { registerDomainRoutes } from "../modules/domain/routes.ts";
+import { mongoDomainRepository } from "../modules/domain/mongo.domain.repository.ts";
+import type { DomainRepository } from "../modules/domain/types.ts";
 import { installErrorHandler } from "../shared/errors/index.ts";
 import { logger } from "../shared/utils/logger.ts";
 import { errorSchema, fail, ok, successSchema } from "../shared/utils/response.ts";
 
 export interface BuildAppOptions {
   repository?: IdentityRepository;
+  workspaceRepository?: WorkspaceRepository;
+  domainRepository?: DomainRepository;
   checkDb?: () => boolean;
   registerDocs?: boolean;
 }
@@ -113,7 +121,16 @@ export const buildApp = async (options: BuildAppOptions = {}) => {
     },
   );
 
-  registerIdentityRoutes(app, options.repository ?? mongoIdentityRepository);
+  const identityRepository = options.repository ?? mongoIdentityRepository;
+  registerIdentityRoutes(app, identityRepository);
+  const workspaceRepository = options.workspaceRepository ?? mongoWorkspaceRepository;
+  registerWorkspaceRoutes(app, workspaceRepository, identityRepository.findUserById);
+  registerDomainRoutes(
+    app,
+    options.domainRepository ?? mongoDomainRepository,
+    workspaceRepository,
+    identityRepository.findUserById,
+  );
   await app.ready();
   return app;
 };

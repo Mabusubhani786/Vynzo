@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api.ts";
@@ -43,7 +42,9 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
     summaryRef.current?.focus();
   }, [failedAttempt]);
 
-  const fields: FieldName[] = isSignUp ? ["name", "email", "password"] : ["email", "password"];
+  const fields: FieldName[] = isSignUp
+    ? ["name", "email", "password"]
+    : ["email", "password"];
 
   const change = (field: FieldName, value: string) => {
     setValues((current) => ({ ...current, [field]: value }));
@@ -60,7 +61,6 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
       if (message) errors[field] = message;
     }
     setFieldErrors(errors);
-
     if (Object.keys(errors).length > 0) {
       setFormError("There is a problem");
       shouldFocusRef.current = true;
@@ -71,15 +71,14 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
     setFormError(null);
     setBusy(true);
     try {
-      if (isSignUp) {
-        await register(values.name.trim(), values.email.trim(), values.password);
-      } else {
-        await login(values.email.trim(), values.password);
-      }
+      if (isSignUp) await register(values.name.trim(), values.email.trim(), values.password);
+      else await login(values.email.trim(), values.password);
       await navigate({ to: "/home" });
     } catch (cause) {
       const fallback = isSignUp ? "Unable to create account" : "Unable to sign in";
-      setFormError(cause instanceof Error ? cause.message : fallback);
+      setFormError(
+        cause instanceof ApiError ? cause.message : cause instanceof Error ? cause.message : fallback,
+      );
       if (cause instanceof ApiError && cause.code === "validation_error") {
         const serverErrors: FieldErrors = {};
         for (const detail of cause.details) {
@@ -104,13 +103,52 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
       ? [["form", formError]]
       : [];
 
+  const renderField = (field: FieldName, type: string, label: string, placeholder?: string) => (
+    <div className="vynzo-field">
+      <label htmlFor={field} className="vynzo-label">
+        {label}
+      </label>
+      <Input
+        id={field}
+        name={field}
+        type={type}
+        autoComplete={
+          field === "email"
+            ? "email"
+            : field === "name"
+              ? "name"
+              : isSignUp
+                ? "new-password"
+                : "current-password"
+        }
+        required
+        minLength={field === "password" ? 8 : undefined}
+        value={values[field]}
+        onChange={(event) => change(field, event.target.value)}
+        onBlur={() =>
+          setFieldErrors((current) => ({
+            ...current,
+            [field]: validateField(field, values[field]),
+          }))
+        }
+        aria-invalid={Boolean(fieldErrors[field])}
+        aria-describedby={fieldErrors[field] ? `${field}-error` : undefined}
+        placeholder={placeholder}
+        className="vynzo-input"
+      />
+      {fieldErrors[field] ? (
+        <p id={`${field}-error`} className="vynzo-error">
+          {fieldErrors[field]}
+        </p>
+      ) : null}
+    </div>
+  );
+
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1.5 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {isSignUp ? "Create your account" : "Welcome back"}
-        </h1>
-        <p className="text-sm text-muted-foreground">
+      <div>
+        <h1 className="vynzo-page-title">{isSignUp ? "Create your account" : "Welcome back"}</h1>
+        <p className="vynzo-subtitle">
           {isSignUp
             ? "Start planning and tracking work with your team."
             : "Sign in to continue to your workspace."}
@@ -124,9 +162,9 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
             role="alert"
             tabIndex={-1}
             aria-labelledby="auth-error-title"
-            className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive outline-none"
+            className="vynzo-error-summary"
           >
-            <p id="auth-error-title" className="font-medium">
+            <p id="auth-error-title" className="font-semibold">
               There is a problem
             </p>
             <ul className="mt-1 list-disc pl-5">
@@ -137,7 +175,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
                   ) : (
                     <a
                       href={`#${field}`}
-                      className="underline underline-offset-2"
+                      className="vynzo-link"
                       onClick={(event) => {
                         event.preventDefault();
                         document.getElementById(field)?.focus();
@@ -152,109 +190,12 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
           </div>
         ) : null}
 
-        {isSignUp ? (
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="name" className="text-sm font-medium">
-              Name
-            </label>
-            <Input
-              id="name"
-              name="name"
-              type="text"
-              autoComplete="name"
-              required
-              value={values.name}
-              onChange={(event) => change("name", event.target.value)}
-              onBlur={() =>
-                setFieldErrors((current) => ({
-                  ...current,
-                  name: validateField("name", values.name),
-                }))
-              }
-              aria-invalid={Boolean(fieldErrors.name)}
-              aria-describedby={fieldErrors.name ? "name-error" : undefined}
-              placeholder="John Doe"
-              className="h-10"
-            />
-            {fieldErrors.name ? (
-              <p id="name-error" className="text-xs text-destructive">
-                {fieldErrors.name}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
+        {isSignUp ? renderField("name", "text", "Name", "John Doe") : null}
+        {renderField("email", "email", "Email", "m@example.com")}
+        {renderField("password", "password", "Password")}
 
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="email" className="text-sm font-medium">
-            Email
-          </label>
-          <Input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            value={values.email}
-            onChange={(event) => change("email", event.target.value)}
-            onBlur={() =>
-              setFieldErrors((current) => ({
-                ...current,
-                email: validateField("email", values.email),
-              }))
-            }
-            aria-invalid={Boolean(fieldErrors.email)}
-            aria-describedby={fieldErrors.email ? "email-error" : undefined}
-            placeholder="m@example.com"
-            className="h-10"
-          />
-          {fieldErrors.email ? (
-            <p id="email-error" className="text-xs text-destructive">
-              {fieldErrors.email}
-            </p>
-          ) : null}
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="password" className="text-sm font-medium">
-            Password
-          </label>
-          <Input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete={isSignUp ? "new-password" : "current-password"}
-            required
-            minLength={8}
-            value={values.password}
-            onChange={(event) => change("password", event.target.value)}
-            onBlur={() =>
-              setFieldErrors((current) => ({
-                ...current,
-                password: validateField("password", values.password),
-              }))
-            }
-            aria-invalid={Boolean(fieldErrors.password)}
-            aria-describedby={fieldErrors.password ? "password-error" : undefined}
-            className="h-10"
-          />
-          {fieldErrors.password ? (
-            <p id="password-error" className="text-xs text-destructive">
-              {fieldErrors.password}
-            </p>
-          ) : null}
-        </div>
-
-        <Button type="submit" size="lg" disabled={busy} className="h-10 w-full">
-          {busy ? (
-            <>
-              <Loader2 className="animate-spin" aria-hidden="true" />
-              {isSignUp ? "Creating account..." : "Signing in..."}
-            </>
-          ) : isSignUp ? (
-            "Sign up"
-          ) : (
-            "Sign in"
-          )}
+        <Button type="submit" disabled={busy} className="vynzo-btn">
+          {busy ? (isSignUp ? "Creating account..." : "Signing in...") : isSignUp ? "Sign up" : "Sign in"}
         </Button>
       </form>
 
@@ -262,7 +203,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
         {isSignUp ? "Already have an account? " : "Don't have an account? "}
         <Link
           to={isSignUp ? "/sign-in" : "/sign-up"}
-          className="font-medium text-primary underline underline-offset-4"
+          className="vynzo-link"
         >
           {isSignUp ? "Sign in" : "Sign up"}
         </Link>

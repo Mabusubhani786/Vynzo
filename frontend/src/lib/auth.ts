@@ -1,4 +1,4 @@
-import { request, setAccessToken, apiFetch } from "@/lib/api.ts";
+import { request, setAccessToken, apiFetch, refreshSession } from "@/lib/api.ts";
 import { clearSession, saveSession } from "@/lib/session-token.ts";
 
 export interface AuthUser {
@@ -37,11 +37,9 @@ export const isAuthenticated = (): boolean => currentUser !== null;
 /** Runs once from the root route before child guards evaluate. */
 export const bootstrapAuth = (): Promise<void> => {
   if (!bootstrapPromise) {
-    bootstrapPromise = request<AuthResult>("/api/v1/auth/refresh", { method: "POST" })
+    bootstrapPromise = refreshSession()
       .then((result) => {
-        saveSession(result.access_token, result.refresh_token, result.user as unknown as Record<string, unknown>);
-        setAccessToken(result.access_token);
-        currentUser = result.user;
+        currentUser = result.user as unknown as AuthUser;
       })
       .catch(() => {
         setAccessToken(null);

@@ -38,7 +38,12 @@ export const installErrorHandler = (server: FastifyInstance): void => {
         return reply.code(422).send(fail("validation_error", "Validation failed", details));
       }
       // Local diagnostics: include a scrubbed message; never log raw headers or tokens.
-      const detail = error instanceof Error ? error.message : String(error);
+      const detail =
+        error instanceof Error && "cause" in error && error.cause
+          ? `${error.message}: ${JSON.stringify(error.cause)}`
+          : error instanceof Error
+            ? error.message
+            : String(error);
       const scrubbed = detail
         .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
         .replace(/vynzo_refresh=[^;\s]*/gi, "vynzo_refresh=[redacted]")

@@ -2,6 +2,7 @@ import {
   Home,
   Info,
   Settings,
+  Users,
   type LucideIcon,
 } from "lucide-react"
 
@@ -12,6 +13,11 @@ export interface MenuItem {
 }
 
 export const menuItems: MenuItem[] = [
+  {
+    title: "Workspaces",
+    to: "/workspaces",
+    icon: Users,
+  },
   {
     title: "Home",
     to: "/home",

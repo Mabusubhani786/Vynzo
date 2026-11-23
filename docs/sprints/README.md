@@ -7,9 +7,9 @@
 | Sprint | File | Release | Priority | Features | Status |
 |---|---|---|---|---|---|
 | S0 — Foundation & authentication | [S00-foundation-authentication.md](./S00-foundation-authentication.md) | R1 | P0 | F-01 | `[x]` |
-| S1 — Workspace & membership | [S01-workspace-membership.md](./S01-workspace-membership.md) | R1 | P0 | F-02, F-03 | `[ ]` |
-| S2 — Project, initial Team & board bootstrap | [S02-project-team-board-bootstrap.md](./S02-project-team-board-bootstrap.md) | R1 | P0 | F-04, F-05, F-08 | `[ ]` |
-| S3 — Tasks & team ownership | [S03-tasks-team-ownership.md](./S03-tasks-team-ownership.md) | R1 | P0 | F-06, F-09 | `[ ]` |
+| S1 — Workspace & membership | [S01-workspace-membership.md](./S01-workspace-membership.md) | R1 | P0 | F-02, F-03 | `[~]` |
+| S2 — Project, initial Team & board bootstrap | [S02-project-team-board-bootstrap.md](./S02-project-team-board-bootstrap.md) | R1 | P0 | F-04, F-05, F-08 | `[~]` |
+| S3 — Tasks & team ownership | [S03-tasks-team-ownership.md](./S03-tasks-team-ownership.md) | R1 | P0 | F-06, F-09 | `[~]` |
 | S4 — Ordering & drag-and-drop | [S04-ordering-drag-drop.md](./S04-ordering-drag-drop.md) | R1 | P0 | F-10 | `[ ]` |
 | S5 — Realtime collaboration | [S05-realtime-collaboration.md](./S05-realtime-collaboration.md) | R1 | P0 | F-12 | `[ ]` |
 | S6 — Permissions & revocation hardening | [S06-permissions-revocation-hardening.md](./S06-permissions-revocation-hardening.md) | R1 | P0 | cross-cutting | `[ ]` |

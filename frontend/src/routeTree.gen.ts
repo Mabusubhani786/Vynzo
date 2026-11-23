@@ -18,6 +18,17 @@ import { Route as _mainLayoutIndexRouteImport } from './routes/__mainLayout/inde
 import { Route as _mainLayoutAboutRouteImport } from './routes/__mainLayout/about'
 import { Route as _mainLayoutHomeRouteImport } from './routes/__mainLayout/home'
 import { Route as _mainLayoutSettingsRouteImport } from './routes/__mainLayout/settings'
+import { Route as _mainLayoutWorkspacesRouteRouteImport } from './routes/__mainLayout/workspaces/route'
+import { Route as InvitationsTokenRouteImport } from './routes/invitations/$token'
+import { Route as _mainLayoutProjectsProjectIdRouteRouteImport } from './routes/__mainLayout/projects/$projectId/route'
+import { Route as _mainLayoutWorkspacesIndexRouteImport } from './routes/__mainLayout/workspaces/index'
+import { Route as _mainLayoutWorkspacesWorkspaceIdRouteRouteImport } from './routes/__mainLayout/workspaces/$workspaceId/route'
+import { Route as _mainLayoutProjectsProjectIdIndexRouteImport } from './routes/__mainLayout/projects/$projectId/index'
+import { Route as _mainLayoutProjectsProjectIdBoardRouteImport } from './routes/__mainLayout/projects/$projectId/board'
+import { Route as _mainLayoutProjectsProjectIdTeamsRouteImport } from './routes/__mainLayout/projects/$projectId/teams'
+import { Route as _mainLayoutWorkspacesWorkspaceIdIndexRouteImport } from './routes/__mainLayout/workspaces/$workspaceId/index'
+import { Route as _mainLayoutWorkspacesWorkspaceIdMembersRouteImport } from './routes/__mainLayout/workspaces/$workspaceId/members'
+import { Route as _mainLayoutWorkspacesWorkspaceIdProjectsRouteImport } from './routes/__mainLayout/workspaces/$workspaceId/projects'
 
 const _authLayoutRoute = _authLayoutRouteImport.update({
   id: '/__authLayout',
@@ -62,15 +73,91 @@ const _mainLayoutSettingsRoute = _mainLayoutSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => _mainLayoutRoute,
 } as any)
+const _mainLayoutWorkspacesRouteRoute =
+  _mainLayoutWorkspacesRouteRouteImport.update({
+    id: '/workspaces',
+    path: '/workspaces',
+    getParentRoute: () => _mainLayoutRoute,
+  } as any)
+const InvitationsTokenRoute = InvitationsTokenRouteImport.update({
+  id: '/invitations/$token',
+  path: '/invitations/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const _mainLayoutProjectsProjectIdRouteRoute =
+  _mainLayoutProjectsProjectIdRouteRouteImport.update({
+    id: '/projects/$projectId',
+    path: '/projects/$projectId',
+    getParentRoute: () => _mainLayoutRoute,
+  } as any)
+const _mainLayoutWorkspacesIndexRoute =
+  _mainLayoutWorkspacesIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => _mainLayoutWorkspacesRouteRoute,
+  } as any)
+const _mainLayoutWorkspacesWorkspaceIdRouteRoute =
+  _mainLayoutWorkspacesWorkspaceIdRouteRouteImport.update({
+    id: '/$workspaceId',
+    path: '/$workspaceId',
+    getParentRoute: () => _mainLayoutWorkspacesRouteRoute,
+  } as any)
+const _mainLayoutProjectsProjectIdIndexRoute =
+  _mainLayoutProjectsProjectIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => _mainLayoutProjectsProjectIdRouteRoute,
+  } as any)
+const _mainLayoutProjectsProjectIdBoardRoute =
+  _mainLayoutProjectsProjectIdBoardRouteImport.update({
+    id: '/board',
+    path: '/board',
+    getParentRoute: () => _mainLayoutProjectsProjectIdRouteRoute,
+  } as any)
+const _mainLayoutProjectsProjectIdTeamsRoute =
+  _mainLayoutProjectsProjectIdTeamsRouteImport.update({
+    id: '/teams',
+    path: '/teams',
+    getParentRoute: () => _mainLayoutProjectsProjectIdRouteRoute,
+  } as any)
+const _mainLayoutWorkspacesWorkspaceIdIndexRoute =
+  _mainLayoutWorkspacesWorkspaceIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => _mainLayoutWorkspacesWorkspaceIdRouteRoute,
+  } as any)
+const _mainLayoutWorkspacesWorkspaceIdMembersRoute =
+  _mainLayoutWorkspacesWorkspaceIdMembersRouteImport.update({
+    id: '/members',
+    path: '/members',
+    getParentRoute: () => _mainLayoutWorkspacesWorkspaceIdRouteRoute,
+  } as any)
+const _mainLayoutWorkspacesWorkspaceIdProjectsRoute =
+  _mainLayoutWorkspacesWorkspaceIdProjectsRouteImport.update({
+    id: '/projects',
+    path: '/projects',
+    getParentRoute: () => _mainLayoutWorkspacesWorkspaceIdRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof _mainLayoutIndexRoute
+  '/workspaces': typeof _mainLayoutWorkspacesRouteRouteWithChildren
   '/sign-in': typeof _authLayoutSignInRoute
   '/sign-up': typeof _authLayoutSignUpRoute
   '/validate': typeof _authLayoutValidateRoute
   '/about': typeof _mainLayoutAboutRoute
   '/home': typeof _mainLayoutHomeRoute
   '/settings': typeof _mainLayoutSettingsRoute
+  '/invitations/$token': typeof InvitationsTokenRoute
+  '/projects/$projectId': typeof _mainLayoutProjectsProjectIdRouteRouteWithChildren
+  '/workspaces/$workspaceId': typeof _mainLayoutWorkspacesWorkspaceIdRouteRouteWithChildren
+  '/workspaces/': typeof _mainLayoutWorkspacesIndexRoute
+  '/projects/$projectId/board': typeof _mainLayoutProjectsProjectIdBoardRoute
+  '/projects/$projectId/teams': typeof _mainLayoutProjectsProjectIdTeamsRoute
+  '/workspaces/$workspaceId/members': typeof _mainLayoutWorkspacesWorkspaceIdMembersRoute
+  '/workspaces/$workspaceId/projects': typeof _mainLayoutWorkspacesWorkspaceIdProjectsRoute
+  '/projects/$projectId/': typeof _mainLayoutProjectsProjectIdIndexRoute
+  '/workspaces/$workspaceId/': typeof _mainLayoutWorkspacesWorkspaceIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof _mainLayoutIndexRoute
@@ -80,29 +167,59 @@ export interface FileRoutesByTo {
   '/about': typeof _mainLayoutAboutRoute
   '/home': typeof _mainLayoutHomeRoute
   '/settings': typeof _mainLayoutSettingsRoute
+  '/invitations/$token': typeof InvitationsTokenRoute
+  '/workspaces': typeof _mainLayoutWorkspacesIndexRoute
+  '/projects/$projectId/board': typeof _mainLayoutProjectsProjectIdBoardRoute
+  '/projects/$projectId/teams': typeof _mainLayoutProjectsProjectIdTeamsRoute
+  '/workspaces/$workspaceId/members': typeof _mainLayoutWorkspacesWorkspaceIdMembersRoute
+  '/workspaces/$workspaceId/projects': typeof _mainLayoutWorkspacesWorkspaceIdProjectsRoute
+  '/projects/$projectId': typeof _mainLayoutProjectsProjectIdIndexRoute
+  '/workspaces/$workspaceId': typeof _mainLayoutWorkspacesWorkspaceIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/__authLayout': typeof _authLayoutRouteWithChildren
   '/__mainLayout': typeof _mainLayoutRouteWithChildren
+  '/__mainLayout/workspaces': typeof _mainLayoutWorkspacesRouteRouteWithChildren
   '/__authLayout/sign-in': typeof _authLayoutSignInRoute
   '/__authLayout/sign-up': typeof _authLayoutSignUpRoute
   '/__authLayout/validate': typeof _authLayoutValidateRoute
   '/__mainLayout/about': typeof _mainLayoutAboutRoute
   '/__mainLayout/home': typeof _mainLayoutHomeRoute
   '/__mainLayout/settings': typeof _mainLayoutSettingsRoute
+  '/invitations/$token': typeof InvitationsTokenRoute
   '/__mainLayout/': typeof _mainLayoutIndexRoute
+  '/__mainLayout/projects/$projectId': typeof _mainLayoutProjectsProjectIdRouteRouteWithChildren
+  '/__mainLayout/workspaces/$workspaceId': typeof _mainLayoutWorkspacesWorkspaceIdRouteRouteWithChildren
+  '/__mainLayout/workspaces/': typeof _mainLayoutWorkspacesIndexRoute
+  '/__mainLayout/projects/$projectId/board': typeof _mainLayoutProjectsProjectIdBoardRoute
+  '/__mainLayout/projects/$projectId/teams': typeof _mainLayoutProjectsProjectIdTeamsRoute
+  '/__mainLayout/workspaces/$workspaceId/members': typeof _mainLayoutWorkspacesWorkspaceIdMembersRoute
+  '/__mainLayout/workspaces/$workspaceId/projects': typeof _mainLayoutWorkspacesWorkspaceIdProjectsRoute
+  '/__mainLayout/projects/$projectId/': typeof _mainLayoutProjectsProjectIdIndexRoute
+  '/__mainLayout/workspaces/$workspaceId/': typeof _mainLayoutWorkspacesWorkspaceIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/workspaces'
     | '/sign-in'
     | '/sign-up'
     | '/validate'
     | '/about'
     | '/home'
     | '/settings'
+    | '/invitations/$token'
+    | '/projects/$projectId'
+    | '/workspaces/$workspaceId'
+    | '/workspaces/'
+    | '/projects/$projectId/board'
+    | '/projects/$projectId/teams'
+    | '/workspaces/$workspaceId/members'
+    | '/workspaces/$workspaceId/projects'
+    | '/projects/$projectId/'
+    | '/workspaces/$workspaceId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -112,22 +229,42 @@ export interface FileRouteTypes {
     | '/about'
     | '/home'
     | '/settings'
+    | '/invitations/$token'
+    | '/workspaces'
+    | '/projects/$projectId/board'
+    | '/projects/$projectId/teams'
+    | '/workspaces/$workspaceId/members'
+    | '/workspaces/$workspaceId/projects'
+    | '/projects/$projectId'
+    | '/workspaces/$workspaceId'
   id:
     | '__root__'
     | '/__authLayout'
     | '/__mainLayout'
+    | '/__mainLayout/workspaces'
     | '/__authLayout/sign-in'
     | '/__authLayout/sign-up'
     | '/__authLayout/validate'
     | '/__mainLayout/about'
     | '/__mainLayout/home'
     | '/__mainLayout/settings'
+    | '/invitations/$token'
     | '/__mainLayout/'
+    | '/__mainLayout/projects/$projectId'
+    | '/__mainLayout/workspaces/$workspaceId'
+    | '/__mainLayout/workspaces/'
+    | '/__mainLayout/projects/$projectId/board'
+    | '/__mainLayout/projects/$projectId/teams'
+    | '/__mainLayout/workspaces/$workspaceId/members'
+    | '/__mainLayout/workspaces/$workspaceId/projects'
+    | '/__mainLayout/projects/$projectId/'
+    | '/__mainLayout/workspaces/$workspaceId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   _authLayoutRoute: typeof _authLayoutRouteWithChildren
   _mainLayoutRoute: typeof _mainLayoutRouteWithChildren
+  InvitationsTokenRoute: typeof InvitationsTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -195,6 +332,83 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof _mainLayoutSettingsRouteImport
       parentRoute: typeof _mainLayoutRoute
     }
+    '/__mainLayout/workspaces': {
+      id: '/__mainLayout/workspaces'
+      path: '/workspaces'
+      fullPath: '/workspaces'
+      preLoaderRoute: typeof _mainLayoutWorkspacesRouteRouteImport
+      parentRoute: typeof _mainLayoutRoute
+    }
+    '/invitations/$token': {
+      id: '/invitations/$token'
+      path: '/invitations/$token'
+      fullPath: '/invitations/$token'
+      preLoaderRoute: typeof InvitationsTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/__mainLayout/projects/$projectId': {
+      id: '/__mainLayout/projects/$projectId'
+      path: '/projects/$projectId'
+      fullPath: '/projects/$projectId'
+      preLoaderRoute: typeof _mainLayoutProjectsProjectIdRouteRouteImport
+      parentRoute: typeof _mainLayoutRoute
+    }
+    '/__mainLayout/workspaces/': {
+      id: '/__mainLayout/workspaces/'
+      path: '/'
+      fullPath: '/workspaces/'
+      preLoaderRoute: typeof _mainLayoutWorkspacesIndexRouteImport
+      parentRoute: typeof _mainLayoutWorkspacesRouteRoute
+    }
+    '/__mainLayout/workspaces/$workspaceId': {
+      id: '/__mainLayout/workspaces/$workspaceId'
+      path: '/$workspaceId'
+      fullPath: '/workspaces/$workspaceId'
+      preLoaderRoute: typeof _mainLayoutWorkspacesWorkspaceIdRouteRouteImport
+      parentRoute: typeof _mainLayoutWorkspacesRouteRoute
+    }
+    '/__mainLayout/projects/$projectId/': {
+      id: '/__mainLayout/projects/$projectId/'
+      path: '/'
+      fullPath: '/projects/$projectId/'
+      preLoaderRoute: typeof _mainLayoutProjectsProjectIdIndexRouteImport
+      parentRoute: typeof _mainLayoutProjectsProjectIdRouteRoute
+    }
+    '/__mainLayout/projects/$projectId/board': {
+      id: '/__mainLayout/projects/$projectId/board'
+      path: '/board'
+      fullPath: '/projects/$projectId/board'
+      preLoaderRoute: typeof _mainLayoutProjectsProjectIdBoardRouteImport
+      parentRoute: typeof _mainLayoutProjectsProjectIdRouteRoute
+    }
+    '/__mainLayout/projects/$projectId/teams': {
+      id: '/__mainLayout/projects/$projectId/teams'
+      path: '/teams'
+      fullPath: '/projects/$projectId/teams'
+      preLoaderRoute: typeof _mainLayoutProjectsProjectIdTeamsRouteImport
+      parentRoute: typeof _mainLayoutProjectsProjectIdRouteRoute
+    }
+    '/__mainLayout/workspaces/$workspaceId/': {
+      id: '/__mainLayout/workspaces/$workspaceId/'
+      path: '/'
+      fullPath: '/workspaces/$workspaceId/'
+      preLoaderRoute: typeof _mainLayoutWorkspacesWorkspaceIdIndexRouteImport
+      parentRoute: typeof _mainLayoutWorkspacesWorkspaceIdRouteRoute
+    }
+    '/__mainLayout/workspaces/$workspaceId/members': {
+      id: '/__mainLayout/workspaces/$workspaceId/members'
+      path: '/members'
+      fullPath: '/workspaces/$workspaceId/members'
+      preLoaderRoute: typeof _mainLayoutWorkspacesWorkspaceIdMembersRouteImport
+      parentRoute: typeof _mainLayoutWorkspacesWorkspaceIdRouteRoute
+    }
+    '/__mainLayout/workspaces/$workspaceId/projects': {
+      id: '/__mainLayout/workspaces/$workspaceId/projects'
+      path: '/projects'
+      fullPath: '/workspaces/$workspaceId/projects'
+      preLoaderRoute: typeof _mainLayoutWorkspacesWorkspaceIdProjectsRouteImport
+      parentRoute: typeof _mainLayoutWorkspacesWorkspaceIdRouteRoute
+    }
   }
 }
 
@@ -214,18 +428,82 @@ const _authLayoutRouteWithChildren = _authLayoutRoute._addFileChildren(
   _authLayoutRouteChildren,
 )
 
+interface _mainLayoutWorkspacesWorkspaceIdRouteRouteChildren {
+  _mainLayoutWorkspacesWorkspaceIdMembersRoute: typeof _mainLayoutWorkspacesWorkspaceIdMembersRoute
+  _mainLayoutWorkspacesWorkspaceIdProjectsRoute: typeof _mainLayoutWorkspacesWorkspaceIdProjectsRoute
+  _mainLayoutWorkspacesWorkspaceIdIndexRoute: typeof _mainLayoutWorkspacesWorkspaceIdIndexRoute
+}
+
+const _mainLayoutWorkspacesWorkspaceIdRouteRouteChildren: _mainLayoutWorkspacesWorkspaceIdRouteRouteChildren =
+  {
+    _mainLayoutWorkspacesWorkspaceIdMembersRoute:
+      _mainLayoutWorkspacesWorkspaceIdMembersRoute,
+    _mainLayoutWorkspacesWorkspaceIdProjectsRoute:
+      _mainLayoutWorkspacesWorkspaceIdProjectsRoute,
+    _mainLayoutWorkspacesWorkspaceIdIndexRoute:
+      _mainLayoutWorkspacesWorkspaceIdIndexRoute,
+  }
+
+const _mainLayoutWorkspacesWorkspaceIdRouteRouteWithChildren =
+  _mainLayoutWorkspacesWorkspaceIdRouteRoute._addFileChildren(
+    _mainLayoutWorkspacesWorkspaceIdRouteRouteChildren,
+  )
+
+interface _mainLayoutWorkspacesRouteRouteChildren {
+  _mainLayoutWorkspacesWorkspaceIdRouteRoute: typeof _mainLayoutWorkspacesWorkspaceIdRouteRouteWithChildren
+  _mainLayoutWorkspacesIndexRoute: typeof _mainLayoutWorkspacesIndexRoute
+}
+
+const _mainLayoutWorkspacesRouteRouteChildren: _mainLayoutWorkspacesRouteRouteChildren =
+  {
+    _mainLayoutWorkspacesWorkspaceIdRouteRoute:
+      _mainLayoutWorkspacesWorkspaceIdRouteRouteWithChildren,
+    _mainLayoutWorkspacesIndexRoute: _mainLayoutWorkspacesIndexRoute,
+  }
+
+const _mainLayoutWorkspacesRouteRouteWithChildren =
+  _mainLayoutWorkspacesRouteRoute._addFileChildren(
+    _mainLayoutWorkspacesRouteRouteChildren,
+  )
+
+interface _mainLayoutProjectsProjectIdRouteRouteChildren {
+  _mainLayoutProjectsProjectIdBoardRoute: typeof _mainLayoutProjectsProjectIdBoardRoute
+  _mainLayoutProjectsProjectIdTeamsRoute: typeof _mainLayoutProjectsProjectIdTeamsRoute
+  _mainLayoutProjectsProjectIdIndexRoute: typeof _mainLayoutProjectsProjectIdIndexRoute
+}
+
+const _mainLayoutProjectsProjectIdRouteRouteChildren: _mainLayoutProjectsProjectIdRouteRouteChildren =
+  {
+    _mainLayoutProjectsProjectIdBoardRoute:
+      _mainLayoutProjectsProjectIdBoardRoute,
+    _mainLayoutProjectsProjectIdTeamsRoute:
+      _mainLayoutProjectsProjectIdTeamsRoute,
+    _mainLayoutProjectsProjectIdIndexRoute:
+      _mainLayoutProjectsProjectIdIndexRoute,
+  }
+
+const _mainLayoutProjectsProjectIdRouteRouteWithChildren =
+  _mainLayoutProjectsProjectIdRouteRoute._addFileChildren(
+    _mainLayoutProjectsProjectIdRouteRouteChildren,
+  )
+
 interface _mainLayoutRouteChildren {
+  _mainLayoutWorkspacesRouteRoute: typeof _mainLayoutWorkspacesRouteRouteWithChildren
   _mainLayoutAboutRoute: typeof _mainLayoutAboutRoute
   _mainLayoutHomeRoute: typeof _mainLayoutHomeRoute
   _mainLayoutSettingsRoute: typeof _mainLayoutSettingsRoute
   _mainLayoutIndexRoute: typeof _mainLayoutIndexRoute
+  _mainLayoutProjectsProjectIdRouteRoute: typeof _mainLayoutProjectsProjectIdRouteRouteWithChildren
 }
 
 const _mainLayoutRouteChildren: _mainLayoutRouteChildren = {
+  _mainLayoutWorkspacesRouteRoute: _mainLayoutWorkspacesRouteRouteWithChildren,
   _mainLayoutAboutRoute: _mainLayoutAboutRoute,
   _mainLayoutHomeRoute: _mainLayoutHomeRoute,
   _mainLayoutSettingsRoute: _mainLayoutSettingsRoute,
   _mainLayoutIndexRoute: _mainLayoutIndexRoute,
+  _mainLayoutProjectsProjectIdRouteRoute:
+    _mainLayoutProjectsProjectIdRouteRouteWithChildren,
 }
 
 const _mainLayoutRouteWithChildren = _mainLayoutRoute._addFileChildren(
@@ -235,6 +513,7 @@ const _mainLayoutRouteWithChildren = _mainLayoutRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   _authLayoutRoute: _authLayoutRouteWithChildren,
   _mainLayoutRoute: _mainLayoutRouteWithChildren,
+  InvitationsTokenRoute: InvitationsTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
