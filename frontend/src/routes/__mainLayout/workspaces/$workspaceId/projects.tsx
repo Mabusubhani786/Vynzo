@@ -11,19 +11,30 @@ export const Route = createFileRoute("/__mainLayout/workspaces/$workspaceId/proj
 function WorkspaceProjectsPage() {
   const { workspaceId } = Route.useParams();
   const [projects, setProjects] = useState<Project[]>([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    void listProjects(workspaceId).then(setProjects).catch((cause) =>
-      setError(cause instanceof Error ? cause.message : "Unable to load projects"),
-    );
+    void listProjects(workspaceId)
+      .then(setProjects)
+      .catch((cause) =>
+        setError(cause instanceof Error ? cause.message : "Unable to load projects"),
+      )
+      .finally(() => setLoading(false));
   }, [workspaceId]);
+
+  if (loading) {
+    return (
+      <div role="status" className="flex min-h-full items-center justify-center text-sm text-muted-foreground">
+        Loading…
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <h2 className="vynzo-section-title">Projects</h2>
-        <p className="vynzo-subtitle">Every project starts with a team and a board.</p>
+        <h2 className="vynzo-section-title">Project</h2>
       </div>
       <ProjectCreateForm
         onCreate={async (name, teamName) => {

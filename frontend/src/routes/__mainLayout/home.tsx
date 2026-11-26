@@ -6,10 +6,6 @@ export const Route = createFileRoute("/__mainLayout/home")({ component: RouteCom
 function RouteComponent() {
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="vynzo-page-title">Home</h1>
-        <p className="vynzo-subtitle">Your teams, projects and work at a glance.</p>
-      </div>
       <div className="grid gap-4 sm:grid-cols-3">
         <Link to="/workspaces" className="vynzo-panel vynzo-panel-pad flex flex-col gap-2 hover:border-ring/50">
           <Users className="size-5 text-primary" aria-hidden="true" />

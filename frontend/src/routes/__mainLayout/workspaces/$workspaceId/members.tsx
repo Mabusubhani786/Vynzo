@@ -11,19 +11,30 @@ export const Route = createFileRoute("/__mainLayout/workspaces/$workspaceId/memb
 function MembersPage() {
   const { workspaceId } = Route.useParams();
   const [members, setMembers] = useState<Member[]>([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    void listMembers(workspaceId).then(setMembers).catch((cause) =>
-      setError(cause instanceof Error ? cause.message : "Unable to load members"),
-    );
+    void listMembers(workspaceId)
+      .then(setMembers)
+      .catch((cause) =>
+        setError(cause instanceof Error ? cause.message : "Unable to load members"),
+      )
+      .finally(() => setLoading(false));
   }, [workspaceId]);
+
+  if (loading) {
+    return (
+      <div role="status" className="flex min-h-full items-center justify-center text-sm text-muted-foreground">
+        Loading…
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <h2 className="vynzo-section-title">Members</h2>
-        <p className="vynzo-subtitle">Invite people and assign their role.</p>
+        <h2 className="vynzo-section-title">Member</h2>
       </div>
       <InviteMemberForm workspaceId={workspaceId} />
       {error ? <p role="alert" className="vynzo-error">{error}</p> : null}

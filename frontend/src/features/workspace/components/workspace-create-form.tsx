@@ -43,7 +43,7 @@ export function WorkspaceCreateForm({ onCreate }: Props) {
             aria-invalid={Boolean(error)}
             aria-describedby={error ? "workspace-error" : undefined}
             placeholder="Product team"
-            className="vynzo-input"
+
           />
           <Button type="submit" disabled={busy} className="vynzo-btn">
             {busy ? "Creating..." : "Create"}

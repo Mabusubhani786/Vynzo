@@ -7,11 +7,16 @@ export interface MenuItem {
   title: string;
   kind: "screen" | "action";
   to?: string;
+  icon?: string;
+  label?: string;
 }
 
 export interface MenuGroup {
   id: string;
   title: string;
+  label?: string;
+  icon?: string;
+  to?: string;
   items: MenuItem[];
 }
 

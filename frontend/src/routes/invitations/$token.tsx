@@ -29,7 +29,7 @@ function RouteComponent() {
   return (
     <div className="vynzo-hero">
       <div className="vynzo-hero-panel">
-        <h1 className="vynzo-page-title">Workspace invitation</h1>
+        <h1 className="sr-only">Workspace invitation</h1>
         {preview ? (
           <div className="mt-4 flex flex-col gap-3 text-sm">
             <p>

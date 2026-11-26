@@ -24,6 +24,9 @@ function WorkspaceOverview() {
         <Link to="/workspaces/$workspaceId/members" params={{ workspaceId }} className="vynzo-link">
           Manage members
         </Link>
+        <Link to="/workspaces/$workspaceId/settings" params={{ workspaceId }} className="vynzo-link">
+          Workspace settings
+        </Link>
       </section>
     </div>
   );

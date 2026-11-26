@@ -75,8 +75,9 @@ const execute = async <T>(path: string, options: RequestInit): Promise<T> => {
 
 // Identical in-flight GETs share one promise (StrictMode effects, sibling components).
 const inFlightGets = new Map<string, Promise<unknown>>();
+const isAuthPath = (path: string): boolean => path.startsWith("/api/v1/auth/");
 
-export const request = <T>(path: string, options: RequestInit = {}): Promise<T> => {
+const requestOnce = <T>(path: string, options: RequestInit = {}): Promise<T> => {
   const method = (options.method ?? "GET").toUpperCase();
   if (method !== "GET") return execute<T>(path, options);
 
@@ -114,26 +115,22 @@ export const refreshSession = (): Promise<RefreshResult> => {
   return refreshInFlight;
 };
 
-const isAuthPath = (path: string): boolean => path.startsWith("/api/v1/auth/");
-
 /** Retries once after rotating the refresh cookie when an access token expires. */
-export const apiFetch = async <T>(
+export const request = async <T>(
   path: string,
   options: RequestInit = {},
   retry = true,
 ): Promise<T> => {
   try {
-    return await request<T>(path, options);
+    return await requestOnce<T>(path, options);
   } catch (error) {
-    if (
-      error instanceof ApiError &&
-      error.status === 401 &&
-      retry &&
-      !isAuthPath(path)
-    ) {
+    if (error instanceof ApiError && error.status === 401 && retry && !isAuthPath(path)) {
       await refreshSession();
-      return apiFetch<T>(path, options, false);
+      return request<T>(path, options, false);
     }
     throw error;
   }
 };
+
+export const apiFetch = <T>(path: string, options: RequestInit = {}): Promise<T> =>
+  request<T>(path, options);

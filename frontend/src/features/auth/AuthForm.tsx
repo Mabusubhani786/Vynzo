@@ -134,7 +134,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
         aria-invalid={Boolean(fieldErrors[field])}
         aria-describedby={fieldErrors[field] ? `${field}-error` : undefined}
         placeholder={placeholder}
-        className="vynzo-input"
+
       />
       {fieldErrors[field] ? (
         <p id={`${field}-error`} className="vynzo-error">
@@ -146,14 +146,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <h1 className="vynzo-page-title">{isSignUp ? "Create your account" : "Welcome back"}</h1>
-        <p className="vynzo-subtitle">
-          {isSignUp
-            ? "Start planning and tracking work with your team."
-            : "Sign in to continue to your workspace."}
-        </p>
-      </div>
+      <h1 className="sr-only">{isSignUp ? "Create your account" : "Welcome back"}</h1>
 
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
         {summaryItems.length > 0 ? (

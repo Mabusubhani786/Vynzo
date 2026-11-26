@@ -1,17 +1,38 @@
+import { NoData } from "@/components/no-data.tsx";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import type { Member } from "../api.ts";
 
 export function MemberList({ members }: { members: Member[] }) {
   if (members.length === 0) {
-    return <p className="vynzo-empty">No members yet. Invite someone to get started.</p>;
+    return <NoData text="No members yet. Invite someone to get started." />;
   }
   return (
-    <div className="flex flex-col gap-2">
-      {members.map((member) => (
-        <div key={member.user_id} className="vynzo-row">
-          <span className="font-mono text-xs">{member.user_id}</span>
-          <span className="vynzo-badge">{member.role_code}</span>
-        </div>
-      ))}
+    <div className="w-full overflow-x-auto rounded-lg border">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Member</TableHead>
+            <TableHead>Role</TableHead>
+            <TableHead>Status</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {members.map((member) => (
+            <TableRow key={member.user_id}>
+              <TableCell className="font-mono text-xs">{member.user_id}</TableCell>
+              <TableCell>{member.role_code}</TableCell>
+              <TableCell>{member.status}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
     </div>
   );
 }

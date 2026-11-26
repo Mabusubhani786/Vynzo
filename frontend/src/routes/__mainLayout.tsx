@@ -8,7 +8,7 @@ import {
   useParams,
   useRouterState,
 } from "@tanstack/react-router";
-import { Loader2, LogOut, SquareKanban } from "lucide-react";
+import { ChevronRight, House, icons, Loader2, LogOut, SquareKanban } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { isAuthenticated } from "@/lib/auth.ts";
 import { useAuth } from "@/lib/auth.tsx";
@@ -19,13 +19,19 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
+  SidebarGroupAction,
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
+  SidebarMenuAction,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   SidebarProvider,
   SidebarRail,
   SidebarSeparator,
@@ -35,8 +41,26 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ThemeToggle } from "@/components/theme-toggle";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import { getPageMeta } from "@/config/page-meta.ts";
 
-const AUTH_PATHS = new Set(["/sign-in", "/sign-up", "/validate"]);
+/** Matches a menu path to the URL, treating `$param` segments as wildcards and parents as prefixes. */
+const isMenuActive = (target: string | undefined, pathname: string): boolean => {
+  if (!target) return false;
+  const targetParts = target.split("/").filter(Boolean);
+  const currentParts = pathname.split("/").filter(Boolean);
+  if (targetParts.length > currentParts.length) return false;
+  return targetParts.every(
+    (part, index) => part.startsWith("$") || part === currentParts[index],
+  );
+};
 
 export const Route = createFileRoute("/__mainLayout")({
   beforeLoad: () => {
@@ -49,9 +73,9 @@ function RouteComponent() {
   return (
     <SidebarProvider style={{ "--sidebar-width": "13rem" } as React.CSSProperties}>
       <AppSidebar />
-      <SidebarInset>
+      <SidebarInset className="h-svh min-h-0 overflow-hidden">
         <LayoutHeader />
-        <main className="vynzo-page">
+        <main className="vynzo-page min-h-0 flex-1 overflow-y-auto">
           <Outlet />
         </main>
       </SidebarInset>
@@ -69,23 +93,28 @@ function AppSidebar() {
   const navigate = useNavigate();
   const [signingOut, setSigningOut] = useState(false);
 
-  const seen = new Set<string>();
-  const navItems = menus
-    .flatMap((group) =>
-      group.items.flatMap((item) => {
-        if (item.kind !== "screen" || !item.to || AUTH_PATHS.has(item.to)) return [];
-        const to = item.to
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+
+  const navGroups = menus.map((group) => {
+    const seen = new Set<string>();
+    return {
+      id: group.id,
+      label: group.label ?? group.title,
+      icon: group.icon ?? group.items[0]?.icon,
+      to: group.to,
+      rawTo: group.to ?? group.items[0]?.to,
+      items: group.items.flatMap((item) => {
+        const rawTo = item.to ?? group.to;
+        if (!rawTo) return [];
+        const to = rawTo
           .replace("$workspaceId", params.workspaceId ?? "")
           .replace("$projectId", params.projectId ?? "");
-        if (!to || to.includes("$")) return [];
-        return [{ id: item.id, title: item.title, to }];
+        if (!to || to.includes("$") || seen.has(to)) return [];
+        seen.add(to);
+        return [{ id: item.id, label: item.label ?? item.title, to, rawTo, icon: item.icon }];
       }),
-    )
-    .filter((item) => {
-      if (seen.has(item.to)) return false;
-      seen.add(item.to);
-      return true;
-    });
+    };
+  });
 
   return (
     <Sidebar collapsible="icon">
@@ -116,21 +145,91 @@ function AppSidebar() {
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupLabel>Navigation</SidebarGroupLabel>
+          <SidebarGroupAction render={<Link to="/home" />} title="Home" aria-label="Home">
+            <House aria-hidden="true" />
+          </SidebarGroupAction>
           <SidebarGroupContent>
-            <SidebarMenu>
-              {navItems.length > 0
-                ? navItems.map((item) => (
-                    <SidebarMenuItem key={item.id}>
-                      <SidebarMenuButton
-                        render={<Link to={item.to} />}
-                        tooltip={item.title}
-                        isActive={pathname === item.to}
-                      >
-                        <SquareKanban className="size-4" aria-hidden="true" />
-                        <span>{item.title}</span>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))
+            <SidebarMenu className="gap-1">
+              <SidebarMenuItem>
+                <SidebarMenuButton render={<Link to="/home" />} tooltip="Home" isActive={pathname === "/home"}>
+                  <House className="size-4" aria-hidden="true" />
+                  <span>Home</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+              {navGroups.length > 0
+                ? navGroups.map((group) => {
+                    const single = group.items.length === 1 ? group.items[0] : undefined;
+                    const label = single?.label ?? group.label;
+                    const iconName = single?.icon ?? group.icon;
+                    const Icon = iconName
+                      ? (icons[iconName as keyof typeof icons] ?? SquareKanban)
+                      : SquareKanban;
+                    const rawTo = group.rawTo;
+                    const resolvedTo = rawTo
+                      ?.replace("$workspaceId", params.workspaceId ?? "")
+                      .replace("$projectId", params.projectId ?? "");
+                    const to = resolvedTo && !resolvedTo.includes("$") ? resolvedTo : undefined;
+
+                    if (group.items.length <= 2) {
+                      if (!to) return null;
+                      return (
+                        <SidebarMenuItem key={group.id}>
+                          <SidebarMenuButton
+                            render={<Link to={to} />}
+                            tooltip={label}
+                            isActive={isMenuActive(rawTo, pathname)}
+                          >
+                            <Icon className="size-4" aria-hidden="true" />
+                            <span>{label}</span>
+                          </SidebarMenuButton>
+                        </SidebarMenuItem>
+                      );
+                    }
+
+                    const open = openGroups[group.id] !== false;
+                    const toggle = () =>
+                      setOpenGroups((current) => ({ ...current, [group.id]: !open }));
+                    return (
+                      <SidebarMenuItem key={group.id}>
+                        <SidebarMenuButton
+                          tooltip={group.label}
+                          isActive={
+                            isMenuActive(rawTo, pathname) ||
+                            group.items.some((item) => isMenuActive(item.rawTo, pathname))
+                          }
+                          onClick={toggle}
+                        >
+                          <Icon className="size-4" aria-hidden="true" />
+                          <span>{group.label}</span>
+                        </SidebarMenuButton>
+                        <SidebarMenuAction
+                          aria-label={open ? `Collapse ${group.label}` : `Expand ${group.label}`}
+                          aria-expanded={open}
+                          onClick={toggle}
+                        >
+                          <ChevronRight
+                            className={open ? "rotate-90 transition-transform" : "transition-transform"}
+                            aria-hidden="true"
+                          />
+                        </SidebarMenuAction>
+                        <SidebarMenuBadge className="right-7">{group.items.length}</SidebarMenuBadge>
+                        {open && group.items.length > 0 && (
+                          <SidebarMenuSub>
+                            {group.items.map((item) => (
+                              <SidebarMenuSubItem key={item.id}>
+                                <SidebarMenuSubButton
+                                  render={<Link to={item.to} />}
+                                  isActive={isMenuActive(item.rawTo, pathname)}
+                                >
+                                  <span>{item.label}</span>
+                                </SidebarMenuSubButton>
+                              </SidebarMenuSubItem>
+                            ))}
+                          </SidebarMenuSub>
+                        )}
+                      </SidebarMenuItem>
+                    );
+                  })
                 : menuItems.map((item) => (
                     <SidebarMenuItem key={item.to}>
                       <SidebarMenuButton
@@ -146,9 +245,17 @@ function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+        <SidebarGroup>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton render={<Link to="/settings" />} tooltip="Setting" isActive={pathname === "/settings"}>
+                <SquareKanban className="size-4" aria-hidden="true" />
+                <span>Setting</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarGroup>
       </SidebarContent>
-      <SidebarRail />
-      <SidebarSeparator className="mx-0" />
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem className="group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center">
@@ -224,15 +331,32 @@ function AppSidebar() {
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
+      <SidebarRail />
     </Sidebar>
   );
 }
 
 function LayoutHeader() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const { title, tagline } = getPageMeta(pathname);
   return (
-    <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border bg-background px-4">
+    <header className="flex min-h-12 shrink-0 items-center gap-2 border-b border-border bg-background px-4 py-2">
+      <h1 className="sr-only">{title}</h1>
       <SidebarTrigger />
-      <div className="flex-1" />
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <Breadcrumb>
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <BreadcrumbLink render={<Link to="/home" />}>Home</BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage>{title}</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+        <p className="truncate text-xs text-muted-foreground">{tagline}</p>
+      </div>
       <ThemeToggle />
     </header>
   );

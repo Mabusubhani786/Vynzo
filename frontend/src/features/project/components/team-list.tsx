@@ -1,3 +1,4 @@
+import { NoData } from "@/components/no-data.tsx";
 import { Button } from "@/components/ui/button";
 import type { Team } from "../api.ts";
 
@@ -8,7 +9,7 @@ interface Props {
 }
 
 export function TeamList({ teams, onAssociate, associatedIds = [] }: Props) {
-  if (teams.length === 0) return <p className="vynzo-empty">No teams yet. Create one in the workspace.</p>;
+  if (teams.length === 0) return <NoData text="No teams yet. Create one in the workspace." />;
   return (
     <div className="flex flex-col gap-2">
       {teams.map((team) => (

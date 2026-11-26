@@ -1,6 +1,14 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { Column, Team } from "../api.ts";
 
 interface Props {
@@ -15,6 +23,9 @@ export function TaskCreateForm({ columns, teams, onCreate }: Props) {
   const [teamId, setTeamId] = useState(teams[0]?.team_id ?? "");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const columnItems = columns.map((column) => ({ value: column.column_id, label: column.name }));
+  const teamItems = teams.map((team) => ({ value: team.team_id, label: team.name }));
 
   const submit = async () => {
     if (!title.trim() || !columnId || !teamId) return;
@@ -39,14 +50,39 @@ export function TaskCreateForm({ columns, teams, onCreate }: Props) {
           onChange={(e) => setTitle(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") void submit(); }}
           placeholder="New task"
-          className="vynzo-input"
         />
-        <select aria-label="Column" value={columnId} onChange={(e) => setColumnId(e.target.value)} className="vynzo-select">
-          {columns.map((column) => <option key={column.column_id} value={column.column_id}>{column.name}</option>)}
-        </select>
-        <select aria-label="Team" value={teamId} onChange={(e) => setTeamId(e.target.value)} className="vynzo-select">
-          {teams.map((team) => <option key={team.team_id} value={team.team_id}>{team.name}</option>)}
-        </select>
+        <Select
+          items={columnItems}
+          value={columnId}
+          onValueChange={(value) => setColumnId(value ?? "")}
+        >
+          <SelectTrigger aria-label="Column">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              {columnItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+        <Select
+          items={teamItems}
+          value={teamId}
+          onValueChange={(value) => setTeamId(value ?? "")}
+        >
+          <SelectTrigger aria-label="Team">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              {teamItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
         <Button onClick={submit} disabled={busy} className="vynzo-btn">
           {busy ? "Adding..." : "Add task"}
         </Button>

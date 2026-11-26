@@ -4,11 +4,7 @@ export const Route = createFileRoute("/__mainLayout/about")({ component: RouteCo
 
 function RouteComponent() {
   return (
-    <div className="flex max-w-2xl flex-col gap-4">
-      <div>
-        <h1 className="vynzo-page-title">About Vynzo</h1>
-        <p className="vynzo-subtitle">A calm workspace for small teams to plan and track work.</p>
-      </div>
+    <div className="flex flex-col gap-4">
       <div className="vynzo-panel vynzo-panel-pad flex flex-col gap-3 text-sm">
         <p>Vynzo organizes work as Workspace → Projects → Teams → Tasks.</p>
         <p className="text-muted-foreground">

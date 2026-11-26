@@ -1,20 +1,19 @@
-import { Link } from "@tanstack/react-router";
+import { NoData } from "@/components/no-data.tsx";
+import { DataCard } from "@/components/data-card.tsx";
 import type { Project } from "../api.ts";
 
 export function ProjectList({ projects }: { projects: Project[] }) {
-  if (projects.length === 0) return <p className="vynzo-empty">No projects yet.</p>;
+  if (projects.length === 0) return <NoData text="No projects yet." />;
   return (
-    <div className="flex flex-col gap-2">
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {projects.map((project) => (
-        <Link
+        <DataCard
           key={project.project_id}
-          to="/projects/$projectId"
-          params={{ projectId: project.project_id }}
-          className="vynzo-row hover:border-ring/50"
-        >
-          <span className="font-medium">{project.name}</span>
-          <span className="vynzo-badge">{project.team_ids.length} team</span>
-        </Link>
+          title={project.name}
+          description={project.description}
+          meta={`${project.team_ids.length} team(s) · ${project.status}`}
+          to={`/workspaces/${project.workspace_id}/projects/${project.project_id}`}
+        />
       ))}
     </div>
   );

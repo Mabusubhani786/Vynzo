@@ -34,11 +34,11 @@ export function ProjectCreateForm({ onCreate }: Props) {
       <div className="grid gap-3 sm:grid-cols-3 sm:items-end">
         <div className="vynzo-field">
           <label htmlFor="project-name" className="vynzo-label">Project name</label>
-          <Input id="project-name" required value={name} onChange={(e) => setName(e.target.value)} className="vynzo-input" />
+          <Input id="project-name" required value={name} onChange={(e) => setName(e.target.value)} />
         </div>
         <div className="vynzo-field">
           <label htmlFor="team-name" className="vynzo-label">Initial team</label>
-          <Input id="team-name" required value={teamName} onChange={(e) => setTeamName(e.target.value)} className="vynzo-input" />
+          <Input id="team-name" required value={teamName} onChange={(e) => setTeamName(e.target.value)} />
         </div>
         <Button type="submit" disabled={busy} className="vynzo-btn">
           {busy ? "Creating..." : "Create"}

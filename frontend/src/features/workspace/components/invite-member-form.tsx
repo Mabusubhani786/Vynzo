@@ -2,6 +2,19 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+const ROLE_ITEMS = [
+  { value: "ADMIN", label: "Admin" },
+  { value: "EMPLOYEE", label: "Employee" },
+];
 import { inviteMember, revokeInvitation, type InvitationResult } from "../api.ts";
 
 interface Props {
@@ -43,20 +56,28 @@ export function InviteMemberForm({ workspaceId, onInvited }: Props) {
             required
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            className="vynzo-input"
           />
         </div>
         <div className="vynzo-field">
           <label htmlFor="invite-role" className="vynzo-label">Role</label>
-          <select
-            id="invite-role"
+          <Select
+            items={ROLE_ITEMS}
             value={role}
-            onChange={(event) => setRole(event.target.value)}
-            className="vynzo-select"
+            onValueChange={(value) => setRole(value ?? "EMPLOYEE")}
           >
-            <option value="ADMIN">Admin</option>
-            <option value="EMPLOYEE">Employee</option>
-          </select>
+            <SelectTrigger id="invite-role" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {ROLE_ITEMS.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
         </div>
         <Button type="submit" disabled={busy} className="vynzo-btn">
           {busy ? "Inviting..." : "Invite"}

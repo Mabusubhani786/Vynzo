@@ -1,5 +1,5 @@
 import { request, setAccessToken, apiFetch, refreshSession } from "@/lib/api.ts";
-import { clearSession, saveSession } from "@/lib/session-token.ts";
+import { clearSession, readSession, saveSession } from "@/lib/session-token.ts";
 import { useAppStore } from "@/store/app-store.ts";
 
 export interface AuthUser {
@@ -34,7 +34,9 @@ let currentUser: AuthUser | null = null;
 let bootstrapPromise: Promise<void> | null = null;
 
 export const getAuthUser = (): AuthUser | null => currentUser;
-export const isAuthenticated = (): boolean => currentUser !== null;
+// Guards must agree even when a one-shot refresh fails after login; the
+// persisted session is the stable source, currentUser is what refresh populated.
+export const isAuthenticated = (): boolean => currentUser !== null || readSession() !== null;
 
 /** Runs once from the root route before child guards evaluate. */
 export const bootstrapAuth = (): Promise<void> => {
