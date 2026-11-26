@@ -7,7 +7,7 @@ const inviteInput = (overrides: Record<string, unknown> = {}) => ({
   invitation_id: "inv-1",
   workspace_id: "ws-1",
   email: "member@example.com",
-  role_code: "MEMBER",
+  role_code: "EMPLOYEE",
   token_hash: "hash-1",
   expires_at: new Date(Date.now() + 60_000),
   invited_by: "owner-1",

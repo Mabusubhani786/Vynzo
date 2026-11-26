@@ -8,10 +8,9 @@ const sample = {
   app_name: "other",
   roles: [
     {
-      role_code: "owner",
-      role_name: "Workspace Owner",
+      code: "owner",
+      name: "Owner",
       scope: "workspace",
-      permissions: ["board.view"],
     },
   ],
 };
@@ -20,7 +19,7 @@ describe("role seed", () => {
   it("uppercases role codes and applies the app override", () => {
     const seed = parseSeedFile(sample, "vynzo");
     expect(seed.app_name).toBe("vynzo");
-    expect(seed.roles[0]?.role_code).toBe("OWNER");
+    expect(seed.roles[0]?.code).toBe("OWNER");
   });
 
   it("rejects unknown keys before any write", () => {
@@ -33,29 +32,35 @@ describe("role seed", () => {
 
   it("builds app-scoped upserts with system defaults", () => {
     const upserts = buildRoleUpserts(parseSeedFile(sample, "vynzo"));
-    expect(upserts[0]?.filter).toEqual({ app_name: "vynzo", role_code: "OWNER" });
+    expect(upserts[0]?.filter).toEqual({ app_name: "vynzo", code: "OWNER" });
     expect(upserts[0]?.update.$set.is_system).toBe(true);
-    expect(upserts[0]?.update.$set.permissions).toEqual(["board.view"]);
+    expect(upserts[0]?.update.$set.name).toBe("Owner");
   });
 
-  it("ships the seven pre-set roles in the checked-in JSON", () => {
+  it("ships the five PRD roles with no permissions in the checked-in JSON", () => {
     const raw = JSON.parse(readFileSync(new URL("./roles.json", import.meta.url), "utf8"));
     const seed = parseSeedFile(raw);
-    expect(seed.roles.map((role) => role.role_code)).toEqual([
+    expect(seed.roles.map((role) => role.code)).toEqual([
       "OWNER",
       "ADMIN",
       "PROJECT_MANAGER",
-      "MEMBER",
-      "VIEWER",
       "TEAM_LEAD",
-      "TEAM_MEMBER",
+      "EMPLOYEE",
     ]);
+    expect(seed.roles.map((role) => role.name)).toEqual([
+      "Owner",
+      "Admin",
+      "Project Manager",
+      "Team Lead",
+      "Employee",
+    ]);
+    expect(seed.roles.every((role) => !("permissions" in role))).toBe(true);
   });
 
   it("is idempotent on re-run and keeps apps isolated", async () => {
     const documents = new Map<string, Record<string, unknown>>();
     const calls: Array<{
-      filter: { app_name: string; role_code: string };
+      filter: { app_name: string; code: string };
       update: { $set: Record<string, unknown> };
       upsert: boolean;
     }> = [];
@@ -63,7 +68,7 @@ describe("role seed", () => {
       bulkWrite: async (
         operations: Array<{
           updateOne: {
-            filter: { app_name: string; role_code: string };
+            filter: { app_name: string; code: string };
             update: { $set: Record<string, unknown> };
             upsert: boolean;
           };
@@ -74,7 +79,7 @@ describe("role seed", () => {
         for (const { updateOne } of operations) {
           const { filter, update, upsert } = updateOne;
           calls.push({ filter, update, upsert });
-          const key = `${filter.app_name}:${filter.role_code}`;
+          const key = `${filter.app_name}:${filter.code}`;
           if (documents.has(key)) {
             const existing = documents.get(key) ?? {};
             const changed = Object.entries(update.$set).some(
@@ -114,6 +119,6 @@ describe("role seed", () => {
     expect(operations).toHaveLength(1);
     expect(operations[0]).toHaveProperty("updateOne");
     const operation = operations[0]?.updateOne as Record<string, unknown>;
-    expect(operation.filter).toEqual({ app_name: "vynzo", role_code: "OWNER" });
+    expect(operation.filter).toEqual({ app_name: "vynzo", code: "OWNER" });
   });
 });

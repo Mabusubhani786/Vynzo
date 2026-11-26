@@ -15,10 +15,13 @@ const userSeed = {
   key_fields: ["app_name", "email"],
   documents: [
     {
+      user_id: "f233c871-7542-4390-bde5-edf1e7a1b19d",
+      workspace_id: "20a416df-1c54-4c7d-b568-fd5d54a643e7",
       email: "admin@vynzo.local",
       name: "Seed Admin",
       password: HASH,
       role_codes: ["OWNER"],
+      role_name: "Owner",
       is_active: true,
     },
   ],
@@ -27,13 +30,12 @@ const userSeed = {
 const roleSeed = {
   app_name: "vynzo",
   collection: "role",
-  key_fields: ["app_name", "role_code"],
+  key_fields: ["app_name", "code"],
   documents: [
     {
-      role_code: "owner",
-      role_name: "Workspace Owner",
+      code: "owner",
+      name: "Owner",
       scope: "workspace",
-      permissions: ["board.view"],
     },
   ],
 };
@@ -77,17 +79,22 @@ describe("generic JSON seeder", () => {
 
   it("routes role documents through the role upsert builder", () => {
     const upserts = buildCollectionUpserts(parseCollectionSeed(roleSeed));
-    expect(upserts[0]?.filter).toEqual({ app_name: "vynzo", role_code: "OWNER" });
+    expect(upserts[0]?.filter).toEqual({ app_name: "vynzo", code: "OWNER" });
   });
 
-  it("ships one valid user document in user.json", () => {
+  it("ships PRD role names and no role_id in user.json", () => {
     const raw = JSON.parse(readFileSync(new URL("./user.json", import.meta.url), "utf8"));
     const seed = parseCollectionSeed(raw);
     expect(seed.collection).toBe("user");
-    expect(seed.documents).toHaveLength(1);
-    const document = seed.documents[0] as Record<string, unknown>;
-    expect(document.role_codes).toContain("OWNER");
-    expect(buildCollectionUpserts(seed)).toHaveLength(1);
+    expect(seed.documents).toHaveLength(3);
+    expect(seed.documents.map((doc) => doc.role_name)).toEqual([
+      "Owner",
+      "Project Manager",
+      "Team Lead",
+    ]);
+    expect(seed.documents.every((doc) => !("role_id" in doc))).toBe(true);
+    expect(buildCollectionUpserts(seed)).toHaveLength(3);
+    expect(buildCollectionUpserts(seed)[0]?.update.$set.role_id).toBe("");
   });
 
   it("is idempotent on a repeated run and uses upsert operations", async () => {

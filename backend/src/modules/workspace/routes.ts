@@ -36,7 +36,7 @@ const workspaceBody = z.object({
 
 const invitationBody = z.object({
   email: z.string().trim().email(),
-  role_code: z.enum(["ADMIN", "MEMBER", "VIEWER"]),
+  role_code: z.enum(["ADMIN", "EMPLOYEE"]),
 });
 
 const tokenParam = z.object({ token: z.string().min(1) });

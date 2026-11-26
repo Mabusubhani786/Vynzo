@@ -1,0 +1,245 @@
+{
+  "role": "Owner",
+  "menus": [
+    {
+      "id": "account",
+      "title": "Account",
+      "items": [
+        {
+          "id": "sign-up",
+          "title": "Sign up / register",
+          "kind": "screen",
+          "to": "/sign-up"
+        },
+        {
+          "id": "verify-email",
+          "title": "Verify email",
+          "kind": "screen",
+          "to": "/validate"
+        },
+        {
+          "id": "complete-profile",
+          "title": "Complete profile",
+          "kind": "action",
+          "to": "/settings"
+        },
+        {
+          "id": "sign-in-out",
+          "title": "Sign in / sign out",
+          "kind": "screen",
+          "to": "/sign-in"
+        },
+        {
+          "id": "profile-settings",
+          "title": "Profile and account settings",
+          "kind": "screen",
+          "to": "/settings"
+        }
+      ]
+    },
+    {
+      "id": "workspaces",
+      "title": "Workspace switcher and workspace dashboard",
+      "items": [
+        {
+          "id": "workspace-switcher",
+          "title": "Workspace switcher",
+          "kind": "screen",
+          "to": "/workspaces"
+        },
+        {
+          "id": "workspace-dashboard",
+          "title": "Workspace dashboard / view workspaces",
+          "kind": "screen",
+          "to": "/workspaces"
+        },
+        {
+          "id": "create-workspace",
+          "title": "Create workspace",
+          "kind": "action",
+          "to": "/workspaces"
+        },
+        {
+          "id": "edit-workspace-settings",
+          "title": "Edit workspace settings",
+          "kind": "action"
+        }
+      ]
+    },
+    {
+      "id": "workspace-members",
+      "title": "Workspace settings > Members",
+      "items": [
+        {
+          "id": "view-workspace-members",
+          "title": "View workspace members",
+          "kind": "screen",
+          "to": "/workspaces/$workspaceId/members"
+        },
+        {
+          "id": "invite-workspace-members",
+          "title": "Invite workspace members",
+          "kind": "action",
+          "to": "/workspaces/$workspaceId/members"
+        },
+        {
+          "id": "remove-workspace-members",
+          "title": "Remove workspace members",
+          "kind": "action",
+          "to": "/workspaces/$workspaceId/members"
+        },
+        {
+          "id": "assign-workspace-admin",
+          "title": "Assign workspace Admin",
+          "kind": "action",
+          "to": "/workspaces/$workspaceId/members"
+        },
+        {
+          "id": "change-member-role",
+          "title": "Change member role",
+          "kind": "action",
+          "to": "/workspaces/$workspaceId/members"
+        }
+      ]
+    },
+    {
+      "id": "workspace-projects",
+      "title": "Workspace > Projects",
+      "items": [
+        {
+          "id": "view-projects",
+          "title": "View permitted projects",
+          "kind": "screen",
+          "to": "/workspaces/$workspaceId/projects"
+        },
+        {
+          "id": "create-project",
+          "title": "Create project",
+          "kind": "action",
+          "to": "/workspaces/$workspaceId/projects"
+        },
+        {
+          "id": "manage-projects",
+          "title": "Manage assigned projects",
+          "kind": "screen",
+          "to": "/projects/$projectId"
+        },
+        {
+          "id": "manage-project-members",
+          "title": "Project members management",
+          "kind": "action"
+        }
+      ]
+    },
+    {
+      "id": "project-teams",
+      "title": "Project > Teams",
+      "items": [
+        {
+          "id": "view-teams",
+          "title": "View project teams",
+          "kind": "screen",
+          "to": "/projects/$projectId/teams"
+        },
+        {
+          "id": "create-associate-team",
+          "title": "Create / associate team",
+          "kind": "action",
+          "to": "/projects/$projectId/teams"
+        },
+        {
+          "id": "manage-team-members",
+          "title": "Manage team members",
+          "kind": "action",
+          "to": "/projects/$projectId/teams"
+        }
+      ]
+    },
+    {
+      "id": "project-board",
+      "title": "Project > Board",
+      "items": [
+        {
+          "id": "view-board",
+          "title": "View board and columns",
+          "kind": "screen",
+          "to": "/projects/$projectId/board"
+        },
+        {
+          "id": "manage-columns",
+          "title": "Create / rename / reorder / delete columns",
+          "kind": "action",
+          "to": "/projects/$projectId/board"
+        },
+        {
+          "id": "create-task",
+          "title": "Create task",
+          "kind": "action",
+          "to": "/projects/$projectId/board"
+        },
+        {
+          "id": "edit-move-delete-task",
+          "title": "Edit / move / delete task",
+          "kind": "action",
+          "to": "/projects/$projectId/board"
+        },
+        {
+          "id": "assign-task",
+          "title": "Assign task",
+          "kind": "action",
+          "to": "/projects/$projectId/board"
+        },
+        {
+          "id": "select-task-team",
+          "title": "Select accountable Team on a task",
+          "kind": "action",
+          "to": "/projects/$projectId/board"
+        }
+      ]
+    },
+    {
+      "id": "notifications",
+      "title": "Notifications",
+      "items": [
+        {
+          "id": "notification-center",
+          "title": "Notification center / mark as read",
+          "kind": "screen"
+        }
+      ]
+    },
+    {
+      "id": "activity",
+      "title": "Activity",
+      "items": [
+        {
+          "id": "view-project-activity",
+          "title": "View project activity",
+          "kind": "screen"
+        }
+      ]
+    },
+    {
+      "id": "supporting-screens",
+      "title": "Supporting screens",
+      "items": [
+        {
+          "id": "invitation-acceptance",
+          "title": "Invitation acceptance",
+          "kind": "screen",
+          "to": "/invitations/$token"
+        },
+        {
+          "id": "access-denied",
+          "title": "Access denied / not found",
+          "kind": "screen"
+        },
+        {
+          "id": "workspace-onboarding",
+          "title": "Workspace onboarding",
+          "kind": "screen"
+        }
+      ]
+    }
+  ]
+}

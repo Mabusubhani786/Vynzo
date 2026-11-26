@@ -43,7 +43,7 @@ describe("workspace HTTP flow", () => {
       method: "POST",
       url: `/api/v1/workspaces/${workspaceId}/invitations`,
       headers: bearer(ownerToken),
-      payload: { email: "member@example.com", role_code: "MEMBER" },
+      payload: { email: "member@example.com", role_code: "EMPLOYEE" },
     });
     expect(invited.statusCode).toBe(201);
     const token = invited.json().data.token as string;
@@ -55,7 +55,7 @@ describe("workspace HTTP flow", () => {
       url: `/api/v1/invitations/${token}`,
     });
     expect(validated.statusCode).toBe(200);
-    expect(validated.json().data.role_code).toBe("MEMBER");
+    expect(validated.json().data.role_code).toBe("EMPLOYEE");
 
     const accepted = await app.inject({
       method: "POST",
@@ -72,8 +72,37 @@ describe("workspace HTTP flow", () => {
     expect(members.statusCode).toBe(200);
     expect(members.json().data.map((m: { role_code: string }) => m.role_code)).toEqual([
       "OWNER",
-      "MEMBER",
+      "EMPLOYEE",
     ]);
+  });
+
+  it("accepts EMPLOYEE invitations and rejects legacy member and viewer roles", async () => {
+    const ownerToken = await register("owner@example.com");
+    const created = await app.inject({
+      method: "POST",
+      url: "/api/v1/workspaces",
+      headers: bearer(ownerToken),
+      payload: { name: "Team" },
+    });
+    const workspaceId = created.json().data.workspace_id as string;
+
+    const invited = await app.inject({
+      method: "POST",
+      url: `/api/v1/workspaces/${workspaceId}/invitations`,
+      headers: bearer(ownerToken),
+      payload: { email: "employee@example.com", role_code: "EMPLOYEE" },
+    });
+    expect(invited.statusCode).toBe(201);
+
+    for (const role_code of ["MEMBER", "VIEWER"]) {
+      const rejected = await app.inject({
+        method: "POST",
+        url: `/api/v1/workspaces/${workspaceId}/invitations`,
+        headers: bearer(ownerToken),
+        payload: { email: `legacy-${role_code}@example.com`, role_code },
+      });
+      expect(rejected.statusCode).toBe(422);
+    }
   });
 
   it("returns 404-safe for a non-member and blocks a second accept", async () => {
@@ -101,7 +130,7 @@ describe("workspace HTTP flow", () => {
       method: "POST",
       url: `/api/v1/workspaces/${workspaceId}/invitations`,
       headers: bearer(ownerToken),
-      payload: { email: "member@example.com", role_code: "VIEWER" },
+      payload: { email: "member@example.com", role_code: "EMPLOYEE" },
     });
     const token = invited.json().data.token as string;
 

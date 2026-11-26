@@ -4,11 +4,10 @@ import type { IRole } from "../role.model.ts";
 
 export const seedRoleSchema = z.strictObject({
   _id: z.string().regex(/^[0-9a-fA-F]{24}$/).optional(),
-  role_code: z.string().trim().min(2).max(50).transform((code) => code.toUpperCase()),
-  role_name: z.string().trim().min(1).max(100),
+  code: z.string().trim().min(2).max(50).transform((code) => code.toUpperCase()),
+  name: z.string().trim().min(1).max(100),
   scope: z.enum(["workspace", "project", "team"]),
   description: z.string().trim().max(500).optional(),
-  permissions: z.array(z.string().trim().min(1)).default([]),
   is_system: z.boolean().default(true),
 });
 
@@ -27,8 +26,8 @@ export type SeedRoleInput = z.infer<typeof seedRoleSchema>;
 export type SeedFile = z.infer<typeof seedFileSchema>;
 
 export interface RoleUpsert {
-  filter: { app_name: string; role_code: string };
-  update: { $set: Omit<IRole, "created_date" | "updated_date"> };
+  filter: { app_name: string; code: string };
+  update: { $set: Partial<IRole> };
 }
 
 export const parseSeedFile = (value: unknown, appName?: string): SeedFile => {
@@ -40,15 +39,14 @@ export const parseSeedFile = (value: unknown, appName?: string): SeedFile => {
 
 export const buildRoleUpserts = (seed: SeedFile): RoleUpsert[] =>
   seed.roles.map((role) => ({
-    filter: { app_name: seed.app_name, role_code: role.role_code },
+    filter: { app_name: seed.app_name, code: role.code },
     update: {
       $set: {
         app_name: seed.app_name,
-        role_code: role.role_code,
-        role_name: role.role_name,
+        code: role.code,
+        name: role.name,
         scope: role.scope,
         ...(role.description ? { description: role.description } : {}),
-        permissions: role.permissions,
         is_system: role.is_system,
         is_active: true,
       },

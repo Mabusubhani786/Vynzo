@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { hashToken } from "../../shared/auth/token.ts";
 import User from "./user.model.ts";
+import Role from "./role.model.ts";
 import UserAuthToken from "./session.model.ts";
 import Workspace from "./workspace.model.ts";
 import type { IdentityRepository, SessionRecord, UserRecord } from "./types.ts";
@@ -42,13 +43,39 @@ interface RawSession {
   revoked_at?: Date;
 }
 
+const DEFAULT_ROLE_CODE = "EMPLOYEE";
+
+interface RoleRef {
+  _id: mongoose.Types.ObjectId;
+  code: string;
+  name: string;
+}
+
+export const resolveRole = async (
+  roleId: string | undefined,
+  roleCodes: string[] | undefined,
+): Promise<{ role_id: string; role_name: string }> => {
+  const code = roleCodes?.[0] ?? DEFAULT_ROLE_CODE;
+  const byCode = (await Role.findOne({ app_name: "vynzo", code }).lean().exec()) as
+    | RoleRef
+    | null;
+  if (byCode) return { role_id: String(byCode._id), role_name: byCode.name };
+  if (roleId && mongoose.Types.ObjectId.isValid(roleId)) {
+    const byId = (await Role.findById(roleId).select("code name").lean().exec()) as
+      | RoleRef
+      | null;
+    if (byId) return { role_id: String(byId._id), role_name: byId.name };
+  }
+  return { role_id: "", role_name: code };
+};
+
 const toUserRecord = (doc: RawUser): UserRecord => ({
   id: String(doc._id),
   user_id: doc.user_id,
   workspace_id: doc.workspace_id,
-  role_codes: doc.role_codes ?? ["MEMBER"],
-  role_id: doc.role_id ?? "5a83fc7af9199ed7de5c4c38",
-  role_name: doc.role_name ?? "Member",
+  role_codes: doc.role_codes ?? [DEFAULT_ROLE_CODE],
+  role_id: doc.role_id ?? "",
+  role_name: doc.role_name ?? (doc.role_codes?.[0] ?? DEFAULT_ROLE_CODE),
   app_name: doc.app_name ?? "vynzo",
   name: doc.name ?? "",
   email: doc.email ?? "",
@@ -91,6 +118,8 @@ export const mongoIdentityRepository: IdentityRepository = {
     return doc ? toUserRecord(doc as unknown as RawUser) : null;
   },
   createUser: async (input) => {
+    const roleCodes = [DEFAULT_ROLE_CODE];
+    const role = await resolveRole(undefined, roleCodes);
     const doc = await User.create({
       name: input.name,
       email: input.email,
@@ -98,6 +127,9 @@ export const mongoIdentityRepository: IdentityRepository = {
       password: input.passwordHash,
       user_id: input.user_id,
       workspace_id: input.workspace_id,
+      role_codes: roleCodes,
+      role_id: role.role_id,
+      role_name: role.role_name,
     });
     return toUserRecord(doc.toObject() as unknown as RawUser);
   },
@@ -108,7 +140,7 @@ export const mongoIdentityRepository: IdentityRepository = {
     if (!mongoose.Types.ObjectId.isValid(id)) return null;
     const doc = await User.findByIdAndUpdate(
       id,
-      { $set: { name: patch.name } },
+      { $set: { ...(patch.name !== undefined ? { name: patch.name } : {}), ...(patch.updated_by !== undefined ? { updated_by: patch.updated_by } : {}) } },
       { new: true, runValidators: true },
     )
       .select("+password")

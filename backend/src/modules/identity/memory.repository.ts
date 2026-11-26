@@ -15,9 +15,9 @@ export const createMemoryRepository = () => {
         id: randomUUID(),
         user_id: input.user_id,
         workspace_id: input.workspace_id,
-        role_codes: ["MEMBER"],
-        role_id: "5a83fc7af9199ed7de5c4c38",
-        role_name: "Member",
+        role_codes: ["EMPLOYEE"],
+        role_id: "",
+        role_name: "Employee",
         app_name: "vynzo",
         name: input.name,
         email: input.email,
@@ -45,8 +45,9 @@ export const createMemoryRepository = () => {
     },
     updateUser: async (id, patch) => {
       const user = users.find((item) => item.id === id);
-      if (!user || !patch.name) return null;
-      user.name = patch.name;
+      if (!user) return null;
+      if (patch.name !== undefined) user.name = patch.name;
+      if (patch.updated_by !== undefined) user.updated_by = patch.updated_by;
       return user;
     },
     createSession: async (input) => {

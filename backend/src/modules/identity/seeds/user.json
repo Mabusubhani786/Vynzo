@@ -16,9 +16,10 @@
       "role_codes": [
         "OWNER"
       ],
+      "role_name": "Owner",
       "is_active": true,
-      "role_id": "0e4984174551ea544a5966ce",
-      "role_name": "Workspace Owner"
+      "created_by": "System",
+      "updated_by": "System"
     },
     {
       "user_id": "c406dbf4-a7d2-4e35-b3f5-f711c60e1063",
@@ -29,9 +30,10 @@
       "role_codes": [
         "PROJECT_MANAGER"
       ],
+      "role_name": "Project Manager",
       "is_active": true,
-      "role_id": "fa7fd414d4872a71ad90f9da",
-      "role_name": "Project Manager"
+      "created_by": "System",
+      "updated_by": "System"
     },
     {
       "user_id": "af392ad0-f728-4f44-8605-ba5ae23326b9",
@@ -42,9 +44,10 @@
       "role_codes": [
         "TEAM_LEAD"
       ],
+      "role_name": "Team Lead",
       "is_active": true,
-      "role_id": "b6046ecb698e9c40bb4f34d3",
-      "role_name": "Team Lead"
+      "created_by": "System",
+      "updated_by": "System"
     }
   ]
 }

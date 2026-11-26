@@ -1,0 +1,376 @@
+{
+  "role": "Owner",
+  "prepared": "2026-11-26",
+  "derivedFrom": "OWNER_MENUS.md",
+  "sources": [
+    {
+      "id": "PRD-A",
+      "file": "../workspace_project_team_task_prd.md",
+      "sections": ["4", "5", "6 FR-01-FR-03", "7 Journey A", "10", "13"]
+    },
+    {
+      "id": "PRD-B",
+      "file": "../Vynzo_PRD.md",
+      "sections": ["3", "4", "5", "6", "12"]
+    }
+  ],
+  "legend": {
+    "both": "Confirmed or described in both PRDs",
+    "prd-b-only": "Described in PRD-B; PRD-A marks it TBD or does not state it",
+    "prd-a-only": "Stated in PRD-A; PRD-B does not state it for Owner",
+    "conflict": "The two PRDs disagree; resolve before implementing"
+  },
+  "menus": [
+    {
+      "id": "account",
+      "title": "Account",
+      "items": [
+        {
+          "id": "sign-up",
+          "title": "Sign up / register",
+          "kind": "screen",
+          "to": "/sign-up",
+          "status": "both",
+          "basis": "PRD-A §6 FR-01; PRD-B §6 Flow 1"
+        },
+        {
+          "id": "verify-email",
+          "title": "Verify email",
+          "kind": "screen",
+          "to": "/validate",
+          "status": "prd-a-only",
+          "basis": "PRD-A §6 FR-01, §13 AC 1"
+        },
+        {
+          "id": "complete-profile",
+          "title": "Complete profile",
+          "kind": "action",
+          "to": "/settings",
+          "status": "prd-a-only",
+          "basis": "PRD-A §6 FR-01, §13 AC 7"
+        },
+        {
+          "id": "sign-in-out",
+          "title": "Sign in / sign out",
+          "kind": "screen",
+          "to": "/sign-in",
+          "status": "both",
+          "basis": "PRD-A §6 FR-01; PRD-B §5.1"
+        },
+        {
+          "id": "profile-settings",
+          "title": "Profile and account settings",
+          "kind": "screen",
+          "to": "/settings",
+          "status": "both",
+          "basis": "PRD-A §6 FR-01; PRD-B §4.2, §4.3 screen 12"
+        }
+      ]
+    },
+    {
+      "id": "workspaces",
+      "title": "Workspace switcher and workspace dashboard",
+      "items": [
+        {
+          "id": "workspace-switcher",
+          "title": "Workspace switcher",
+          "kind": "screen",
+          "to": "/workspaces",
+          "status": "both",
+          "basis": "PRD-A §3.1, §6 FR-04; PRD-B §4.2, §5.2"
+        },
+        {
+          "id": "workspace-dashboard",
+          "title": "Workspace dashboard / view workspaces",
+          "kind": "screen",
+          "to": "/workspaces",
+          "status": "both",
+          "basis": "PRD-A §6 FR-02; PRD-B §4.2, §5.2"
+        },
+        {
+          "id": "create-workspace",
+          "title": "Create workspace",
+          "kind": "action",
+          "to": "/workspaces",
+          "status": "both",
+          "basis": "PRD-A §6 FR-02, §10; PRD-B §3.3, §5.2"
+        },
+        {
+          "id": "edit-workspace-settings",
+          "title": "Edit workspace settings",
+          "kind": "action",
+          "status": "prd-b-only",
+          "basis": "PRD-B §3.1, §3.3"
+        }
+      ]
+    },
+    {
+      "id": "workspace-members",
+      "title": "Workspace settings > Members",
+      "items": [
+        {
+          "id": "view-workspace-members",
+          "title": "View workspace members",
+          "kind": "screen",
+          "to": "/workspaces/$workspaceId/members",
+          "status": "prd-b-only",
+          "basis": "PRD-B §3.3, §5.2"
+        },
+        {
+          "id": "invite-workspace-members",
+          "title": "Invite workspace members",
+          "kind": "action",
+          "to": "/workspaces/$workspaceId/members",
+          "status": "prd-b-only",
+          "basis": "PRD-B §3.3, §5.3, §6 Flow 3"
+        },
+        {
+          "id": "remove-workspace-members",
+          "title": "Remove workspace members",
+          "kind": "action",
+          "to": "/workspaces/$workspaceId/members",
+          "status": "prd-b-only",
+          "basis": "PRD-B §3.1, §3.3, §6 Flow 10"
+        },
+        {
+          "id": "assign-workspace-admin",
+          "title": "Assign workspace Admin",
+          "kind": "action",
+          "to": "/workspaces/$workspaceId/members",
+          "status": "prd-a-only",
+          "basis": "PRD-A §4, §6 FR-03, §7 Journey A, §10"
+        },
+        {
+          "id": "change-member-role",
+          "title": "Change member role",
+          "kind": "action",
+          "to": "/workspaces/$workspaceId/members",
+          "status": "prd-b-only",
+          "basis": "PRD-B §6 Flow 10"
+        }
+      ]
+    },
+    {
+      "id": "workspace-projects",
+      "title": "Workspace > Projects",
+      "items": [
+        {
+          "id": "view-projects",
+          "title": "View permitted projects",
+          "kind": "screen",
+          "to": "/workspaces/$workspaceId/projects",
+          "status": "both",
+          "basis": "PRD-A §6 FR-05; PRD-B §3.3, §4.2"
+        },
+        {
+          "id": "create-project",
+          "title": "Create project",
+          "kind": "action",
+          "to": "/workspaces/$workspaceId/projects",
+          "status": "prd-b-only",
+          "basis": "PRD-B §3.1, §3.3, §6 Flow 4"
+        },
+        {
+          "id": "manage-projects",
+          "title": "Manage assigned projects",
+          "kind": "screen",
+          "to": "/projects/$projectId",
+          "status": "prd-b-only",
+          "basis": "PRD-B §3.1, §3.3"
+        },
+        {
+          "id": "manage-project-members",
+          "title": "Project members management",
+          "kind": "action",
+          "status": "prd-b-only",
+          "basis": "PRD-B §5.4, §8.2"
+        }
+      ]
+    },
+    {
+      "id": "project-teams",
+      "title": "Project > Teams",
+      "items": [
+        {
+          "id": "view-teams",
+          "title": "View project teams",
+          "kind": "screen",
+          "to": "/projects/$projectId/teams",
+          "status": "both",
+          "basis": "PRD-A §5, §6 FR-07; PRD-B §4.1, §5.5"
+        },
+        {
+          "id": "create-associate-team",
+          "title": "Create / associate team",
+          "kind": "action",
+          "to": "/projects/$projectId/teams",
+          "status": "prd-b-only",
+          "basis": "PRD-B §5.5, §6 Flow 4, §7.2"
+        },
+        {
+          "id": "manage-team-members",
+          "title": "Manage team members",
+          "kind": "action",
+          "to": "/projects/$projectId/teams",
+          "status": "prd-b-only",
+          "basis": "PRD-B §5.5"
+        }
+      ]
+    },
+    {
+      "id": "project-board",
+      "title": "Project > Board",
+      "items": [
+        {
+          "id": "view-board",
+          "title": "View board and columns",
+          "kind": "screen",
+          "to": "/projects/$projectId/board",
+          "status": "both",
+          "basis": "PRD-A §5; PRD-B §4.2, §5.7, §5.8"
+        },
+        {
+          "id": "manage-columns",
+          "title": "Create / rename / reorder / delete columns",
+          "kind": "action",
+          "to": "/projects/$projectId/board",
+          "status": "prd-b-only",
+          "basis": "PRD-B §5.7"
+        },
+        {
+          "id": "create-task",
+          "title": "Create task",
+          "kind": "action",
+          "to": "/projects/$projectId/board",
+          "status": "conflict",
+          "decision": "task-creation-for-owner",
+          "basis": "PRD-A §10 'Not confirmed', §6 FR-09; PRD-B §3.3 'Yes'"
+        },
+        {
+          "id": "edit-move-delete-task",
+          "title": "Edit / move / delete task",
+          "kind": "action",
+          "to": "/projects/$projectId/board",
+          "status": "prd-b-only",
+          "basis": "PRD-B §3.3, §5.8, §5.9"
+        },
+        {
+          "id": "assign-task",
+          "title": "Assign task",
+          "kind": "action",
+          "to": "/projects/$projectId/board",
+          "status": "conflict",
+          "decision": "task-assignment-for-owner",
+          "basis": "PRD-A §10 TBD, §6 FR-10; PRD-B §3.3, §5.8"
+        },
+        {
+          "id": "select-task-team",
+          "title": "Select accountable Team on a task",
+          "kind": "action",
+          "to": "/projects/$projectId/board",
+          "status": "prd-b-only",
+          "basis": "PRD-B §5.6, §7.4"
+        }
+      ]
+    },
+    {
+      "id": "notifications",
+      "title": "Notifications",
+      "items": [
+        {
+          "id": "notification-center",
+          "title": "Notification center / mark as read",
+          "kind": "screen",
+          "status": "prd-b-only",
+          "basis": "PRD-B §4.2, §4.3 screen 11, §5.12"
+        }
+      ]
+    },
+    {
+      "id": "activity",
+      "title": "Activity",
+      "items": [
+        {
+          "id": "view-project-activity",
+          "title": "View project activity",
+          "kind": "screen",
+          "status": "prd-b-only",
+          "basis": "PRD-B §3.3, §5.13, §6 Flow 12"
+        }
+      ]
+    },
+    {
+      "id": "supporting-screens",
+      "title": "Supporting screens",
+      "items": [
+        {
+          "id": "invitation-acceptance",
+          "title": "Invitation acceptance",
+          "kind": "screen",
+          "to": "/invitations/$token",
+          "status": "both",
+          "basis": "PRD-A §6 FR-11; PRD-B §4.3 screen 5, §6 Flow 3"
+        },
+        {
+          "id": "access-denied",
+          "title": "Access denied / not found",
+          "kind": "screen",
+          "status": "prd-b-only",
+          "basis": "PRD-B §4.3 screen 14, §11"
+        },
+        {
+          "id": "workspace-onboarding",
+          "title": "Workspace onboarding",
+          "kind": "screen",
+          "status": "prd-b-only",
+          "basis": "PRD-B §4.3 screen 2, §6 Flow 1"
+        }
+      ]
+    }
+  ],
+  "decisionsRequired": [
+    {
+      "id": "task-creation-for-owner",
+      "question": "Can Owner create tasks?",
+      "prd-a": "Not confirmed; only Project Manager and Team Lead may create tasks",
+      "prd-b": "Yes"
+    },
+    {
+      "id": "task-assignment-for-owner",
+      "question": "Can Owner assign a task?",
+      "prd-a": "TBD; assignment limited to PM/TL during creation",
+      "prd-b": "Yes, as an authorized member"
+    },
+    {
+      "id": "workspace-member-management",
+      "question": "Does Owner manage workspace members directly?",
+      "prd-a": "Admin manages members",
+      "prd-b": "Owner has full control over membership"
+    },
+    {
+      "id": "workspace-admin-menu",
+      "question": "Is the menu 'Assign Admin' or 'Administrators'?",
+      "prd-a": "Explicit per-workspace Admin assignment required",
+      "prd-b": "Owner appoints or removes administrators"
+    },
+    {
+      "id": "project-team-creation",
+      "question": "Can Owner create projects and teams directly?",
+      "prd-a": "TBD for all roles",
+      "prd-b": "Yes"
+    },
+    {
+      "id": "role-vocabulary",
+      "question": "Which role labels appear in role menus?",
+      "prd-a": "Owner, Admin, Project Manager, Team Lead, Employee",
+      "prd-b": "Owner, Admin, Project Manager, Member, Viewer"
+    },
+    {
+      "id": "task-assignee-count",
+      "question": "Is the individual assignee required or optional?",
+      "prd-a": "Exactly one assignee required",
+      "prd-b": "One accountable Team required; individual assignee optional"
+    }
+  ],
+  "maintenanceRule": "Update this file and OWNER_MENUS.md together when either source PRD changes. UI visibility follows server authorization."
+}

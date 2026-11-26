@@ -16,7 +16,7 @@ class RoleController extends RestController<IRole, Partial<IRole>> {
   }
 
   protected override getSearchFields(): string[] {
-    return ["role_name", "role_code", "description"];
+    return ["name", "code", "description"];
   }
 }
 

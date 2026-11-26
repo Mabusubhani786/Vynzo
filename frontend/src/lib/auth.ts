@@ -1,11 +1,13 @@
 import { request, setAccessToken, apiFetch, refreshSession } from "@/lib/api.ts";
 import { clearSession, saveSession } from "@/lib/session-token.ts";
+import { useAppStore } from "@/store/app-store.ts";
 
 export interface AuthUser {
   id: string;
   user_id: string;
   workspace_id: string;
   role_codes: string[];
+  role_name: string;
   app_name: string;
   name: string;
   email: string;
@@ -53,6 +55,7 @@ const applySession = (result: AuthResult): AuthUser => {
   saveSession(result.access_token, result.refresh_token, result.user as unknown as Record<string, unknown>);
   setAccessToken(result.access_token);
   currentUser = result.user;
+  useAppStore.getState().hydrate();
   return result.user;
 };
 
@@ -83,5 +86,6 @@ export const logoutRequest = async (): Promise<void> => {
     setAccessToken(null);
     clearSession();
     currentUser = null;
+    useAppStore.getState().clear();
   }
 };

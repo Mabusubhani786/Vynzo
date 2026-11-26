@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import mongoose from "mongoose";
 import connectDB from "../src/infrastructure/db/dbConfig.ts";
 import Role from "../src/modules/identity/role.model.ts";
+import { dropLegacyRoleIndex } from "../src/modules/identity/seeds/role-index.ts";
 import {
   parseSeedFile,
   seedRoles,
@@ -20,6 +21,8 @@ const main = async (): Promise<void> => {
   const seed = parseSeedFile(raw, getArg("app"));
   await connectDB();
   try {
+    await dropLegacyRoleIndex(Role.collection as never);
+    await Role.createIndexes();
     const counts = await seedRoles(Role, seed);
     logger.info({ app_name: seed.app_name, ...counts }, "Role seed complete");
   } finally {

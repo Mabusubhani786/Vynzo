@@ -29,13 +29,15 @@ const seedWorkspaceDocument = z.strictObject({
 const seedUserDocument = z.strictObject({
   user_id: z.string().uuid(),
   workspace_id: z.string().uuid(),
-  role_id: z.string().regex(/^[0-9a-fA-F]{24}$/),
+  role_id: z.string().regex(/^[0-9a-fA-F]{24}$/).optional(),
   role_name: z.string().trim().min(1),
   email: z.string().trim().email(),
   name: z.string().trim().min(1),
   password: z.string().regex(/^\$2[aby]\$\d{2}\$/, "Password must be a bcrypt hash"),
-  role_codes: z.array(z.string().trim().min(1)).default(["MEMBER"]),
+  role_codes: z.array(z.string().trim().min(1)).default(["EMPLOYEE"]),
   is_active: z.boolean().default(true),
+  created_by: z.string().trim().min(1).default("System"),
+  updated_by: z.string().trim().min(1).default("System"),
 });
 
 export interface CollectionSeed {
@@ -116,7 +118,10 @@ export const buildCollectionUpserts = (seed: CollectionSeed): CollectionUpsert[]
         field === "app_name" ? seed.app_name : document[field],
       ]),
     );
-    return { filter, update: { $set: { app_name: seed.app_name, ...user } } };
+    return {
+      filter,
+      update: { $set: { app_name: seed.app_name, ...user, role_id: user.role_id ?? "" } },
+    };
   });
 };
 

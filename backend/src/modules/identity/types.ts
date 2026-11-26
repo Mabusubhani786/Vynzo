@@ -68,7 +68,10 @@ export interface IdentityRepository {
     name: string;
     owner_user_id: string;
   }): Promise<void>;
-  updateUser(id: string, patch: { name?: string }): Promise<UserRecord | null>;
+  updateUser(
+    id: string,
+    patch: { name?: string; updated_by?: string | undefined },
+  ): Promise<UserRecord | null>;
   createSession(input: CreateSessionInput): Promise<void>;
   findSessionByTokenHash(tokenHash: string): Promise<SessionRecord | null>;
   revokeSession(id: string): Promise<void>;

@@ -5,6 +5,7 @@ import {
   createFileRoute,
   redirect,
   useNavigate,
+  useParams,
   useRouterState,
 } from "@tanstack/react-router";
 import { Loader2, LogOut, SquareKanban } from "lucide-react";
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { isAuthenticated } from "@/lib/auth.ts";
 import { useAuth } from "@/lib/auth.tsx";
 import { menuItems } from "@/config/menu";
+import { useAppStore } from "@/store/app-store.ts";
 import {
   Sidebar,
   SidebarContent,
@@ -33,6 +35,8 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ThemeToggle } from "@/components/theme-toggle";
+
+const AUTH_PATHS = new Set(["/sign-in", "/sign-up", "/validate"]);
 
 export const Route = createFileRoute("/__mainLayout")({
   beforeLoad: () => {
@@ -58,9 +62,30 @@ function RouteComponent() {
 function AppSidebar() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { state } = useSidebar();
-  const { user, logout } = useAuth();
+  const { logout } = useAuth();
+  const storeUser = useAppStore((store) => store.user);
+  const menus = useAppStore((store) => store.menus);
+  const params = useParams({ strict: false }) as Record<string, string | undefined>;
   const navigate = useNavigate();
   const [signingOut, setSigningOut] = useState(false);
+
+  const seen = new Set<string>();
+  const navItems = menus
+    .flatMap((group) =>
+      group.items.flatMap((item) => {
+        if (item.kind !== "screen" || !item.to || AUTH_PATHS.has(item.to)) return [];
+        const to = item.to
+          .replace("$workspaceId", params.workspaceId ?? "")
+          .replace("$projectId", params.projectId ?? "");
+        if (!to || to.includes("$")) return [];
+        return [{ id: item.id, title: item.title, to }];
+      }),
+    )
+    .filter((item) => {
+      if (seen.has(item.to)) return false;
+      seen.add(item.to);
+      return true;
+    });
 
   return (
     <Sidebar collapsible="icon">
@@ -93,18 +118,31 @@ function AppSidebar() {
           <SidebarGroupLabel>Navigation</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {menuItems.map((item) => (
-                <SidebarMenuItem key={item.to}>
-                  <SidebarMenuButton
-                    render={<Link to={item.to} />}
-                    tooltip={item.title}
-                    isActive={pathname === item.to}
-                  >
-                    <item.icon />
-                    <span>{item.title}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
+              {navItems.length > 0
+                ? navItems.map((item) => (
+                    <SidebarMenuItem key={item.id}>
+                      <SidebarMenuButton
+                        render={<Link to={item.to} />}
+                        tooltip={item.title}
+                        isActive={pathname === item.to}
+                      >
+                        <SquareKanban className="size-4" aria-hidden="true" />
+                        <span>{item.title}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))
+                : menuItems.map((item) => (
+                    <SidebarMenuItem key={item.to}>
+                      <SidebarMenuButton
+                        render={<Link to={item.to} />}
+                        tooltip={item.title}
+                        isActive={pathname === item.to}
+                      >
+                        <item.icon />
+                        <span>{item.title}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -126,14 +164,14 @@ function AppSidebar() {
               >
                 <Avatar size="sm">
                   <AvatarFallback className="bg-sidebar-accent text-sidebar-accent-foreground">
-                    {(user?.name ?? "U").charAt(0).toUpperCase()}
+                    {(storeUser?.name ?? "U").charAt(0).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
                 {state === "expanded" && (
                   <div className="flex min-w-0 flex-col gap-0.5 leading-none">
-                    <span className="truncate font-semibold">{user?.name ?? "User"}</span>
+                    <span className="truncate font-semibold">{storeUser?.name ?? "User"}</span>
                     <span className="truncate text-xs text-muted-foreground">
-                      {user?.email ?? "Not signed in"}
+                      {storeUser?.email ?? "Not signed in"}
                     </span>
                   </div>
                 )}
@@ -143,13 +181,13 @@ function AppSidebar() {
                   <div className="flex items-center gap-2 rounded-lg p-2">
                     <Avatar size="sm">
                       <AvatarFallback className="bg-sidebar-accent text-sidebar-accent-foreground">
-                        {(user?.name ?? "U").charAt(0).toUpperCase()}
+                        {(storeUser?.name ?? "U").charAt(0).toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
                     <div className="flex min-w-0 flex-col gap-0.5 leading-none">
-                      <span className="truncate font-semibold">{user?.name ?? "User"}</span>
+                      <span className="truncate font-semibold">{storeUser?.name ?? "User"}</span>
                       <span className="truncate text-xs text-muted-foreground">
-                        {user?.email ?? "Not signed in"}
+                        {storeUser?.email ?? "Not signed in"}
                       </span>
                     </div>
                   </div>

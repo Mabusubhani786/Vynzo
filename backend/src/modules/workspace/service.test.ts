@@ -34,12 +34,12 @@ describe("workspace service", () => {
     const { repository, workspace } = await setup();
     await createInvitation(repository, owner, workspace.workspace_id, {
       email: invitee.email,
-      role_code: "MEMBER",
+      role_code: "EMPLOYEE",
     });
     await expect(
       createInvitation(repository, owner, workspace.workspace_id, {
         email: "MEMBER@EXAMPLE.COM",
-        role_code: "MEMBER",
+        role_code: "EMPLOYEE",
       }),
     ).rejects.toMatchObject({ statusCode: 409 });
   });
@@ -48,7 +48,7 @@ describe("workspace service", () => {
     const { repository, workspace } = await setup();
     const { token } = await createInvitation(repository, owner, workspace.workspace_id, {
       email: invitee.email,
-      role_code: "MEMBER",
+      role_code: "EMPLOYEE",
     });
     expect((await validateInvitation(repository, token)).email).toBe(invitee.email);
     await expect(
@@ -66,7 +66,7 @@ describe("workspace service", () => {
     const { repository, workspace } = await setup();
     const { invitation, token } = await createInvitation(repository, owner, workspace.workspace_id, {
       email: invitee.email,
-      role_code: "VIEWER",
+      role_code: "EMPLOYEE",
     });
     await revokeInvitation(repository, owner, workspace.workspace_id, invitation.invitation_id);
     await expect(acceptInvitation(repository, invitee, token)).rejects.toMatchObject({

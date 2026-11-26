@@ -11,7 +11,7 @@ interface Props {
 
 export function InviteMemberForm({ workspaceId, onInvited }: Props) {
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState("MEMBER");
+  const [role, setRole] = useState("EMPLOYEE");
   const [result, setResult] = useState<InvitationResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -55,8 +55,7 @@ export function InviteMemberForm({ workspaceId, onInvited }: Props) {
             className="vynzo-select"
           >
             <option value="ADMIN">Admin</option>
-            <option value="MEMBER">Member</option>
-            <option value="VIEWER">Viewer</option>
+            <option value="EMPLOYEE">Employee</option>
           </select>
         </div>
         <Button type="submit" disabled={busy} className="vynzo-btn">

@@ -5,6 +5,7 @@ export interface StoredSession {
   user_data: Record<string, unknown>;
   user_id: string;
   role_id: string;
+  role_name: string;
   name: string;
   email: string;
 }
@@ -16,6 +17,7 @@ const KEYS = [
   "user_data",
   "user_id",
   "role_id",
+  "role_name",
   "name",
   "email",
 ] as const;
@@ -71,6 +73,7 @@ export const saveSession = (
   const codes = claim.role_codes ?? user_data.role_codes;
   const firstCode = Array.isArray(codes) && typeof codes[0] === "string" ? codes[0] : "";
   const role_id = pick("role_id") || firstCode;
+  const role_name = pick("role_name");
   const name = pick("name");
   const email = pick("email");
   const values: Record<string, string> = {
@@ -80,6 +83,7 @@ export const saveSession = (
     user_data: "{}",
     user_id,
     role_id,
+    role_name,
     name,
     email,
   };
@@ -105,6 +109,7 @@ export const readSession = (): StoredSession | null => {
       user_data: readJson("user_data"),
       user_id: sessionStorage.getItem("user_id") ?? "",
       role_id: sessionStorage.getItem("role_id") ?? "",
+      role_name: sessionStorage.getItem("role_name") ?? "",
       name: sessionStorage.getItem("name") ?? "",
       email: sessionStorage.getItem("email") ?? "",
     };
@@ -129,6 +134,7 @@ export const updateAccessSession = (access_token: string): void => {
     saveSession(access_token, current.refresh_token, {
       user_id: current.user_id,
       role_id: current.role_id,
+      role_name: current.role_name,
       name: current.name,
       email: current.email,
     });

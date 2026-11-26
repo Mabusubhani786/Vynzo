@@ -139,6 +139,9 @@ export const updateProfile = async (
 ): Promise<PublicUser> => {
   const user = await repo.findUserById(userId);
   if (!user) throw new AppError(401, "unauthorized", "Unauthorized");
-  const updated = await repo.updateUser(userId, patch);
+  const updated = await repo.updateUser(userId, {
+    ...patch,
+    updated_by: user.user_name,
+  });
   return toPublicUser(updated ?? user);
 };

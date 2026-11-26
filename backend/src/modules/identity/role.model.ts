@@ -2,13 +2,14 @@ import mongoose, { type Model } from "mongoose";
 
 export interface IRole {
   app_name: string;
-  role_code: string;
-  role_name: string;
+  code: string;
+  name: string;
   scope: "workspace" | "project" | "team";
   description?: string;
-  permissions: string[];
   is_system: boolean;
   is_active: boolean;
+  created_by: string;
+  updated_by: string;
   created_date?: Date;
   updated_date?: Date;
 }
@@ -16,13 +17,14 @@ export interface IRole {
 const roleSchema = new mongoose.Schema<IRole>(
   {
     app_name: { type: String, required: true, trim: true, default: "vynzo" },
-    role_code: { type: String, required: true, trim: true, uppercase: true },
-    role_name: { type: String, required: true, trim: true },
+    code: { type: String, required: true, trim: true, uppercase: true },
+    name: { type: String, required: true, trim: true },
     scope: { type: String, required: true, enum: ["workspace", "project", "team"] },
     description: { type: String, trim: true },
-    permissions: { type: [String], default: [] },
     is_system: { type: Boolean, default: true },
     is_active: { type: Boolean, default: true },
+    created_by: { type: String, trim: true, default: "System" },
+    updated_by: { type: String, trim: true, default: "System" },
   },
   {
     timestamps: { createdAt: "created_date", updatedAt: "updated_date" },
@@ -30,7 +32,11 @@ const roleSchema = new mongoose.Schema<IRole>(
   },
 );
 
-roleSchema.index({ app_name: 1, role_code: 1 }, { unique: true });
+// shortcut: partial until legacy role_code documents are retired; then index all docs.
+roleSchema.index(
+  { app_name: 1, code: 1 },
+  { unique: true, partialFilterExpression: { code: { $exists: true } } },
+);
 roleSchema.index({ app_name: 1, scope: 1, is_active: 1 });
 
 const Role: Model<IRole> =

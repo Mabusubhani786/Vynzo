@@ -2,118 +2,39 @@
   "app_name": "vynzo",
   "roles": [
     {
-      "role_code": "OWNER",
-      "role_name": "Workspace Owner",
+      "code": "OWNER",
+      "name": "Owner",
       "scope": "workspace",
-      "description": "Full control over the workspace, members, and all projects.",
-      "permissions": [
-        "workspace.view",
-        "workspace.edit",
-        "workspace.settings.edit",
-        "member.invite",
-        "member.remove",
-        "project.create",
-        "project.manage",
-        "board.view",
-        "task.create",
-        "task.edit",
-        "task.move",
-        "task.delete",
-        "comment.create",
-        "activity.view"
-      ],
-      "is_system": true,
-      "_id": "0e4984174551ea544a5966ce"
+      "description": "Creates Workspaces and assigns an Admin to each Workspace.",
+      "is_system": true
     },
     {
-      "role_code": "ADMIN",
-      "role_name": "Workspace Admin",
+      "code": "ADMIN",
+      "name": "Admin",
       "scope": "workspace",
-      "description": "Manages members, invitations, and projects; not workspace ownership settings.",
-      "permissions": [
-        "workspace.view",
-        "workspace.edit",
-        "member.invite",
-        "member.remove",
-        "project.create",
-        "project.manage",
-        "board.view",
-        "task.create",
-        "task.edit",
-        "task.move",
-        "task.delete",
-        "comment.create",
-        "activity.view"
-      ],
-      "is_system": true,
-      "_id": "c4de3e13b4429b45ca9a985a"
+      "description": "Manages Workspace users and invitations.",
+      "is_system": true
     },
     {
-      "role_code": "PROJECT_MANAGER",
-      "role_name": "Project Manager",
+      "code": "PROJECT_MANAGER",
+      "name": "Project Manager",
       "scope": "project",
-      "description": "Manages assigned projects, boards, columns, tasks, and assignments.",
-      "permissions": [
-        "workspace.view",
-        "board.view",
-        "project.manage",
-        "task.create",
-        "task.edit",
-        "task.move",
-        "task.delete",
-        "comment.create",
-        "activity.view"
-      ],
-      "is_system": true,
-      "_id": "fa7fd414d4872a71ad90f9da"
+      "description": "Project-level role permitted to create Tasks.",
+      "is_system": true
     },
     {
-      "role_code": "MEMBER",
-      "role_name": "Member",
-      "scope": "workspace",
-      "description": "Creates and updates tasks in permitted projects and collaborates with the team.",
-      "permissions": [
-        "workspace.view",
-        "board.view",
-        "task.create",
-        "task.edit",
-        "task.move",
-        "comment.create",
-        "activity.view"
-      ],
-      "is_system": true,
-      "_id": "5a83fc7af9199ed7de5c4c38"
-    },
-    {
-      "role_code": "VIEWER",
-      "role_name": "Viewer",
-      "scope": "workspace",
-      "description": "Read-only access to permitted projects and boards.",
-      "permissions": [
-        "workspace.view",
-        "board.view",
-        "activity.view"
-      ],
-      "is_system": true,
-      "_id": "8dc9bfb716e2dcede47aae4e"
-    },
-    {
-      "role_code": "TEAM_LEAD",
-      "role_name": "Team Lead",
+      "code": "TEAM_LEAD",
+      "name": "Team Lead",
       "scope": "team",
-      "description": "Coordinates team work and task assignments within authorized projects.",
-      "permissions": [
-        "workspace.view",
-        "board.view",
-        "task.create",
-        "task.edit",
-        "task.move",
-        "task.delete",
-        "comment.create",
-        "activity.view"
-      ],
-      "is_system": true,
-      "_id": "b6046ecb698e9c40bb4f34d3"
+      "description": "Team-level role permitted to create Tasks.",
+      "is_system": true
+    },
+    {
+      "code": "EMPLOYEE",
+      "name": "Employee",
+      "scope": "workspace",
+      "description": "Uses the application through assigned memberships.",
+      "is_system": true
     }
   ]
 }

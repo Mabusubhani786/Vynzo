@@ -5,7 +5,7 @@ import type { InvitationRecord, WorkspaceRecord, WorkspaceRepository } from "./t
 
 const APP_NAME = "vynzo";
 const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-const INVITABLE_ROLES = ["ADMIN", "MEMBER", "VIEWER"];
+const INVITABLE_ROLES = ["ADMIN", "EMPLOYEE"];
 const MANAGER_ROLES = ["OWNER", "ADMIN"];
 
 export interface Actor {
