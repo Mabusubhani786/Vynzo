@@ -28,6 +28,8 @@ const decodeBase64Url = (value: string): string => {
   return atob(padded);
 };
 
+const REFRESH_WINDOW_MS = 10 * 60 * 1000;
+
 /** Informational only — never use decoded claims for authorization decisions. */
 export const decodeAccessToken = (token: string): Record<string, unknown> => {
   try {
@@ -40,6 +42,13 @@ export const decodeAccessToken = (token: string): Record<string, unknown> => {
   } catch {
     return {};
   }
+};
+
+/** True when the access token expires within ten minutes or has no usable exp. */
+export const isAccessTokenExpiringSoon = (token: string): boolean => {
+  const exp = decodeAccessToken(token).exp;
+  if (typeof exp !== "number") return true;
+  return exp * 1000 - Date.now() <= REFRESH_WINDOW_MS;
 };
 
 const readJson = (key: string): Record<string, unknown> => {
@@ -76,11 +85,12 @@ export const saveSession = (
   const role_name = pick("role_name");
   const name = pick("name");
   const email = pick("email");
+  const storedUserData = Object.keys(claim).length > 0 ? claim : user_data;
   const values: Record<string, string> = {
     access_token,
     decoded_token: JSON.stringify(decoded_token),
     refresh_token,
-    user_data: "{}",
+    user_data: JSON.stringify(storedUserData),
     user_id,
     role_id,
     role_name,
@@ -130,12 +140,5 @@ export const clearSession = (): void => {
 
 export const updateAccessSession = (access_token: string): void => {
   const current = readSession();
-  if (current)
-    saveSession(access_token, current.refresh_token, {
-      user_id: current.user_id,
-      role_id: current.role_id,
-      role_name: current.role_name,
-      name: current.name,
-      email: current.email,
-    });
+  if (current) saveSession(access_token, current.refresh_token, current.user_data);
 };

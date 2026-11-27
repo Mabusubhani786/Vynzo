@@ -1,4 +1,10 @@
-import { readSession, saveSession, updateAccessSession } from "@/lib/session-token.ts";
+import {
+  isAccessTokenExpiringSoon,
+  readSession,
+  saveSession,
+  updateAccessSession,
+} from "@/lib/session-token.ts";
+import { useAppStore } from "@/store/app-store.ts";
 
 export interface ApiErrorBody {
   code: string;
@@ -103,6 +109,7 @@ export const refreshSession = (): Promise<RefreshResult> => {
       (result) => {
         saveSession(result.access_token, result.refresh_token, result.user);
         setAccessToken(result.access_token);
+        useAppStore.getState().hydrate();
         return result;
       },
     );
@@ -121,6 +128,9 @@ export const request = async <T>(
   options: RequestInit = {},
   retry = true,
 ): Promise<T> => {
+  if (retry && !isAuthPath(path) && accessToken && isAccessTokenExpiringSoon(accessToken)) {
+    await refreshSession();
+  }
   try {
     return await requestOnce<T>(path, options);
   } catch (error) {
