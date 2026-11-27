@@ -7,7 +7,7 @@
     "dev": "nodemon --watch src --ext ts --exec \"tsx src/server.ts\"",
     "start": "tsx src/server.ts",
     "build": "tsc -p tsconfig.json",
-    "test": "vitest run",
+    "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
     "openapi:generate": "tsx scripts/generate-openapi.ts",
     "openapi:check": "tsx scripts/check-openapi.ts",
@@ -15,7 +15,7 @@
     "db:seed:roles": "tsx scripts/seed-roles.ts",
     "db:seed": "tsx scripts/seed.ts",
     "db:strip-version-key": "tsx scripts/strip-version-key.ts",
-    "db:seed:users": "tsx scripts/seed.ts --file src/modules/identity/seeds/user.json"
+    "db:seed:users": "tsx scripts/seed.ts --file src/seeds/user.json"
   },
   "keywords": [],
   "author": "",

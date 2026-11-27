@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import connectDB from "../src/infrastructure/db/dbConfig.ts";
-import { WorkspaceMember } from "../src/modules/member-access/models.ts";
-import WorkspaceMembership from "../src/modules/workspace/workspace-membership.model.ts";
+import { WorkspaceMember } from "../src/schemas/collections/workspace-member.schema.ts";
+import { WorkspaceMembership } from "../src/schemas/collections/workspace-membership.schema.ts";
 
 const main = async (): Promise<void> => {
   const apply = process.argv.includes("--apply");

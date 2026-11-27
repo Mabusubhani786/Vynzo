@@ -1,22 +1,12 @@
 import RestController from "@/helper/rest.controller.ts";
-import Role from "@/modules/role.model.ts";
-import type { IRole } from "@/modules/role.model.ts";
+import { Role } from "@/schemas/collections/role.schema.ts";
+import type { IRole } from "@/schemas/types/role.types.ts";
 
-class RoleController extends RestController<IRole, Partial<IRole>> {
+class RoleController extends RestController<IRole> {
   protected override readonly model = Role;
 
   constructor() {
-    super({
-      tableName: "roles",
-      schema: "roles",
-      lookupID: "_id",
-      searchAble: true,
-      orderBy: "created_date",
-    });
-  }
-
-  protected override getSearchFields(): string[] {
-    return ["name", "code", "description"];
+    super({ tableName: "role", schema: "role", lookupID: "code" });
   }
 }
 

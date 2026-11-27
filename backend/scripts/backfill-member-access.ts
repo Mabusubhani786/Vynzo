@@ -1,14 +1,15 @@
 import mongoose from "mongoose";
 import connectDB from "../src/infrastructure/db/dbConfig.ts";
-import { Project, Task } from "../src/modules/domain/models.ts";
-import Workspace from "../src/modules/identity/workspace.model.ts";
-import WorkspaceMembership from "../src/modules/workspace/workspace-membership.model.ts";
-import {
-  syncProjectMembers,
-  syncTaskMembers,
-  syncWorkspaceMember,
-} from "../src/modules/member-access/repository.ts";
-import { ProjectMembership, TaskMember, WorkspaceMember } from "../src/modules/member-access/models.ts";
+import { syncProjectMembers } from "../src/schemas/collections/project-membership.schema.ts";
+import { syncTaskMembers } from "../src/schemas/collections/task-member.schema.ts";
+import { syncWorkspaceMember } from "../src/schemas/collections/workspace-member.schema.ts";
+import { ProjectMembership } from "../src/schemas/collections/project-membership.schema.ts";
+import { Project } from "../src/schemas/collections/project.schema.ts";
+import { TaskMember } from "../src/schemas/collections/task-member.schema.ts";
+import { Task } from "../src/schemas/collections/task.schema.ts";
+import { WorkspaceMember } from "../src/schemas/collections/workspace-member.schema.ts";
+import { WorkspaceMembership } from "../src/schemas/collections/workspace-membership.schema.ts";
+import { Workspace } from "../src/schemas/collections/workspace.schema.ts";
 
 const main = async (): Promise<void> => {
   const apply = process.argv.includes("--apply");

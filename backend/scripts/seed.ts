@@ -2,14 +2,14 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import mongoose from "mongoose";
 import connectDB from "../src/infrastructure/db/dbConfig.ts";
-import Role from "../src/modules/identity/role.model.ts";
-import User from "../src/modules/identity/user.model.ts";
-import Workspace from "../src/modules/identity/workspace.model.ts";
+import { Role } from "../src/schemas/collections/role.schema.ts";
+import { User } from "../src/schemas/collections/user.schema.ts";
+import { Workspace } from "../src/schemas/collections/workspace.schema.ts";
 import {
   parseCollectionSeed,
   seedCollection,
   type SeedModel,
-} from "../src/modules/identity/seeds/generic.seed.ts";
+} from "../src/seeds/generic.seed.ts";
 import { logger } from "../src/shared/utils/logger.ts";
 
 const getArg = (name: string): string | undefined => {

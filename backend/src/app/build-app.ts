@@ -15,27 +15,15 @@ import {
 } from "fastify-type-provider-zod";
 import { getEnv } from "../config/env.ts";
 import { isDbConnected } from "../infrastructure/db/health.ts";
-import { registerIdentityRoutes } from "../modules/identity/routes.ts";
-import { mongoIdentityRepository } from "../modules/identity/mongo.repository.ts";
-import type { IdentityRepository } from "../modules/identity/types.ts";
-import { registerWorkspaceRoutes } from "../modules/workspace/routes.ts";
-import { mongoWorkspaceRepository } from "../modules/workspace/mongo.workspace.repository.ts";
-import type { WorkspaceRepository } from "../modules/workspace/types.ts";
-import { registerDomainRoutes } from "../modules/domain/routes.ts";
-import { mongoDomainRepository } from "../modules/domain/mongo.domain.repository.ts";
-import type { DomainRepository } from "../modules/domain/types.ts";
-import { registerMemberAccessRoutes } from "../modules/member-access/routes.ts";
-import { mongoMemberAccessRepository } from "../modules/member-access/repository.ts";
-import type { MemberAccessRepository } from "../modules/member-access/repository.ts";
+import { registerIdentityRoutes } from "../routes/identity.routes.ts";
+import { registerWorkspaceRoutes } from "../routes/workspace.routes.ts";
+import { registerDomainRoutes } from "../routes/domain.routes.ts";
+import { registerMemberAccessRoutes } from "../routes/member-access.routes.ts";
 import { installErrorHandler } from "../shared/errors/index.ts";
 import { logger } from "../shared/utils/logger.ts";
 import { errorSchema, fail, ok, successSchema } from "../shared/utils/response.ts";
 
 export interface BuildAppOptions {
-  repository?: IdentityRepository;
-  workspaceRepository?: WorkspaceRepository;
-  domainRepository?: DomainRepository;
-  memberAccessRepository?: MemberAccessRepository;
   checkDb?: () => boolean;
   registerDocs?: boolean;
 }
@@ -125,21 +113,10 @@ export const buildApp = async (options: BuildAppOptions = {}) => {
     },
   );
 
-  const identityRepository = options.repository ?? mongoIdentityRepository;
-  registerIdentityRoutes(app, identityRepository);
-  const workspaceRepository = options.workspaceRepository ?? mongoWorkspaceRepository;
-  registerWorkspaceRoutes(app, workspaceRepository, identityRepository, identityRepository.findUserById);
-  registerDomainRoutes(
-    app,
-    options.domainRepository ?? mongoDomainRepository,
-    workspaceRepository,
-    identityRepository.findUserById,
-  );
-  registerMemberAccessRoutes(
-    app,
-    options.memberAccessRepository ?? mongoMemberAccessRepository,
-    identityRepository.findUserById,
-  );
+  registerIdentityRoutes(app);
+  registerWorkspaceRoutes(app);
+  registerDomainRoutes(app);
+  registerMemberAccessRoutes(app);
   await app.ready();
   return app;
 };

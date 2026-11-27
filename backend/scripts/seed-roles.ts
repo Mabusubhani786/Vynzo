@@ -2,12 +2,12 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import mongoose from "mongoose";
 import connectDB from "../src/infrastructure/db/dbConfig.ts";
-import Role from "../src/modules/identity/role.model.ts";
-import { dropLegacyRoleIndex } from "../src/modules/identity/seeds/role-index.ts";
+import { Role } from "../src/schemas/collections/role.schema.ts";
+import { dropLegacyRoleIndex } from "../src/seeds/role-index.ts";
 import {
   parseSeedFile,
   seedRoles,
-} from "../src/modules/identity/seeds/roles.seed.ts";
+} from "../src/seeds/roles.seed.ts";
 import { logger } from "../src/shared/utils/logger.ts";
 
 const getArg = (name: string): string | undefined => {
@@ -16,7 +16,7 @@ const getArg = (name: string): string | undefined => {
 };
 
 const main = async (): Promise<void> => {
-  const file = getArg("file") ?? "src/modules/identity/seeds/roles.json";
+  const file = getArg("file") ?? "src/seeds/roles.json";
   const raw = JSON.parse(readFileSync(resolve(process.cwd(), file), "utf8")) as unknown;
   const seed = parseSeedFile(raw, getArg("app"));
   await connectDB();

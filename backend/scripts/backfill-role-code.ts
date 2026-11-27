@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import connectDB from "../src/infrastructure/db/dbConfig.ts";
-import User from "../src/modules/identity/user.model.ts";
+import { User } from "../src/schemas/collections/user.schema.ts";
 
 const main = async (): Promise<void> => {
   const apply = process.argv.includes("--apply");

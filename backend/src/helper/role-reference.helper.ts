@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import Role from "@/modules/identity/role.model.ts";
+import { Role } from "@/schemas/collections/role.schema.ts";
 import { AppError } from "../shared/errors/index.ts";
 
 export interface RoleReference {

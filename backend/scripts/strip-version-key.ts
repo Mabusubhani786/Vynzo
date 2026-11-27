@@ -1,20 +1,20 @@
 import mongoose from "mongoose";
 import connectDB from "../src/infrastructure/db/dbConfig.ts";
-import { Project, Task, Team } from "../src/modules/domain/models.ts";
-import IdentityRole from "../src/modules/identity/role.model.ts";
-import IdentitySession from "../src/modules/identity/session.model.ts";
-import IdentityUser from "../src/modules/identity/user.model.ts";
-import IdentityWorkspace from "../src/modules/identity/workspace.model.ts";
-import LegacyUser from "../src/modules/user.model.ts";
-import Invitation from "../src/modules/workspace/invitation.model.ts";
-import WorkspaceMembership from "../src/modules/workspace/workspace-membership.model.ts";
+import { Invitation } from "../src/schemas/collections/invitation.schema.ts";
+import { Project } from "../src/schemas/collections/project.schema.ts";
+import { Role as IdentityRole } from "../src/schemas/collections/role.schema.ts";
+import { UserAuthToken as IdentitySession } from "../src/schemas/collections/user-auth-token.schema.ts";
+import { User as IdentityUser } from "../src/schemas/collections/user.schema.ts";
+import { Workspace as IdentityWorkspace } from "../src/schemas/collections/workspace.schema.ts";
+import { WorkspaceMembership } from "../src/schemas/collections/workspace-membership.schema.ts";
+import { Task } from "../src/schemas/collections/task.schema.ts";
+import { Team } from "../src/schemas/collections/team.schema.ts";
 
 const models = [
   IdentityUser,
   IdentityRole,
   IdentityWorkspace,
   IdentitySession,
-  LegacyUser,
   WorkspaceMembership,
   Invitation,
   Project,
