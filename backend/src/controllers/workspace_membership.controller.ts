@@ -1,13 +1,13 @@
 import mongoose from "mongoose";
 import RestController from "@/helper/rest.controller.ts";
 import { Workspace } from "@/schemas/collections/workspace.schema.ts";
-import { WorkspaceMembership } from "@/schemas/collections/workspace-membership.schema.ts";
+import { WorkspaceMembership } from "@/schemas/collections/workspace_membership.schema.ts";
 import type {
   IWorkspaceMembership,
   MembershipRecord,
-} from "@/schemas/types/workspace-membership.types.ts";
+} from "@/schemas/types/workspace_membership.types.ts";
 import identityController from "./identity.controller.ts";
-import workspaceMemberController from "./workspace-member.controller.ts";
+import workspaceMemberController from "./workspace_member.controller.ts";
 
 interface RawMembership {
   workspace_id: string;

@@ -1,9 +1,9 @@
 import RestController from "@/helper/rest.controller.ts";
-import { ProjectMembership } from "@/schemas/collections/project-membership.schema.ts";
-import type { IProjectMembership } from "@/schemas/types/project-membership.types.ts";
+import { ProjectMembership } from "@/schemas/collections/project_membership.schema.ts";
+import type { IProjectMembership } from "@/schemas/types/project_membership.types.ts";
 import identityController from "./identity.controller.ts";
 import workspaceController from "./workspace.controller.ts";
-import workspaceMembershipController from "./workspace-membership.controller.ts";
+import workspaceMembershipController from "./workspace_membership.controller.ts";
 
 class ProjectMembershipController extends RestController<IProjectMembership> {
   protected override readonly model = ProjectMembership;

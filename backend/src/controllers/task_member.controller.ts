@@ -1,6 +1,6 @@
 import RestController from "@/helper/rest.controller.ts";
-import { TaskMember } from "@/schemas/collections/task-member.schema.ts";
-import type { ITaskMember } from "@/schemas/types/task-member.types.ts";
+import { TaskMember } from "@/schemas/collections/task_member.schema.ts";
+import type { ITaskMember } from "@/schemas/types/task_member.types.ts";
 import identityController from "./identity.controller.ts";
 import projectController from "./project.controller.ts";
 

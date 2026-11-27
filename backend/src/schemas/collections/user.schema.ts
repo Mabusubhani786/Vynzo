@@ -3,7 +3,7 @@ import type {
   IUser,
   UserDocument,
 } from "@/schemas/types/user.types.ts";
-import { collectionOptions } from "./collection-options.ts";
+import { collectionOptions } from "./collection_options.ts";
 
 export const userSchema = new mongoose.Schema<UserDocument>(
   {

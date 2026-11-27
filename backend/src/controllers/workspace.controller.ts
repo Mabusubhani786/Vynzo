@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { getEnv } from "@/config/env.ts";
 import RestController from "@/helper/rest.controller.ts";
 import { Workspace } from "@/schemas/collections/workspace.schema.ts";
-import { WorkspaceMembership } from "@/schemas/collections/workspace-membership.schema.ts";
+import { WorkspaceMembership } from "@/schemas/collections/workspace_membership.schema.ts";
 import type { InvitationRecord } from "@/schemas/types/invitation.types.ts";
 import type { Actor } from "@/schemas/types/user.types.ts";
 import type {
@@ -16,7 +16,7 @@ import { AppError } from "@/shared/errors/index.ts";
 import identityController from "./identity.controller.ts";
 import invitationController from "./invitation.controller.ts";
 import roleController from "./role.controller.ts";
-import workspaceMembershipController from "./workspace-membership.controller.ts";
+import workspaceMembershipController from "./workspace_membership.controller.ts";
 
 const APP_NAME = "vynzo";
 const INVITABLE_ROLES = ["ADMIN", "EMPLOYEE"];

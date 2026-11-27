@@ -1,5 +1,5 @@
 import type { InvitationRecord } from "./invitation.types.ts";
-import type { MembershipRecord } from "./workspace-membership.types.ts";
+import type { MembershipRecord } from "./workspace_membership.types.ts";
 
 export interface IWorkspace {
   app_name: string;

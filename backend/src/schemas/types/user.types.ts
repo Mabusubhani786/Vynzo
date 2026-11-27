@@ -1,5 +1,5 @@
 import type mongoose from "mongoose";
-import type { CreateSessionInput, SessionRecord } from "./user-auth-token.types.ts";
+import type { CreateSessionInput, SessionRecord } from "./user_auth_token.types.ts";
 
 export interface IUser {
   app_name: string;

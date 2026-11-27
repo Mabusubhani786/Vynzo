@@ -1,6 +1,6 @@
 import mongoose, { type Model } from "mongoose";
 import type { IInvitation } from "@/schemas/types/invitation.types.ts";
-import { collectionOptions } from "./collection-options.ts";
+import { collectionOptions } from "./collection_options.ts";
 
 export const invitationSchema = new mongoose.Schema<IInvitation>(
   {

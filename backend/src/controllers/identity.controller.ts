@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { FastifyRequest } from "fastify";
 import mongoose from "mongoose";
 import RestController from "@/helper/rest.controller.ts";
-import { deriveRoleFields } from "@/helper/role-reference.helper.ts";
+import { deriveRoleFields } from "@/helper/role_reference.helper.ts";
 import { getEnv } from "@/config/env.ts";
 import {
   hashPassword,
@@ -18,7 +18,7 @@ import type {
   UserRecord,
 } from "@/schemas/types/user.types.ts";
 import roleController from "./role.controller.ts";
-import userAuthTokenController from "./user-auth-token.controller.ts";
+import userAuthTokenController from "./user_auth_token.controller.ts";
 import workspaceController from "./workspace.controller.ts";
 
 const DEFAULT_ROLE_CODE = "EMPLOYEE";

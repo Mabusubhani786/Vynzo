@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import memberAccessController from "@/controllers/member-access.controller.ts";
+import memberAccessController from "@/controllers/member_access.controller.ts";
 import identityController from "@/controllers/identity.controller.ts";
 import { makeAuthenticate } from "@/shared/auth/authenticate.ts";
 import { AppError } from "@/shared/errors/index.ts";

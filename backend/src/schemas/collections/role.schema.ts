@@ -1,6 +1,6 @@
 import mongoose, { type Model } from "mongoose";
 import type { IRole } from "@/schemas/types/role.types.ts";
-import { collectionOptions } from "./collection-options.ts";
+import { collectionOptions } from "./collection_options.ts";
 
 export const roleSchema = new mongoose.Schema<IRole>(
   {

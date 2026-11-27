@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import mongoose from "mongoose";
 import connectDB from "../src/infrastructure/db/dbConfig.ts";
 import { Role } from "../src/schemas/collections/role.schema.ts";
-import { dropLegacyRoleIndex } from "../src/seeds/role-index.ts";
+import { dropLegacyRoleIndex } from "../src/seeds/role_index.ts";
 import {
   parseSeedFile,
   seedRoles,

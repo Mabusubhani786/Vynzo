@@ -1,4 +1,4 @@
-import { buildApp } from "../src/app/build-app.ts";
+import { buildApp } from "../src/app/build_app.ts";
 
 /** Generates the contract from the live Zod-backed routes, without a database. */
 export const getOpenApiSpec = async (): Promise<string> => {

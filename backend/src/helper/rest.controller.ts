@@ -8,7 +8,7 @@ import {
   assertNoClientRoleId,
   deriveRoleFields,
   stripVersionKey,
-} from "./role-reference.helper.ts";
+} from "./role_reference.helper.ts";
 
 type SaveOperation = "create" | "update";
 

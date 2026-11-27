@@ -1,6 +1,6 @@
 import mongoose, { type Model } from "mongoose";
-import type { IWorkspaceMember } from "@/schemas/types/workspace-member.types.ts";
-import { collectionOptions } from "./collection-options.ts";
+import type { IWorkspaceMember } from "@/schemas/types/workspace_member.types.ts";
+import { collectionOptions } from "./collection_options.ts";
 
 export const workspaceMemberSchema = new mongoose.Schema<IWorkspaceMember>(
   {

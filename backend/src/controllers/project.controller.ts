@@ -2,7 +2,7 @@ import RestController from "@/helper/rest.controller.ts";
 import { Project } from "@/schemas/collections/project.schema.ts";
 import { Workspace } from "@/schemas/collections/workspace.schema.ts";
 import type { IProject, ProjectRecord } from "@/schemas/types/project.types.ts";
-import projectMembershipController from "./project-membership.controller.ts";
+import projectMembershipController from "./project_membership.controller.ts";
 
 class ProjectController extends RestController<IProject> {
   protected override readonly model = Project;

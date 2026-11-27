@@ -1,6 +1,6 @@
 import mongoose, { type Model } from "mongoose";
 import type { ITask } from "@/schemas/types/task.types.ts";
-import { collectionOptions } from "./collection-options.ts";
+import { collectionOptions } from "./collection_options.ts";
 
 export const taskSchema = new mongoose.Schema<ITask>(
   {

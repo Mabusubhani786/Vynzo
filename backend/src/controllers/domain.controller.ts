@@ -10,7 +10,7 @@ import projectController from "./project.controller.ts";
 import taskController from "./task.controller.ts";
 import teamController from "./team.controller.ts";
 import workspaceController from "./workspace.controller.ts";
-import workspaceMembershipController from "./workspace-membership.controller.ts";
+import workspaceMembershipController from "./workspace_membership.controller.ts";
 
 class DomainController extends RestController<IProject, Partial<IProject>> {
   protected override readonly model = Project;

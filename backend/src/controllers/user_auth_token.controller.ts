@@ -1,11 +1,11 @@
 import mongoose from "mongoose";
 import RestController from "@/helper/rest.controller.ts";
-import { UserAuthToken } from "@/schemas/collections/user-auth-token.schema.ts";
+import { UserAuthToken } from "@/schemas/collections/user_auth_token.schema.ts";
 import type {
   CreateSessionInput,
   IUserAuthToken,
   SessionRecord,
-} from "@/schemas/types/user-auth-token.types.ts";
+} from "@/schemas/types/user_auth_token.types.ts";
 
 interface RawSession {
   _id: mongoose.Types.ObjectId;

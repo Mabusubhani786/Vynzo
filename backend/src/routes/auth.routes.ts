@@ -76,7 +76,7 @@ const setRefreshCookie = (
   reply.header("Set-Cookie", `vynzo_refresh=${token}; ${cookieAttributes(maxAge)}`);
 };
 
-export const registerIdentityRoutes = (server: FastifyInstance): void => {
+export const registerAuthRoutes = (server: FastifyInstance): void => {
   const authRateLimit = {
     rateLimit: { max: getEnv().RATE_LIMIT_MAX, timeWindow: "1 minute" },
   };

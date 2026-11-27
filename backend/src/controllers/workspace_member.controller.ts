@@ -1,8 +1,8 @@
 import mongoose, { type Model } from "mongoose";
 import RestController from "@/helper/rest.controller.ts";
 import { Workspace } from "@/schemas/collections/workspace.schema.ts";
-import { WorkspaceMember } from "@/schemas/collections/workspace-member.schema.ts";
-import type { IWorkspaceMember } from "@/schemas/types/workspace-member.types.ts";
+import { WorkspaceMember } from "@/schemas/collections/workspace_member.schema.ts";
+import type { IWorkspaceMember } from "@/schemas/types/workspace_member.types.ts";
 import identityController from "./identity.controller.ts";
 
 type Session = mongoose.ClientSession | undefined;

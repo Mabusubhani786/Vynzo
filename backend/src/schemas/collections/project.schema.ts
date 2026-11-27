@@ -1,6 +1,6 @@
 import mongoose, { type Model } from "mongoose";
 import type { IProject } from "@/schemas/types/project.types.ts";
-import { collectionOptions } from "./collection-options.ts";
+import { collectionOptions } from "./collection_options.ts";
 
 export const projectSchema = new mongoose.Schema<IProject>(
   {

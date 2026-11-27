@@ -1,14 +1,14 @@
 import mongoose from "mongoose";
 import connectDB from "../src/infrastructure/db/dbConfig.ts";
-import projectMembershipController from "../src/controllers/project-membership.controller.ts";
-import taskMemberController from "../src/controllers/task-member.controller.ts";
-import workspaceMemberController from "../src/controllers/workspace-member.controller.ts";
-import { ProjectMembership } from "../src/schemas/collections/project-membership.schema.ts";
+import projectMembershipController from "../src/controllers/project_membership.controller.ts";
+import taskMemberController from "../src/controllers/task_member.controller.ts";
+import workspaceMemberController from "../src/controllers/workspace_member.controller.ts";
+import { ProjectMembership } from "../src/schemas/collections/project_membership.schema.ts";
 import { Project } from "../src/schemas/collections/project.schema.ts";
-import { TaskMember } from "../src/schemas/collections/task-member.schema.ts";
+import { TaskMember } from "../src/schemas/collections/task_member.schema.ts";
 import { Task } from "../src/schemas/collections/task.schema.ts";
-import { WorkspaceMember } from "../src/schemas/collections/workspace-member.schema.ts";
-import { WorkspaceMembership } from "../src/schemas/collections/workspace-membership.schema.ts";
+import { WorkspaceMember } from "../src/schemas/collections/workspace_member.schema.ts";
+import { WorkspaceMembership } from "../src/schemas/collections/workspace_membership.schema.ts";
 import { Workspace } from "../src/schemas/collections/workspace.schema.ts";
 
 const main = async (): Promise<void> => {

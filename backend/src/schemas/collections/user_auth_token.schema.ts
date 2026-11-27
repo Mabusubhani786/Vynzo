@@ -1,6 +1,6 @@
 import mongoose, { type Model } from "mongoose";
-import type { IUserAuthToken } from "@/schemas/types/user-auth-token.types.ts";
-import { collectionOptions } from "./collection-options.ts";
+import type { IUserAuthToken } from "@/schemas/types/user_auth_token.types.ts";
+import { collectionOptions } from "./collection_options.ts";
 
 export const userAuthTokenSchema = new mongoose.Schema<IUserAuthToken>(
   {

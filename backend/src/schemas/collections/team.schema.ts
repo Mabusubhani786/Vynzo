@@ -1,6 +1,6 @@
 import mongoose, { type Model } from "mongoose";
 import type { ITeam } from "@/schemas/types/team.types.ts";
-import { collectionOptions } from "./collection-options.ts";
+import { collectionOptions } from "./collection_options.ts";
 
 export const teamSchema = new mongoose.Schema<ITeam>(
   {

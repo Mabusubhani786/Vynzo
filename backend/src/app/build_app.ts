@@ -15,10 +15,11 @@ import {
 } from "fastify-type-provider-zod";
 import { getEnv } from "../config/env.ts";
 import { isDbConnected } from "../infrastructure/db/health.ts";
-import { registerIdentityRoutes } from "../routes/identity.routes.ts";
+import { registerAuthRoutes } from "../routes/auth.routes.ts";
 import { registerWorkspaceRoutes } from "../routes/workspace.routes.ts";
 import { registerDomainRoutes } from "../routes/domain.routes.ts";
-import { registerMemberAccessRoutes } from "../routes/member-access.routes.ts";
+import { registerMemberAccessRoutes } from "../routes/member_access.routes.ts";
+import { registerCollectionRoutes } from "../routes/collection.routes.ts";
 import { installErrorHandler } from "../shared/errors/index.ts";
 import { logger } from "../shared/utils/logger.ts";
 import { errorSchema, fail, ok, successSchema } from "../shared/utils/response.ts";
@@ -113,10 +114,11 @@ export const buildApp = async (options: BuildAppOptions = {}) => {
     },
   );
 
-  registerIdentityRoutes(app);
+  registerAuthRoutes(app);
   registerWorkspaceRoutes(app);
   registerDomainRoutes(app);
   registerMemberAccessRoutes(app);
+  registerCollectionRoutes(app);
   await app.ready();
   return app;
 };

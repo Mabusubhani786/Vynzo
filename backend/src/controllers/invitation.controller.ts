@@ -6,7 +6,7 @@ import type {
   IInvitation,
   InvitationRecord,
 } from "@/schemas/types/invitation.types.ts";
-import workspaceMembershipController from "./workspace-membership.controller.ts";
+import workspaceMembershipController from "./workspace_membership.controller.ts";
 
 interface RawInvitation {
   invitation_id: string;

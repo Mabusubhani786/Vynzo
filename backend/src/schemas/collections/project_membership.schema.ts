@@ -1,6 +1,6 @@
 import mongoose, { type Model } from "mongoose";
-import type { IProjectMembership } from "@/schemas/types/project-membership.types.ts";
-import { collectionOptions } from "./collection-options.ts";
+import type { IProjectMembership } from "@/schemas/types/project_membership.types.ts";
+import { collectionOptions } from "./collection_options.ts";
 
 export const projectMembershipSchema = new mongoose.Schema<IProjectMembership>(
   {
