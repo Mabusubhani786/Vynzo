@@ -29,6 +29,7 @@ const roleSchema = new mongoose.Schema<IRole>(
   {
     timestamps: { createdAt: "created_date", updatedAt: "updated_date" },
     collection: "role",
+    versionKey: false,
   },
 );
 

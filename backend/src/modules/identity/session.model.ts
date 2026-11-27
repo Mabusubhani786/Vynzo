@@ -37,6 +37,7 @@ const sessionSchema = new mongoose.Schema<IUserAuthToken>(
   {
     timestamps: { createdAt: "created_date", updatedAt: "updated_date" },
     collection: "user_auth_token",
+    versionKey: false,
   },
 );
 

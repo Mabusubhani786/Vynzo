@@ -2,6 +2,7 @@ import mongoose, { type Model, type Schema } from "mongoose";
 
 const opts = {
   timestamps: { createdAt: "created_date", updatedAt: "updated_date" },
+  versionKey: false,
 };
 
 export interface IProject {

@@ -3,7 +3,12 @@ import mongoose, { type Model } from "mongoose";
 import {
   formatFailResponse,
   formatSuccessResponse,
-} from "@/helper/response-formatter.ts";
+} from "@/helper/response.formatter.ts";
+import {
+  assertNoClientRoleId,
+  deriveRoleFields,
+  stripVersionKey,
+} from "./role-reference.helper.ts";
 
 type SaveOperation = "create" | "update";
 
@@ -63,11 +68,24 @@ export default abstract class RestController<
     this.orderBy = config.orderBy ?? config.oederBy;
   }
 
-  protected async preSave(
-    payload: TCreate | TUpdate,
+  protected getServerRoleId(
+    _payload: TCreate | TUpdate,
     _request: FastifyRequest,
     _operation: SaveOperation
+  ): string | undefined {
+    return undefined;
+  }
+
+  protected async preSave(
+    payload: TCreate | TUpdate,
+    request: FastifyRequest,
+    operation: SaveOperation
   ): Promise<TCreate | TUpdate> {
+    const roleId = this.getServerRoleId(payload, request, operation);
+    if (roleId !== undefined) {
+      return deriveRoleFields(payload, roleId);
+    }
+    assertNoClientRoleId(payload);
     return payload;
   }
 
@@ -76,7 +94,7 @@ export default abstract class RestController<
     _request: FastifyRequest,
     _operation: SaveOperation
   ): Promise<unknown> {
-    return response;
+    return stripVersionKey(response);
   }
 
   protected getSearchFields(): string[] {

@@ -10,7 +10,7 @@ import { verifyPassword } from "@/helper/password.helper.ts";
 import {
   formatFailResponse,
   formatSuccessResponse,
-} from "@/helper/response-formatter.ts";
+} from "@/helper/response.formatter.ts";
 
 interface JwtUserTokenRequestBody {
   user_name: string;

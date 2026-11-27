@@ -49,6 +49,7 @@ const userSchema = new mongoose.Schema<UserDocument>(
   {
     timestamps: { createdAt: "created_date", updatedAt: "updated_date" },
     collection: "user",
+    versionKey: false,
   },
 );
 

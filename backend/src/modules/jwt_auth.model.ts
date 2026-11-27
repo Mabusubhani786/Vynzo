@@ -49,6 +49,7 @@ const jwtAuthSchema = new mongoose.Schema<JwtAuthDocument>(
       updatedAt: "updated_date",
     },
     collection: "jwt_auth",
+    versionKey: false,
   }
 );
 

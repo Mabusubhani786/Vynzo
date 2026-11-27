@@ -1,10 +1,15 @@
 import { z } from "zod";
+import {
+  ResponseFormatter,
+  Status,
+  type ErrorResponse,
+  type SuccessResponse,
+} from "../../helper/response.formatter.ts";
 
 /**
- * One envelope for every API response:
- *   success -> { data, message?, meta? }
- *   error   -> { error: { code, message, details? } }
- * No other response shape should be sent by a route.
+ * Compatibility adapters around the shared response formatter.
+ * Route handlers keep using ok/created/message/paginated/fail; every envelope
+ * is produced by ResponseFormatter.
  */
 
 export interface PaginationMeta {
@@ -25,80 +30,91 @@ export interface SuccessOptions {
   meta?: ResponseMeta;
 }
 
-export interface SuccessEnvelope<T> {
-  data: T;
-  message?: string;
-  meta?: ResponseMeta;
-}
+export type SuccessEnvelope<T> = SuccessResponse<T>;
+export type ErrorEnvelope = ErrorResponse;
 
-export interface ErrorEnvelope {
-  error: {
-    code: string;
-    message: string;
-    details?: unknown[];
-  };
-}
+const withMessage = <T extends { message: string }>(response: T, text?: string): T =>
+  text === undefined ? response : { ...response, message: text };
 
-export const ok = <T>(data: T, options?: SuccessOptions): SuccessEnvelope<T> => ({
-  data,
-  ...(options?.message ? { message: options.message } : {}),
-  ...(options?.meta ? { meta: options.meta } : {}),
-});
+export const ok = <T>(data: T, options?: SuccessOptions): SuccessEnvelope<T> => {
+  const pagination = options?.meta?.pagination;
+  const total =
+    pagination?.total ??
+    (Array.isArray(data)
+      ? data.length
+      : data === null || data === undefined
+        ? 0
+        : 1);
+  const response = ResponseFormatter.success(
+    data,
+    "data",
+    "fetched",
+    total,
+    pagination ? { page: pagination.page, limit: pagination.perPage } : undefined,
+  );
+  return withMessage(response, options?.message);
+};
 
 export const created = <T>(data: T, options?: SuccessOptions): SuccessEnvelope<T> =>
-  ok(data, { ...options, message: options?.message ?? "Created successfully" });
+  withMessage(
+    ResponseFormatter.success(data, "data", "created", 1),
+    options?.message ?? "Created successfully",
+  );
 
 export const message = (
   text: string,
-  options?: Omit<SuccessOptions, "message">,
-): SuccessEnvelope<null> => ok(null, { ...options, message: text });
+  _options?: Omit<SuccessOptions, "message">,
+): SuccessEnvelope<null> => withMessage(ResponseFormatter.success(null, "data", "fetched", 0), text);
 
 export const paginated = <T>(
   data: T[],
   pagination: PaginationMeta,
   options?: Omit<SuccessOptions, "meta">,
-): SuccessEnvelope<T[]> =>
-  ok(data, { ...options, meta: { pagination } });
+): SuccessEnvelope<T[]> => {
+  const response = ResponseFormatter.success(data, "data", "listed", pagination.total, {
+    page: pagination.page,
+    limit: pagination.perPage,
+  });
+  return withMessage(response, options?.message);
+};
 
 export const fail = (
   code: string,
-  message: string,
+  messageText: string,
   details?: unknown[],
-): ErrorEnvelope => ({
-  error: {
-    code,
-    message,
-    ...(details ? { details } : {}),
-  },
-});
+): ErrorEnvelope => {
+  const errorDetails = details ? { code, details } : code;
+  return withMessage(
+    ResponseFormatter.error("request", "INTERNAL_ERROR", errorDetails),
+    messageText,
+  );
+};
 
-/** Zod schemas mirror the same envelope so the generated OpenAPI cannot drift. */
-export const paginationMetaSchema = z.object({
+const paginationResponseSchema = z.object({
   page: z.number().int(),
-  perPage: z.number().int(),
-  total: z.number().int(),
-  totalPages: z.number().int(),
-  hasNext: z.boolean(),
-});
-
-export const responseMetaSchema = z.object({
-  requestId: z.string().optional(),
-  pagination: paginationMetaSchema.optional(),
+  total_pages: z.number().int(),
+  total_records: z.number().int(),
+  limit: z.number().int(),
+  has_next: z.boolean(),
+  has_prev: z.boolean(),
 });
 
 export const successSchema = <T extends z.ZodTypeAny>(data: T) =>
   z.object({
+    status: z.literal(Status.SUCCESS),
+    message: z.string(),
     data,
-    message: z.string().optional(),
-    meta: responseMetaSchema.optional(),
+    timestamp: z.string(),
+    total_records: z.number().int().optional(),
+    pagination: paginationResponseSchema.optional(),
   });
 
 export const errorSchema = z.object({
-  error: z.object({
-    code: z.string(),
-    message: z.string(),
-    details: z.array(z.unknown()).optional(),
-  }),
+  status: z.literal(Status.FAIL),
+  message: z.string(),
+  data: z.null(),
+  error_details: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(),
+  timestamp: z.string(),
 });
 
 export const errorResponses = <const C extends readonly number[]>(...codes: C) =>

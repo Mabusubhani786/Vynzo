@@ -42,6 +42,7 @@ const workspaceSchema = new mongoose.Schema<IWorkspace>(
   {
     timestamps: { createdAt: "created_date", updatedAt: "updated_date" },
     collection: "workspace",
+    versionKey: false,
   },
 );
 

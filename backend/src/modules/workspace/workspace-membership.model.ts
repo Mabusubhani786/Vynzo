@@ -21,6 +21,7 @@ const schema = new mongoose.Schema<IWorkspaceMembership>(
   {
     timestamps: { createdAt: "created_date", updatedAt: "updated_date" },
     collection: "workspace_membership",
+    versionKey: false,
   },
 );
 

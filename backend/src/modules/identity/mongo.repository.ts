@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { deriveRoleFields } from "../../helper/role-reference.helper.ts";
 import { hashToken } from "../../shared/auth/token.ts";
 import User from "./user.model.ts";
 import Role from "./role.model.ts";
@@ -120,17 +121,18 @@ export const mongoIdentityRepository: IdentityRepository = {
   createUser: async (input) => {
     const roleCodes = [DEFAULT_ROLE_CODE];
     const role = await resolveRole(undefined, roleCodes);
-    const doc = await User.create({
-      name: input.name,
-      email: input.email,
-      user_name: input.email,
-      password: input.passwordHash,
-      user_id: input.user_id,
-      workspace_id: input.workspace_id,
-      role_codes: roleCodes,
-      role_id: role.role_id,
-      role_name: role.role_name,
-    });
+    const derived = await deriveRoleFields(
+      {
+        name: input.name,
+        email: input.email,
+        user_name: input.email,
+        password: input.passwordHash,
+        user_id: input.user_id,
+        workspace_id: input.workspace_id,
+      },
+      role.role_id,
+    );
+    const doc = await User.create(derived);
     return toUserRecord(doc.toObject() as unknown as RawUser);
   },
   createWorkspace: async (input) => {

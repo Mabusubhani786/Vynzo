@@ -31,6 +31,7 @@ const schema = new mongoose.Schema<IInvitation>(
   {
     timestamps: { createdAt: "created_date", updatedAt: "updated_date" },
     collection: "invitation",
+    versionKey: false,
   },
 );
 
