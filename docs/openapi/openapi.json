@@ -250,11 +250,8 @@
                             "workspace_id": {
                               "type": "string"
                             },
-                            "role_codes": {
-                              "type": "array",
-                              "items": {
-                                "type": "string"
-                              }
+                            "role_code": {
+                              "type": "string"
                             },
                             "role_id": {
                               "type": "string"
@@ -309,7 +306,7 @@
                             "id",
                             "user_id",
                             "workspace_id",
-                            "role_codes",
+                            "role_code",
                             "role_id",
                             "role_name",
                             "app_name",
@@ -702,11 +699,8 @@
                             "workspace_id": {
                               "type": "string"
                             },
-                            "role_codes": {
-                              "type": "array",
-                              "items": {
-                                "type": "string"
-                              }
+                            "role_code": {
+                              "type": "string"
                             },
                             "role_id": {
                               "type": "string"
@@ -761,7 +755,7 @@
                             "id",
                             "user_id",
                             "workspace_id",
-                            "role_codes",
+                            "role_code",
                             "role_id",
                             "role_name",
                             "app_name",
@@ -1079,11 +1073,8 @@
                             "workspace_id": {
                               "type": "string"
                             },
-                            "role_codes": {
-                              "type": "array",
-                              "items": {
-                                "type": "string"
-                              }
+                            "role_code": {
+                              "type": "string"
                             },
                             "role_id": {
                               "type": "string"
@@ -1138,7 +1129,7 @@
                             "id",
                             "user_id",
                             "workspace_id",
-                            "role_codes",
+                            "role_code",
                             "role_id",
                             "role_name",
                             "app_name",
@@ -1595,11 +1586,8 @@
                         "workspace_id": {
                           "type": "string"
                         },
-                        "role_codes": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
+                        "role_code": {
+                          "type": "string"
                         },
                         "role_id": {
                           "type": "string"
@@ -1654,7 +1642,7 @@
                         "id",
                         "user_id",
                         "workspace_id",
-                        "role_codes",
+                        "role_code",
                         "role_id",
                         "role_name",
                         "app_name",
@@ -1882,11 +1870,8 @@
                         "workspace_id": {
                           "type": "string"
                         },
-                        "role_codes": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
+                        "role_code": {
+                          "type": "string"
                         },
                         "role_id": {
                           "type": "string"
@@ -1941,7 +1926,7 @@
                         "id",
                         "user_id",
                         "workspace_id",
-                        "role_codes",
+                        "role_code",
                         "role_id",
                         "role_name",
                         "app_name",
@@ -10960,10 +10945,19 @@
                       "items": {
                         "type": "object",
                         "properties": {
+                          "app_name": {
+                            "type": "string"
+                          },
                           "workspace_id": {
                             "type": "string"
                           },
                           "workspace_name": {
+                            "type": "string"
+                          },
+                          "project_id": {
+                            "type": "string"
+                          },
+                          "project_name": {
                             "type": "string"
                           },
                           "member_id": {
@@ -10972,20 +10966,27 @@
                           "member_name": {
                             "type": "string"
                           },
-                          "project_id": {
+                          "role_code": {
                             "type": "string"
                           },
-                          "project_name": {
-                            "type": "string"
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "active",
+                              "removed"
+                            ]
                           }
                         },
                         "required": [
+                          "app_name",
                           "workspace_id",
                           "workspace_name",
+                          "project_id",
+                          "project_name",
                           "member_id",
                           "member_name",
-                          "project_id",
-                          "project_name"
+                          "role_code",
+                          "status"
                         ],
                         "additionalProperties": false
                       }

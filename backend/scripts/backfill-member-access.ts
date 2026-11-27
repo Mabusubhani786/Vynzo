@@ -7,7 +7,7 @@ import {
   syncTaskMembers,
   syncWorkspaceMember,
 } from "../src/modules/member-access/repository.ts";
-import { ProjectMember, TaskMember, WorkspaceMember } from "../src/modules/member-access/models.ts";
+import { ProjectMembership, TaskMember, WorkspaceMember } from "../src/modules/member-access/models.ts";
 
 const main = async (): Promise<void> => {
   const apply = process.argv.includes("--apply");
@@ -25,7 +25,7 @@ const main = async (): Promise<void> => {
     if (apply) {
       await Promise.all([
         WorkspaceMember.deleteMany({}).exec(),
-        ProjectMember.deleteMany({}).exec(),
+        ProjectMembership.deleteMany({}).exec(),
         TaskMember.deleteMany({}).exec(),
       ]);
       for (const workspace of workspaces) {
@@ -69,7 +69,7 @@ const main = async (): Promise<void> => {
           target: apply
             ? {
                 workspace_member: await WorkspaceMember.countDocuments().exec(),
-                project_member: await ProjectMember.countDocuments().exec(),
+                project_membership: await ProjectMembership.countDocuments().exec(),
                 task_member: await TaskMember.countDocuments().exec(),
               }
             : null,

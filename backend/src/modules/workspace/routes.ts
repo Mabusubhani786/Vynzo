@@ -74,14 +74,14 @@ const invitationViewSchema = z.object({
 });
 
 const actorOf = (request: {
-  authUser?: { user_id: string; email: string; name?: string; role_codes?: string[] };
+  authUser?: { user_id: string; email: string; name?: string; role_code?: string };
 }) => {
   if (!request.authUser) throw new AppError(401, "unauthorized", "Unauthorized");
   return {
     user_id: request.authUser.user_id,
     email: request.authUser.email,
     ...(request.authUser.name ? { name: request.authUser.name } : {}),
-    ...(request.authUser.role_codes ? { role_codes: request.authUser.role_codes } : {}),
+    ...(request.authUser.role_code ? { role_code: request.authUser.role_code } : {}),
   };
 };
 

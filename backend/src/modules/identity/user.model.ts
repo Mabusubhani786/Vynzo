@@ -5,7 +5,7 @@ export interface IUser {
   app_name: string;
   user_id: string;
   workspace_id: string;
-  role_codes: string[];
+  role_code: string;
   role_id: string;
   role_name: string;
   name: string;
@@ -31,7 +31,7 @@ const userSchema = new mongoose.Schema<UserDocument>(
     app_name: { type: String, trim: true, default: "vynzo" },
     user_id: { type: String, required: true, trim: true, unique: true, sparse: true },
     workspace_id: { type: String, required: true, trim: true, sparse: true },
-    role_codes: { type: [String], default: ["EMPLOYEE"] },
+    role_code: { type: String, default: "EMPLOYEE" },
     role_id: { type: String, trim: true, default: "" },
     role_name: { type: String, trim: true, default: "Employee" },
     name: { type: String, trim: true },

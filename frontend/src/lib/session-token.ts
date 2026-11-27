@@ -79,9 +79,7 @@ export const saveSession = (
     return typeof user_data[field] === "string" ? (user_data[field] as string) : "";
   };
   const user_id = pick("user_id");
-  const codes = claim.role_codes ?? user_data.role_codes;
-  const firstCode = Array.isArray(codes) && typeof codes[0] === "string" ? codes[0] : "";
-  const role_id = pick("role_id") || firstCode;
+  const role_id = pick("role_id") || pick("role_code");
   const role_name = pick("role_name");
   const name = pick("name");
   const email = pick("email");

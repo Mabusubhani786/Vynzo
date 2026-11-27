@@ -1,8 +1,9 @@
 import mongoose from "mongoose";
 import User from "../identity/user.model.ts";
 import Workspace from "../identity/workspace.model.ts";
+import WorkspaceMembership from "../workspace/workspace-membership.model.ts";
 import { Project } from "../domain/models.ts";
-import { ProjectMember, TaskMember, WorkspaceMember } from "./models.ts";
+import { ProjectMembership, TaskMember, WorkspaceMember } from "./models.ts";
 
 type Session = mongoose.ClientSession | undefined;
 type Member = { id: string; name: string };
@@ -69,29 +70,32 @@ export const syncProjectMembers = async (input: {
   project_id: string;
   project_name: string;
 }): Promise<void> => {
-  const workspace = await Workspace.findOne({ workspace_id: input.workspace_id })
-    .select("name workspace_members_ids")
+  const memberships = await WorkspaceMembership.find({ workspace_id: input.workspace_id, status: "active" })
+    .select("user_id role_code")
     .lean()
     .exec();
+  if (memberships.length === 0) return;
+  const workspace = await Workspace.findOne({ workspace_id: input.workspace_id }).select("name").lean().exec();
   if (!workspace) return;
-  const rawIds = (workspace.workspace_members_ids ?? [])
-    .filter((member) => member.status === "active")
-    .map((member) => member.user_id);
-  if (rawIds.length === 0) return;
-  const members = await resolveMembers(rawIds, undefined);
-  for (const rawId of rawIds) {
-    const member = members.get(rawId);
+  const members = await resolveMembers(
+    memberships.map((membership) => membership.user_id),
+    undefined,
+  );
+  for (const membership of memberships) {
+    const member = members.get(membership.user_id);
     if (!member) continue;
     await upsert(
-      ProjectMember,
-      { member_id: member.id, project_id: input.project_id },
+      ProjectMembership,
+      { app_name: "vynzo", workspace_id: input.workspace_id, project_id: input.project_id, member_id: member.id },
       {
         workspace_id: input.workspace_id,
         workspace_name: workspace.name,
-        member_id: member.id,
-        member_name: member.name,
         project_id: input.project_id,
         project_name: input.project_name,
+        member_id: member.id,
+        member_name: member.name,
+        role_code: membership.role_code,
+        status: "active",
       },
       undefined,
     );
@@ -151,7 +155,7 @@ export const mongoMemberAccessRepository: MemberAccessRepository = {
   listWorkspaces: (memberId) =>
     WorkspaceMember.find({ member_id: memberId }).lean().exec() as Promise<Array<Record<string, unknown>>>,
   listProjects: (memberId, workspaceId) =>
-    ProjectMember.find({ member_id: memberId, workspace_id: workspaceId }).lean().exec() as Promise<
+    ProjectMembership.find({ member_id: memberId, workspace_id: workspaceId, status: "active" }).lean().exec() as Promise<
       Array<Record<string, unknown>>
     >,
   listTasks: (memberId, projectId) =>

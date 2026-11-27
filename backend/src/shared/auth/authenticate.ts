@@ -6,7 +6,7 @@ export interface AuthenticatedUser {
   id: string;
   user_id: string;
   workspace_id: string;
-  role_codes: string[];
+  role_code: string;
   role_id: string;
   role_name: string;
   app_name: string;

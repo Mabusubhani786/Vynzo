@@ -29,31 +29,38 @@ export const WorkspaceMember: Model<IWorkspaceMember> =
   (mongoose.models.WorkspaceMember as Model<IWorkspaceMember>) ||
   mongoose.model<IWorkspaceMember>("WorkspaceMember", workspaceMemberSchema);
 
-export interface IProjectMember {
+export interface IProjectMembership {
+  app_name: string;
   workspace_id: string;
   workspace_name: string;
-  member_id: string;
-  member_name: string;
   project_id: string;
   project_name: string;
+  member_id: string;
+  member_name: string;
+  role_code: string;
+  status: "active" | "removed";
 }
 
-const projectMemberSchema = new mongoose.Schema<IProjectMember>(
+const projectMembershipSchema = new mongoose.Schema<IProjectMembership>(
   {
+    app_name: { type: String, required: true, default: "vynzo" },
     workspace_id: { type: String, required: true },
     workspace_name: { type: String, required: true },
-    member_id: { type: String, required: true },
-    member_name: { type: String, required: true },
     project_id: { type: String, required: true },
     project_name: { type: String, required: true },
+    member_id: { type: String, required: true },
+    member_name: { type: String, required: true },
+    role_code: { type: String, required: true },
+    status: { type: String, enum: ["active", "removed"], default: "active" },
   },
-  { ...opts, collection: "project_member" },
+  { ...opts, collection: "project_membership" },
 );
-projectMemberSchema.index({ member_id: 1, project_id: 1 }, { unique: true });
-projectMemberSchema.index({ member_id: 1, workspace_id: 1 });
-export const ProjectMember: Model<IProjectMember> =
-  (mongoose.models.ProjectMember as Model<IProjectMember>) ||
-  mongoose.model<IProjectMember>("ProjectMember", projectMemberSchema);
+projectMembershipSchema.index({ app_name: 1, workspace_id: 1, project_id: 1, member_id: 1 }, { unique: true });
+projectMembershipSchema.index({ project_id: 1, status: 1 });
+projectMembershipSchema.index({ member_id: 1, workspace_id: 1 });
+export const ProjectMembership: Model<IProjectMembership> =
+  (mongoose.models.ProjectMembership as Model<IProjectMembership>) ||
+  mongoose.model<IProjectMembership>("ProjectMembership", projectMembershipSchema);
 
 export interface ITaskMember {
   workspace_id: string;

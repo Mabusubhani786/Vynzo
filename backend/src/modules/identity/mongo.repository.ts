@@ -11,7 +11,7 @@ interface RawUser {
   _id: mongoose.Types.ObjectId;
   user_id: string;
   workspace_id: string;
-  role_codes?: string[];
+  role_code?: string;
   role_id?: string;
   role_name?: string;
   app_name?: string;
@@ -74,9 +74,9 @@ const toUserRecord = (doc: RawUser): UserRecord => ({
   id: String(doc._id),
   user_id: doc.user_id,
   workspace_id: doc.workspace_id,
-  role_codes: doc.role_codes ?? [DEFAULT_ROLE_CODE],
+  role_code: doc.role_code ?? DEFAULT_ROLE_CODE,
   role_id: doc.role_id ?? "",
-  role_name: doc.role_name ?? (doc.role_codes?.[0] ?? DEFAULT_ROLE_CODE),
+  role_name: doc.role_name ?? (doc.role_code ?? DEFAULT_ROLE_CODE),
   app_name: doc.app_name ?? "vynzo",
   name: doc.name ?? "",
   email: doc.email ?? "",

@@ -34,7 +34,7 @@ const seedUserDocument = z.strictObject({
   email: z.string().trim().email(),
   name: z.string().trim().min(1),
   password: z.string().regex(/^\$2[aby]\$\d{2}\$/, "Password must be a bcrypt hash"),
-  role_codes: z.array(z.string().trim().min(1)).default(["EMPLOYEE"]),
+  role_code: z.string().trim().min(1).default("EMPLOYEE"),
   is_active: z.boolean().default(true),
   created_by: z.string().trim().min(1).default("System"),
   updated_by: z.string().trim().min(1).default("System"),

@@ -17,7 +17,7 @@ const userSchema = z.object({
   id: z.string(),
   user_id: z.string(),
   workspace_id: z.string(),
-  role_codes: z.array(z.string()),
+  role_code: z.string(),
   role_id: z.string(),
   role_name: z.string(),
   app_name: z.string(),

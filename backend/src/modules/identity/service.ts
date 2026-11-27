@@ -9,7 +9,7 @@ export const toPublicUser = (user: PublicUser): PublicUser => ({
   id: user.id,
   user_id: user.user_id,
   workspace_id: user.workspace_id,
-  role_codes: user.role_codes,
+  role_code: user.role_code,
   role_id: user.role_id,
   role_name: user.role_name,
   app_name: user.app_name,
@@ -39,7 +39,7 @@ const issueTokens = async (
     user_name: user.email,
     user_data: {
       user_id: user.user_id,
-      role_codes: user.role_codes,
+      role_code: user.role_code,
       role_id: user.role_id,
       role_name: user.role_name,
       name: user.name,

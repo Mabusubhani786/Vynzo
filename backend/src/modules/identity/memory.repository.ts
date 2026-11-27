@@ -15,7 +15,7 @@ export const createMemoryRepository = () => {
         id: randomUUID(),
         user_id: input.user_id,
         workspace_id: input.workspace_id,
-        role_codes: ["EMPLOYEE"],
+        role_code: "EMPLOYEE",
         role_id: "",
         role_name: "Employee",
         app_name: "vynzo",

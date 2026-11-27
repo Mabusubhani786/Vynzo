@@ -10,7 +10,7 @@ export interface RoleReference {
 
 export interface DerivedRoleFields {
   role_id: string;
-  role_codes: string[];
+  role_code: string;
   role_name: string;
 }
 
@@ -52,7 +52,7 @@ export const deriveRoleFields = async <T extends object>(
     ...payload,
     role_id: role.role_id,
     role_name: role.role_name,
-    role_codes: [role.role_code],
+    role_code: role.role_code,
   };
 };
 

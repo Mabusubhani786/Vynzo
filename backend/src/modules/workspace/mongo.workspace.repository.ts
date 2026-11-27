@@ -82,29 +82,42 @@ const toInvitation = (doc: {
   ...(doc.created_date ? { created_date: doc.created_date } : {}),
 });
 
+const canonicalUserId = async (
+  id: string,
+  session: mongoose.ClientSession | undefined,
+): Promise<string> => {
+  const conditions: Array<Record<string, unknown>> = [{ user_id: id }];
+  if (mongoose.Types.ObjectId.isValid(id)) conditions.push({ _id: id });
+  let query = User.findOne({ $or: conditions }).select("user_id").lean();
+  if (session) query = query.session(session);
+  const doc = await query.exec();
+  return doc ? String(doc.user_id) : id;
+};
+
 const addMembershipInSession = async (
   session: mongoose.ClientSession,
   input: { workspace_id: string; user_id: string; role_code: string },
 ): Promise<void> => {
+  const userId = await canonicalUserId(input.user_id, session);
   await Workspace.updateOne(
-    { workspace_id: input.workspace_id, "workspace_members_ids.user_id": input.user_id },
+    { workspace_id: input.workspace_id, "workspace_members_ids.user_id": userId },
     { $set: { "workspace_members_ids.$.role_code": input.role_code, "workspace_members_ids.$.status": "active" } },
     { session },
   ).exec();
   await Workspace.updateOne(
-    { workspace_id: input.workspace_id, "workspace_members_ids.user_id": { $ne: input.user_id } },
-    { $push: { workspace_members_ids: { user_id: input.user_id, role_code: input.role_code, status: "active", joined_date: new Date().toISOString() } } },
+    { workspace_id: input.workspace_id, "workspace_members_ids.user_id": { $ne: userId } },
+    { $push: { workspace_members_ids: { user_id: userId, role_code: input.role_code, status: "active", joined_date: new Date().toISOString() } } },
     { session },
   ).exec();
   await WorkspaceMembership.updateOne(
-    { workspace_id: input.workspace_id, user_id: input.user_id },
+    { workspace_id: input.workspace_id, user_id: userId },
     { $set: { role_code: input.role_code, status: "active" } },
     { upsert: true, session },
   ).exec();
   await syncWorkspaceMember(
     {
       workspace_id: input.workspace_id,
-      member_id: input.user_id,
+      member_id: userId,
       role_code: input.role_code,
     },
     session,
@@ -168,22 +181,23 @@ export const mongoWorkspaceRepository: WorkspaceRepository = {
     return docs.map(toMembership);
   },
   addMembership: async (input) => {
+    const userId = await canonicalUserId(input.user_id, undefined);
     await Workspace.updateOne(
-      { workspace_id: input.workspace_id, "workspace_members_ids.user_id": input.user_id },
+      { workspace_id: input.workspace_id, "workspace_members_ids.user_id": userId },
       { $set: { "workspace_members_ids.$.role_code": input.role_code, "workspace_members_ids.$.status": "active" } },
     ).exec();
     await Workspace.updateOne(
-      { workspace_id: input.workspace_id, "workspace_members_ids.user_id": { $ne: input.user_id } },
-      { $push: { workspace_members_ids: { user_id: input.user_id, role_code: input.role_code, status: "active", joined_date: new Date().toISOString() } } },
+      { workspace_id: input.workspace_id, "workspace_members_ids.user_id": { $ne: userId } },
+      { $push: { workspace_members_ids: { user_id: userId, role_code: input.role_code, status: "active", joined_date: new Date().toISOString() } } },
     ).exec();
     await WorkspaceMembership.updateOne(
-      { workspace_id: input.workspace_id, user_id: input.user_id },
+      { workspace_id: input.workspace_id, user_id: userId },
       { $set: { role_code: input.role_code, status: "active" } },
       { upsert: true },
     ).exec();
     await syncWorkspaceMember({
       workspace_id: input.workspace_id,
-      member_id: input.user_id,
+      member_id: userId,
       role_code: input.role_code,
     });
   },
@@ -263,7 +277,7 @@ export const mongoWorkspaceRepository: WorkspaceRepository = {
             app_name: "vynzo",
             user_id: input.user_id_value,
             workspace_id: input.workspace_id,
-            role_codes: [input.role_code],
+            role_code: input.role_code,
             role_id: input.role_id,
             role_name: input.role_name,
             name: `${input.first_name} ${input.last_name}`.trim(),

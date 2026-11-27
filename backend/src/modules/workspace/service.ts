@@ -17,7 +17,7 @@ export interface Actor {
   user_id: string;
   email: string;
   name?: string;
-  role_codes?: string[];
+  role_code?: string;
 }
 
 const findWorkspaceOr404 = async (
@@ -82,7 +82,7 @@ export const createWorkspace = async (
   actor: Actor,
   input: { name: string; description?: string },
 ): Promise<WorkspaceRecord> => {
-  if (actor.role_codes?.includes("ADMIN")) {
+  if (actor.role_code === "ADMIN") {
     throw new AppError(403, "forbidden", "Admins cannot create workspaces");
   }
   const workspace = await repo.createWorkspace({

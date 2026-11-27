@@ -27,7 +27,7 @@ describe("canonical identity collection schemas", () => {
     expect(User.schema.path("app_name")).toBeDefined();
     expect(User.schema.path("name")).toBeDefined();
     expect(User.schema.path("role_name")).toBeDefined();
-    expect(new User({}).role_codes).toEqual(["EMPLOYEE"]);
+    expect(new User({}).role_code).toBe("EMPLOYEE");
     expect(new User({}).role_name).toBe("Employee");
     expect(new User({}).role_id).toBe("");
     expect(new User({}).created_by).toBe("System");

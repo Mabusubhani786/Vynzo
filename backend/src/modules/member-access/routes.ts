@@ -13,13 +13,16 @@ const workspaceMemberSchema = z.object({
   role_code: z.string(),
 });
 
-const projectMemberSchema = z.object({
+const projectMembershipSchema = z.object({
+  app_name: z.string(),
   workspace_id: z.string(),
   workspace_name: z.string(),
-  member_id: z.string(),
-  member_name: z.string(),
   project_id: z.string(),
   project_name: z.string(),
+  member_id: z.string(),
+  member_name: z.string(),
+  role_code: z.string(),
+  status: z.enum(["active", "removed"]),
 });
 
 const taskMemberSchema = z.object({
@@ -65,7 +68,7 @@ export const registerMemberAccessRoutes = (
         tags: ["Member access"],
         summary: "List projects for the signed-in member in a workspace",
         params: z.object({ workspaceId: z.string() }),
-        response: { 200: successSchema(z.array(projectMemberSchema)), ...errorResponses(401, 500) },
+        response: { 200: successSchema(z.array(projectMembershipSchema)), ...errorResponses(401, 500) },
       },
     },
     async (request) =>
