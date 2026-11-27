@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import workspaceController from "@/controllers/workspace.controller.ts";
-import { findUserById } from "@/schemas/collections/user.schema.ts";
+import identityController from "@/controllers/identity.controller.ts";
 import { makeAuthenticate } from "@/shared/auth/authenticate.ts";
 import { AppError } from "@/shared/errors/index.ts";
 import { errorResponses, ok, successSchema } from "@/shared/utils/response.ts";
@@ -82,7 +82,7 @@ const actorOf = (request: {
 };
 
 export const registerWorkspaceRoutes = (server: FastifyInstance): void => {
-  const authenticate = { preHandler: makeAuthenticate(findUserById as never) };
+  const authenticate = { preHandler: makeAuthenticate(identityController.findUserById as never) };
 
   server.post(
     "/api/v1/workspaces",

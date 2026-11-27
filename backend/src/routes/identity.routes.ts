@@ -11,7 +11,6 @@ import {
   successSchema,
 } from "@/shared/utils/response.ts";
 import identityController from "@/controllers/identity.controller.ts";
-import { findUserById } from "@/schemas/collections/user.schema.ts";
 
 const userSchema = z.object({
   id: z.string(),
@@ -81,7 +80,7 @@ export const registerIdentityRoutes = (server: FastifyInstance): void => {
   const authRateLimit = {
     rateLimit: { max: getEnv().RATE_LIMIT_MAX, timeWindow: "1 minute" },
   };
-  const authenticate = { preHandler: makeAuthenticate(findUserById) };
+  const authenticate = { preHandler: makeAuthenticate(identityController.findUserById) };
 
   server.post(
     "/api/v1/auth/register",

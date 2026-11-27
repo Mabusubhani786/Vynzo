@@ -1,40 +1,16 @@
 import { randomUUID } from "node:crypto";
 import RestController from "@/helper/rest.controller.ts";
-import {
-  addProjectTeam,
-  createProject,
-  findProject,
-  listProjects,
-  Project,
-  removeProjectTeam,
-  updateProject,
-} from "@/schemas/collections/project.schema.ts";
-import {
-  addTeamMember,
-  createTeam,
-  findTeam,
-  listTeamMembers,
-  listTeams,
-  removeTeamMember,
-  updateTeam,
-} from "@/schemas/collections/team.schema.ts";
-import {
-  createTask,
-  deleteTask,
-  findTask,
-  listTasks,
-  updateTask,
-} from "@/schemas/collections/task.schema.ts";
-import {
-  findWorkspaceById,
-  hasActiveMembership,
-  listMembers,
-} from "@/schemas/collections/workspace.schema.ts";
+import { Project } from "@/schemas/collections/project.schema.ts";
 import type { IProject, ProjectRecord } from "@/schemas/types/project.types.ts";
 import type { TaskRecord } from "@/schemas/types/task.types.ts";
 import type { TeamRecord } from "@/schemas/types/team.types.ts";
 import type { Actor } from "@/schemas/types/user.types.ts";
 import { AppError } from "@/shared/errors/index.ts";
+import projectController from "./project.controller.ts";
+import taskController from "./task.controller.ts";
+import teamController from "./team.controller.ts";
+import workspaceController from "./workspace.controller.ts";
+import workspaceMembershipController from "./workspace-membership.controller.ts";
 
 class DomainController extends RestController<IProject, Partial<IProject>> {
   protected override readonly model = Project;
@@ -48,11 +24,11 @@ class DomainController extends RestController<IProject, Partial<IProject>> {
   }
 
   private async requireWorkspaceMember(workspaceId: string, userId: string) {
-    const workspace = await findWorkspaceById(workspaceId, "vynzo");
+    const workspace = await workspaceController.findWorkspaceById(workspaceId, "vynzo");
     if (!workspace) throw new AppError(404, "not_found", "Workspace not found");
     const isMember =
       workspace.owner_user_id === userId ||
-      (await hasActiveMembership(workspaceId, userId));
+      (await workspaceMembershipController.hasActiveMembership(workspaceId, userId));
     if (!isMember) throw new AppError(404, "not_found", "Workspace not found");
     return workspace;
   }
@@ -61,7 +37,7 @@ class DomainController extends RestController<IProject, Partial<IProject>> {
     projectId: string,
     userId: string,
   ): Promise<ProjectRecord> {
-    const project = await findProject(projectId);
+    const project = await projectController.findProject(projectId);
     if (!project || project.status === "archived") {
       throw new AppError(404, "not_found", "Project not found");
     }
@@ -71,7 +47,7 @@ class DomainController extends RestController<IProject, Partial<IProject>> {
 
   private async requireProjectManager(projectId: string, userId: string) {
     const project = await this.requireProjectAccess(projectId, userId);
-    const members = await listMembers(project.workspace_id);
+    const members = await workspaceMembershipController.listMembers(project.workspace_id);
     const member = members.find((m) => m.user_id === userId);
     const role = project.owner_user_id === userId ? "OWNER" : member?.role_code;
     if (!role || !["OWNER", "ADMIN", "PROJECT_MANAGER"].includes(role)) {
@@ -81,7 +57,7 @@ class DomainController extends RestController<IProject, Partial<IProject>> {
   }
 
   private async assertTeamEligible(project: ProjectRecord, teamId: string) {
-    const team = await findTeam(teamId);
+    const team = await teamController.findTeam(teamId);
     if (!team || team.status !== "active" || team.workspace_id !== project.workspace_id || !project.team_ids.includes(teamId)) {
       throw new AppError(422, "validation_error", "Team is not eligible for this project");
     }
@@ -89,7 +65,7 @@ class DomainController extends RestController<IProject, Partial<IProject>> {
   }
 
   findTask(taskId: string) {
-    return findTask(taskId);
+    return taskController.findTask(taskId);
   }
 
   async createProject(
@@ -106,15 +82,15 @@ class DomainController extends RestController<IProject, Partial<IProject>> {
     const teamId = randomUUID();
     const boardId = randomUUID();
 
-    const team = await createTeam({
+    const team = await teamController.createTeam({
       team_id: teamId,
       app_name: "vynzo",
       workspace_id: input.workspace_id,
       name: input.initial_team_name,
     });
-    await addTeamMember(teamId, actor.user_id, "TEAM_LEAD");
+    await teamController.addTeamMember(teamId, actor.user_id, "TEAM_LEAD");
 
-    const project = await createProject({
+    const project = await projectController.createProject({
       project_id: projectId,
       app_name: "vynzo",
       workspace_id: input.workspace_id,
@@ -123,14 +99,14 @@ class DomainController extends RestController<IProject, Partial<IProject>> {
       visibility: "workspace",
       owner_user_id: actor.user_id,
     });
-    await addProjectTeam(projectId, teamId);
+    await projectController.addProjectTeam(projectId, teamId);
 
     return { ...project, team_ids: [teamId], primary_board_id: boardId };
   }
 
   listProjects(actor: Actor, workspaceId: string) {
     return this.requireWorkspaceMember(workspaceId, actor.user_id).then(() =>
-      listProjects(workspaceId),
+      projectController.listProjects(workspaceId),
     );
   }
 
@@ -144,33 +120,33 @@ class DomainController extends RestController<IProject, Partial<IProject>> {
     patch: { name?: string; description?: string },
   ) {
     await this.requireProjectManager(projectId, actor.user_id);
-    const updated = await updateProject(projectId, patch);
+    const updated = await projectController.updateProject(projectId, patch);
     if (!updated) throw new AppError(404, "not_found", "Project not found");
     return updated;
   }
 
   async archiveProject(actor: Actor, projectId: string) {
     await this.requireProjectManager(projectId, actor.user_id);
-    const updated = await updateProject(projectId, { status: "archived" });
+    const updated = await projectController.updateProject(projectId, { status: "archived" });
     if (!updated) throw new AppError(404, "not_found", "Project not found");
     return updated;
   }
 
   async createTeam(actor: Actor, workspaceId: string, name: string) {
     await this.requireWorkspaceMember(workspaceId, actor.user_id);
-    const team = await createTeam({
+    const team = await teamController.createTeam({
       team_id: randomUUID(),
       app_name: "vynzo",
       workspace_id: workspaceId,
       name,
     });
-    await addTeamMember(team.team_id, actor.user_id, "TEAM_LEAD");
+    await teamController.addTeamMember(team.team_id, actor.user_id, "TEAM_LEAD");
     return team;
   }
 
   async listTeams(actor: Actor, workspaceId: string) {
     await this.requireWorkspaceMember(workspaceId, actor.user_id);
-    return listTeams(workspaceId);
+    return teamController.listTeams(workspaceId);
   }
 
   async addTeamMember(
@@ -179,20 +155,20 @@ class DomainController extends RestController<IProject, Partial<IProject>> {
     userId: string,
     role: "TEAM_LEAD" | "TEAM_MEMBER",
   ) {
-    const team = await findTeam(teamId);
+    const team = await teamController.findTeam(teamId);
     if (!team) throw new AppError(404, "not_found", "Team not found");
     await this.requireWorkspaceMember(team.workspace_id, actor.user_id);
-    const eligible = await hasActiveMembership(team.workspace_id, userId);
+    const eligible = await workspaceMembershipController.hasActiveMembership(team.workspace_id, userId);
     if (!eligible) throw new AppError(422, "validation_error", "User is not an active workspace member");
-    await addTeamMember(teamId, userId, role);
-    return findTeam(teamId);
+    await teamController.addTeamMember(teamId, userId, role);
+    return teamController.findTeam(teamId);
   }
 
   async projectTeams(actor: Actor, projectId: string) {
     const project = await this.requireProjectAccess(projectId, actor.user_id);
     const teams: TeamRecord[] = [];
     for (const teamId of project.team_ids) {
-      const team = await findTeam(teamId);
+      const team = await teamController.findTeam(teamId);
       if (team && team.status === "active") teams.push(team);
     }
     return teams;
@@ -200,12 +176,12 @@ class DomainController extends RestController<IProject, Partial<IProject>> {
 
   async associateTeam(actor: Actor, projectId: string, teamId: string) {
     const project = await this.requireProjectManager(projectId, actor.user_id);
-    const team = await findTeam(teamId);
+    const team = await teamController.findTeam(teamId);
     if (!team || team.status !== "active" || team.workspace_id !== project.workspace_id) {
       throw new AppError(422, "validation_error", "Team is not eligible for this project");
     }
-    await addProjectTeam(projectId, teamId);
-    return findProject(projectId);
+    await projectController.addProjectTeam(projectId, teamId);
+    return projectController.findProject(projectId);
   }
 
   async removeProjectTeam(actor: Actor, projectId: string, teamId: string) {
@@ -213,8 +189,8 @@ class DomainController extends RestController<IProject, Partial<IProject>> {
     if (project.team_ids.length <= 1 && project.team_ids.includes(teamId)) {
       throw new AppError(409, "conflict", "Cannot remove the last active team");
     }
-    await removeProjectTeam(projectId, teamId);
-    return findProject(projectId);
+    await projectController.removeProjectTeam(projectId, teamId);
+    return projectController.findProject(projectId);
   }
 
   async createTask(
@@ -233,13 +209,13 @@ class DomainController extends RestController<IProject, Partial<IProject>> {
     const project = await this.requireProjectAccess(projectId, actor.user_id);
     await this.assertTeamEligible(project, input.team_id);
     if (input.assignee_id) {
-      const members = await listTeamMembers(input.team_id);
+      const members = await teamController.listTeamMembers(input.team_id);
       if (!members.some((m) => m.user_id === input.assignee_id)) {
         throw new AppError(422, "validation_error", "Assignee is not a member of the team");
       }
     }
-    const tasks = await listTasks(projectId);
-    return createTask({
+    const tasks = await taskController.listTasks(projectId);
+    return taskController.createTask({
       task_id: randomUUID(),
       app_name: "vynzo",
       project_id: projectId,
@@ -258,7 +234,7 @@ class DomainController extends RestController<IProject, Partial<IProject>> {
 
   listTasks(actor: Actor, projectId: string) {
     return this.requireProjectAccess(projectId, actor.user_id).then(() =>
-      listTasks(projectId),
+      taskController.listTasks(projectId),
     );
   }
 
@@ -267,18 +243,18 @@ class DomainController extends RestController<IProject, Partial<IProject>> {
     taskId: string,
     patch: { title?: string; description?: string; team_id?: string; assignee_id?: string; column_id?: string; position?: number; expected_version: number },
   ) {
-    const task = await findTask(taskId);
+    const task = await taskController.findTask(taskId);
     if (!task || task.deleted_at) throw new AppError(404, "not_found", "Task not found");
     const project = await this.requireProjectAccess(task.project_id, actor.user_id);
     if (task.version !== patch.expected_version) throw new AppError(409, "conflict", "Stale task version");
     if (patch.team_id) await this.assertTeamEligible(project, patch.team_id);
     if (patch.assignee_id) {
-      const members = await listTeamMembers(patch.team_id ?? task.team_id);
+      const members = await teamController.listTeamMembers(patch.team_id ?? task.team_id);
       if (!members.some((m) => m.user_id === patch.assignee_id)) {
         throw new AppError(422, "validation_error", "Assignee is not a member of the team");
       }
     }
-    const updated = await updateTask(taskId, {
+    const updated = await taskController.updateTask(taskId, {
       ...(patch.title ? { title: patch.title } : {}),
       ...(patch.description ? { description: patch.description } : {}),
       ...(patch.team_id ? { team_id: patch.team_id } : {}),
@@ -292,10 +268,10 @@ class DomainController extends RestController<IProject, Partial<IProject>> {
   }
 
   async deleteTask(actor: Actor, taskId: string) {
-    const task = await findTask(taskId);
+    const task = await taskController.findTask(taskId);
     if (!task || task.deleted_at) throw new AppError(404, "not_found", "Task not found");
     await this.requireProjectAccess(task.project_id, actor.user_id);
-    await deleteTask(taskId);
+    await taskController.deleteTask(taskId);
   }
 }
 

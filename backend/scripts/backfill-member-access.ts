@@ -1,8 +1,8 @@
 import mongoose from "mongoose";
 import connectDB from "../src/infrastructure/db/dbConfig.ts";
-import { syncProjectMembers } from "../src/schemas/collections/project-membership.schema.ts";
-import { syncTaskMembers } from "../src/schemas/collections/task-member.schema.ts";
-import { syncWorkspaceMember } from "../src/schemas/collections/workspace-member.schema.ts";
+import projectMembershipController from "../src/controllers/project-membership.controller.ts";
+import taskMemberController from "../src/controllers/task-member.controller.ts";
+import workspaceMemberController from "../src/controllers/workspace-member.controller.ts";
 import { ProjectMembership } from "../src/schemas/collections/project-membership.schema.ts";
 import { Project } from "../src/schemas/collections/project.schema.ts";
 import { TaskMember } from "../src/schemas/collections/task-member.schema.ts";
@@ -28,21 +28,21 @@ const main = async (): Promise<void> => {
       ]);
       const memberships = await WorkspaceMembership.find({ status: "active" }).lean().exec();
       for (const membership of memberships) {
-        await syncWorkspaceMember({
+        await workspaceMemberController.syncWorkspaceMember({
           workspace_id: membership.workspace_id,
           member_id: membership.user_id,
           role_code: membership.role_code,
         });
       }
       for (const project of projects) {
-        await syncProjectMembers({
+        await projectMembershipController.syncProjectMembers({
           workspace_id: project.workspace_id,
           project_id: project.project_id,
           project_name: project.name,
         });
       }
       for (const task of tasks) {
-        await syncTaskMembers({
+        await taskMemberController.syncTaskMembers({
           project_id: task.project_id,
           task_id: task.task_id,
           task_title: task.title,

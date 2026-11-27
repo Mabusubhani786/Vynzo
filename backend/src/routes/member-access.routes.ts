@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import memberAccessController from "@/controllers/member-access.controller.ts";
-import { findUserById } from "@/schemas/collections/user.schema.ts";
+import identityController from "@/controllers/identity.controller.ts";
 import { makeAuthenticate } from "@/shared/auth/authenticate.ts";
 import { AppError } from "@/shared/errors/index.ts";
 import { errorResponses, ok, successSchema } from "@/shared/utils/response.ts";
@@ -42,7 +42,7 @@ const memberIdOf = (request: { authUser?: { user_id?: string } }): string => {
 };
 
 export const registerMemberAccessRoutes = (server: FastifyInstance): void => {
-  const authenticate = { preHandler: makeAuthenticate(findUserById) };
+  const authenticate = { preHandler: makeAuthenticate(identityController.findUserById) };
 
   server.get(
     "/api/v1/members/me/workspaces",
