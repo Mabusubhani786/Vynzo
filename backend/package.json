@@ -14,7 +14,6 @@
     "verify": "npm run build && npm run test && npm run openapi:check",
     "db:seed:roles": "tsx scripts/seed-roles.ts",
     "db:seed": "tsx scripts/seed.ts",
-    "db:backfill-roles": "tsx scripts/backfill-role-names.ts",
     "db:seed:users": "tsx scripts/seed.ts --file src/modules/identity/seeds/user.json"
   },
   "keywords": [],
