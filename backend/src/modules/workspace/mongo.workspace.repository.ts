@@ -12,19 +12,16 @@ import type {
 } from "./types.ts";
 
 interface RawWorkspace {
-  workspace_members_ids?: Array<{
-    user_id: string;
-    role_code: string;
-    status: "active" | "removed";
-    joined_date: string;
-  }>;
-  project_ids?: string[];
   workspace_id: string;
   app_name: string;
   name: string;
   description?: string;
   owner_user_id: string;
   status: "active" | "archived";
+  total_projects?: number;
+  total_members?: number;
+  created_by?: string;
+  updated_by?: string;
 }
 
 const toWorkspace = (doc: RawWorkspace): WorkspaceRecord => ({
@@ -34,8 +31,10 @@ const toWorkspace = (doc: RawWorkspace): WorkspaceRecord => ({
   ...(doc.description ? { description: doc.description } : {}),
   owner_user_id: doc.owner_user_id,
   status: doc.status,
-  workspace_members_ids: doc.workspace_members_ids ?? [],
-  project_ids: doc.project_ids ?? [],
+  total_projects: doc.total_projects ?? 0,
+  total_members: doc.total_members ?? 0,
+  created_by: doc.created_by ?? "System",
+  updated_by: doc.updated_by ?? "System",
 });
 
 const toMembership = (doc: {
@@ -99,21 +98,18 @@ const addMembershipInSession = async (
   input: { workspace_id: string; user_id: string; role_code: string },
 ): Promise<void> => {
   const userId = await canonicalUserId(input.user_id, session);
-  await Workspace.updateOne(
-    { workspace_id: input.workspace_id, "workspace_members_ids.user_id": userId },
-    { $set: { "workspace_members_ids.$.role_code": input.role_code, "workspace_members_ids.$.status": "active" } },
-    { session },
-  ).exec();
-  await Workspace.updateOne(
-    { workspace_id: input.workspace_id, "workspace_members_ids.user_id": { $ne: userId } },
-    { $push: { workspace_members_ids: { user_id: userId, role_code: input.role_code, status: "active", joined_date: new Date().toISOString() } } },
-    { session },
-  ).exec();
-  await WorkspaceMembership.updateOne(
+  const membership = await WorkspaceMembership.updateOne(
     { workspace_id: input.workspace_id, user_id: userId },
     { $set: { role_code: input.role_code, status: "active" } },
     { upsert: true, session },
   ).exec();
+  if (membership.upsertedCount > 0) {
+    await Workspace.updateOne(
+      { workspace_id: input.workspace_id },
+      { $inc: { total_members: 1 } },
+      { session },
+    ).exec();
+  }
   await syncWorkspaceMember(
     {
       workspace_id: input.workspace_id,
@@ -182,19 +178,17 @@ export const mongoWorkspaceRepository: WorkspaceRepository = {
   },
   addMembership: async (input) => {
     const userId = await canonicalUserId(input.user_id, undefined);
-    await Workspace.updateOne(
-      { workspace_id: input.workspace_id, "workspace_members_ids.user_id": userId },
-      { $set: { "workspace_members_ids.$.role_code": input.role_code, "workspace_members_ids.$.status": "active" } },
-    ).exec();
-    await Workspace.updateOne(
-      { workspace_id: input.workspace_id, "workspace_members_ids.user_id": { $ne: userId } },
-      { $push: { workspace_members_ids: { user_id: userId, role_code: input.role_code, status: "active", joined_date: new Date().toISOString() } } },
-    ).exec();
-    await WorkspaceMembership.updateOne(
+    const membership = await WorkspaceMembership.updateOne(
       { workspace_id: input.workspace_id, user_id: userId },
       { $set: { role_code: input.role_code, status: "active" } },
       { upsert: true },
     ).exec();
+    if (membership.upsertedCount > 0) {
+      await Workspace.updateOne(
+        { workspace_id: input.workspace_id },
+        { $inc: { total_members: 1 } },
+      ).exec();
+    }
     await syncWorkspaceMember({
       workspace_id: input.workspace_id,
       member_id: userId,

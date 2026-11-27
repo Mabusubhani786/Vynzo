@@ -20,8 +20,10 @@ export const createMemoryWorkspaceRepository = () => {
         name: input.name,
         owner_user_id: input.owner_user_id,
         status: "active",
-        workspace_members_ids: [],
-        project_ids: [],
+        total_projects: 0,
+        total_members: 0,
+        created_by: "System",
+        updated_by: "System",
       };
       workspaces.push(record);
       return record;
@@ -56,23 +58,6 @@ export const createMemoryWorkspaceRepository = () => {
           membership.workspace_id === workspace_id && membership.status === "active",
       ),
     addMembership: async (input) => {
-      const workspace = workspaces.find((item) => item.workspace_id === input.workspace_id);
-      if (workspace) {
-        const embedded = workspace.workspace_members_ids.find(
-          (member) => member.user_id === input.user_id,
-        );
-        if (embedded) {
-          embedded.role_code = input.role_code;
-          embedded.status = "active";
-        } else {
-          workspace.workspace_members_ids.push({
-            user_id: input.user_id,
-            role_code: input.role_code,
-            status: "active",
-            joined_date: new Date().toISOString(),
-          });
-        }
-      }
       const existing = memberships.find(
         (membership) =>
           membership.workspace_id === input.workspace_id &&
@@ -89,6 +74,8 @@ export const createMemoryWorkspaceRepository = () => {
         role_code: input.role_code,
         status: "active",
       });
+      const workspace = workspaces.find((item) => item.workspace_id === input.workspace_id);
+      if (workspace) workspace.total_members += 1;
     },
     hasActiveMembership: async (workspace_id, user_id) =>
       memberships.some(

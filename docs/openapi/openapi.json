@@ -2479,38 +2479,17 @@
                         "description": {
                           "type": "string"
                         },
-                        "workspace_members_ids": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "user_id": {
-                                "type": "string"
-                              },
-                              "role_code": {
-                                "type": "string"
-                              },
-                              "status": {
-                                "type": "string"
-                              },
-                              "joined_date": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "user_id",
-                              "role_code",
-                              "status",
-                              "joined_date"
-                            ],
-                            "additionalProperties": false
-                          }
+                        "total_projects": {
+                          "type": "number"
                         },
-                        "project_ids": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
+                        "total_members": {
+                          "type": "number"
+                        },
+                        "created_by": {
+                          "type": "string"
+                        },
+                        "updated_by": {
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -2518,7 +2497,11 @@
                         "app_name",
                         "name",
                         "owner_user_id",
-                        "status"
+                        "status",
+                        "total_projects",
+                        "total_members",
+                        "created_by",
+                        "updated_by"
                       ],
                       "additionalProperties": false
                     },
@@ -2825,38 +2808,17 @@
                           "description": {
                             "type": "string"
                           },
-                          "workspace_members_ids": {
-                            "type": "array",
-                            "items": {
-                              "type": "object",
-                              "properties": {
-                                "user_id": {
-                                  "type": "string"
-                                },
-                                "role_code": {
-                                  "type": "string"
-                                },
-                                "status": {
-                                  "type": "string"
-                                },
-                                "joined_date": {
-                                  "type": "string"
-                                }
-                              },
-                              "required": [
-                                "user_id",
-                                "role_code",
-                                "status",
-                                "joined_date"
-                              ],
-                              "additionalProperties": false
-                            }
+                          "total_projects": {
+                            "type": "number"
                           },
-                          "project_ids": {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
+                          "total_members": {
+                            "type": "number"
+                          },
+                          "created_by": {
+                            "type": "string"
+                          },
+                          "updated_by": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -2864,7 +2826,11 @@
                           "app_name",
                           "name",
                           "owner_user_id",
-                          "status"
+                          "status",
+                          "total_projects",
+                          "total_members",
+                          "created_by",
+                          "updated_by"
                         ],
                         "additionalProperties": false
                       }
@@ -3087,38 +3053,17 @@
                         "description": {
                           "type": "string"
                         },
-                        "workspace_members_ids": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "user_id": {
-                                "type": "string"
-                              },
-                              "role_code": {
-                                "type": "string"
-                              },
-                              "status": {
-                                "type": "string"
-                              },
-                              "joined_date": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "user_id",
-                              "role_code",
-                              "status",
-                              "joined_date"
-                            ],
-                            "additionalProperties": false
-                          }
+                        "total_projects": {
+                          "type": "number"
                         },
-                        "project_ids": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
+                        "total_members": {
+                          "type": "number"
+                        },
+                        "created_by": {
+                          "type": "string"
+                        },
+                        "updated_by": {
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -3126,7 +3071,11 @@
                         "app_name",
                         "name",
                         "owner_user_id",
-                        "status"
+                        "status",
+                        "total_projects",
+                        "total_members",
+                        "created_by",
+                        "updated_by"
                       ],
                       "additionalProperties": false
                     },
@@ -3415,38 +3364,17 @@
                         "description": {
                           "type": "string"
                         },
-                        "workspace_members_ids": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "user_id": {
-                                "type": "string"
-                              },
-                              "role_code": {
-                                "type": "string"
-                              },
-                              "status": {
-                                "type": "string"
-                              },
-                              "joined_date": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "user_id",
-                              "role_code",
-                              "status",
-                              "joined_date"
-                            ],
-                            "additionalProperties": false
-                          }
+                        "total_projects": {
+                          "type": "number"
                         },
-                        "project_ids": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
+                        "total_members": {
+                          "type": "number"
+                        },
+                        "created_by": {
+                          "type": "string"
+                        },
+                        "updated_by": {
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -3454,7 +3382,11 @@
                         "app_name",
                         "name",
                         "owner_user_id",
-                        "status"
+                        "status",
+                        "total_projects",
+                        "total_members",
+                        "created_by",
+                        "updated_by"
                       ],
                       "additionalProperties": false
                     },
@@ -4847,38 +4779,17 @@
                             "description": {
                               "type": "string"
                             },
-                            "workspace_members_ids": {
-                              "type": "array",
-                              "items": {
-                                "type": "object",
-                                "properties": {
-                                  "user_id": {
-                                    "type": "string"
-                                  },
-                                  "role_code": {
-                                    "type": "string"
-                                  },
-                                  "status": {
-                                    "type": "string"
-                                  },
-                                  "joined_date": {
-                                    "type": "string"
-                                  }
-                                },
-                                "required": [
-                                  "user_id",
-                                  "role_code",
-                                  "status",
-                                  "joined_date"
-                                ],
-                                "additionalProperties": false
-                              }
+                            "total_projects": {
+                              "type": "number"
                             },
-                            "project_ids": {
-                              "type": "array",
-                              "items": {
-                                "type": "string"
-                              }
+                            "total_members": {
+                              "type": "number"
+                            },
+                            "created_by": {
+                              "type": "string"
+                            },
+                            "updated_by": {
+                              "type": "string"
                             }
                           },
                           "required": [
@@ -4886,7 +4797,11 @@
                             "app_name",
                             "name",
                             "owner_user_id",
-                            "status"
+                            "status",
+                            "total_projects",
+                            "total_members",
+                            "created_by",
+                            "updated_by"
                           ],
                           "additionalProperties": false
                         },
@@ -5886,38 +5801,17 @@
                         "description": {
                           "type": "string"
                         },
-                        "workspace_members_ids": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "user_id": {
-                                "type": "string"
-                              },
-                              "role_code": {
-                                "type": "string"
-                              },
-                              "status": {
-                                "type": "string"
-                              },
-                              "joined_date": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "user_id",
-                              "role_code",
-                              "status",
-                              "joined_date"
-                            ],
-                            "additionalProperties": false
-                          }
+                        "total_projects": {
+                          "type": "number"
                         },
-                        "project_ids": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
+                        "total_members": {
+                          "type": "number"
+                        },
+                        "created_by": {
+                          "type": "string"
+                        },
+                        "updated_by": {
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -5925,7 +5819,11 @@
                         "app_name",
                         "name",
                         "owner_user_id",
-                        "status"
+                        "status",
+                        "total_projects",
+                        "total_members",
+                        "created_by",
+                        "updated_by"
                       ],
                       "additionalProperties": false
                     },

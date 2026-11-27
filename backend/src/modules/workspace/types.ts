@@ -5,13 +5,10 @@ export interface WorkspaceRecord {
   description?: string;
   owner_user_id: string;
   status: "active" | "archived";
-  workspace_members_ids: Array<{
-    user_id: string;
-    role_code: string;
-    status: "active" | "removed";
-    joined_date: string;
-  }>;
-  project_ids: string[];
+  total_projects: number;
+  total_members: number;
+  created_by: string;
+  updated_by: string;
 }
 
 export interface MembershipRecord {

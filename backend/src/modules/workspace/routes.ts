@@ -14,13 +14,10 @@ const workspaceSchema = z.object({
   owner_user_id: z.string(),
   status: z.enum(["active", "archived"]),
   description: z.string().optional(),
-  workspace_members_ids: z.array(z.object({
-    user_id: z.string(),
-    role_code: z.string(),
-    status: z.string(),
-    joined_date: z.string(),
-  })).optional(),
-  project_ids: z.array(z.string()).optional(),
+  total_projects: z.number(),
+  total_members: z.number(),
+  created_by: z.string(),
+  updated_by: z.string(),
 });
 
 const memberSchema = z.object({

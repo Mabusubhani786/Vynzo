@@ -1,3 +1,4 @@
+import Workspace from "../identity/workspace.model.ts";
 import { syncProjectMembers, syncTaskMembers } from "../member-access/repository.ts";
 import { Project, Task, Team } from "./models.ts";
 import type {
@@ -14,6 +15,10 @@ const task = (doc: Record<string, unknown>): TaskRecord => doc as unknown as Tas
 export const mongoDomainRepository: DomainRepository = {
   createProject: async (input) => {
     const doc = await Project.create({ ...input, status: "active", team_ids: [] });
+    await Workspace.updateOne(
+      { workspace_id: input.workspace_id },
+      { $inc: { total_projects: 1 } },
+    ).exec();
     await syncProjectMembers({
       workspace_id: input.workspace_id,
       project_id: input.project_id,

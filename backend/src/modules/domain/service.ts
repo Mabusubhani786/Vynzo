@@ -17,7 +17,7 @@ const requireWorkspaceMember = async (
   if (!workspace) throw new AppError(404, "not_found", "Workspace not found");
   const isMember =
     workspace.owner_user_id === userId ||
-    workspace.workspace_members_ids.some((m) => m.user_id === userId && m.status === "active");
+    (await workspaceRepo.hasActiveMembership(workspaceId, userId));
   if (!isMember) throw new AppError(404, "not_found", "Workspace not found");
   return workspace;
 };
@@ -43,8 +43,8 @@ const requireProjectManager = async (
   userId: string,
 ) => {
   const project = await requireProjectAccess(domainRepo, workspaceRepo, projectId, userId);
-  const workspace = await workspaceRepo.findWorkspaceById(project.workspace_id, "vynzo");
-  const member = workspace?.workspace_members_ids.find((m) => m.user_id === userId);
+  const members = await workspaceRepo.listMembers(project.workspace_id);
+  const member = members.find((m) => m.user_id === userId);
   const role = project.owner_user_id === userId ? "OWNER" : member?.role_code;
   if (!role || !["OWNER", "ADMIN", "PROJECT_MANAGER"].includes(role)) {
     throw new AppError(403, "forbidden", "Insufficient permissions");
@@ -168,8 +168,7 @@ export const addTeamMember = async (
   const team = await domainRepo.findTeam(teamId);
   if (!team) throw new AppError(404, "not_found", "Team not found");
   await requireWorkspaceMember(workspaceRepo, team.workspace_id, actor.user_id);
-  const workspace = await workspaceRepo.findWorkspaceById(team.workspace_id, "vynzo");
-  const eligible = workspace?.workspace_members_ids.some((m) => m.user_id === userId && m.status === "active");
+  const eligible = await workspaceRepo.hasActiveMembership(team.workspace_id, userId);
   if (!eligible) throw new AppError(422, "validation_error", "User is not an active workspace member");
   await domainRepo.addTeamMember(teamId, userId, role);
   return domainRepo.findTeam(teamId);

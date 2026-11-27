@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import connectDB from "../src/infrastructure/db/dbConfig.ts";
 import { Project, Task } from "../src/modules/domain/models.ts";
 import Workspace from "../src/modules/identity/workspace.model.ts";
+import WorkspaceMembership from "../src/modules/workspace/workspace-membership.model.ts";
 import {
   syncProjectMembers,
   syncTaskMembers,
@@ -16,11 +17,7 @@ const main = async (): Promise<void> => {
     const workspaces = await Workspace.find({ status: "active" }).lean().exec();
     const projects = await Project.find({ status: "active" }).lean().exec();
     const tasks = await Task.find({ status: "active", deleted_at: null }).lean().exec();
-    const workspaceRows = workspaces.reduce(
-      (total, workspace) =>
-        total + (workspace.workspace_members_ids ?? []).filter((member) => member.status === "active").length,
-      0,
-    );
+    const workspaceRows = await WorkspaceMembership.countDocuments({ status: "active" }).exec();
 
     if (apply) {
       await Promise.all([
@@ -28,15 +25,13 @@ const main = async (): Promise<void> => {
         ProjectMembership.deleteMany({}).exec(),
         TaskMember.deleteMany({}).exec(),
       ]);
-      for (const workspace of workspaces) {
-        for (const member of workspace.workspace_members_ids ?? []) {
-          if (member.status !== "active") continue;
-          await syncWorkspaceMember({
-            workspace_id: workspace.workspace_id,
-            member_id: member.user_id,
-            role_code: member.role_code,
-          });
-        }
+      const memberships = await WorkspaceMembership.find({ status: "active" }).lean().exec();
+      for (const membership of memberships) {
+        await syncWorkspaceMember({
+          workspace_id: membership.workspace_id,
+          member_id: membership.user_id,
+          role_code: membership.role_code,
+        });
       }
       for (const project of projects) {
         await syncProjectMembers({
