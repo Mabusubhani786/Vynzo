@@ -8,11 +8,13 @@ import { Input } from "@/components/ui/input";
 import { useWorkspaces } from "@/features/workspace/context.tsx";
 import { NoData } from "@/components/no-data.tsx";
 import { DataCard } from "@/components/data-card.tsx";
+import { useAppStore } from "@/store/app-store.ts";
 
 export const Route = createFileRoute("/__mainLayout/workspaces/")({ component: RouteComponent });
 
 function RouteComponent() {
   const { workspaces, create, loading } = useWorkspaces();
+  const isOwner = useAppStore((store) => store.user?.role_name === "Owner");
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -45,32 +47,40 @@ function RouteComponent() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Card>
-        <form onSubmit={onSubmit} className="flex flex-col gap-3 p-4 sm:p-5">
-          <FieldGroup>
-            <Field data-invalid={Boolean(error)}>
-              <FieldLabel htmlFor="workspace-name">New workspace name</FieldLabel>
-              <div className="flex gap-2">
-                <Input
-                  id="workspace-name"
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  aria-invalid={Boolean(error)}
-                  aria-describedby={error ? "workspace-error" : undefined}
-                  placeholder="Product team"
-                />
-                <Button type="submit" disabled={busy}>
-                  {busy ? "Creating..." : "Create"}
-                </Button>
-              </div>
-              <FieldError id="workspace-error">{error}</FieldError>
-            </Field>
-          </FieldGroup>
-        </form>
-      </Card>
+      {isOwner ? (
+        <Card>
+          <form onSubmit={onSubmit} className="flex flex-col gap-3 p-4 sm:p-5">
+            <FieldGroup>
+              <Field data-invalid={Boolean(error)}>
+                <FieldLabel htmlFor="workspace-name">New workspace name</FieldLabel>
+                <div className="flex gap-2">
+                  <Input
+                    id="workspace-name"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={error ? "workspace-error" : undefined}
+                    placeholder="Product team"
+                  />
+                  <Button type="submit" disabled={busy}>
+                    {busy ? "Creating..." : "Create"}
+                  </Button>
+                </div>
+                <FieldError id="workspace-error">{error}</FieldError>
+              </Field>
+            </FieldGroup>
+          </form>
+        </Card>
+      ) : null}
 
       {workspaces.length === 0 ? (
-        <NoData text="No workspaces yet. Create your first one above." />
+        <NoData
+          text={
+            isOwner
+              ? "No workspaces yet. Create your first one above."
+              : "No workspaces assigned to you yet."
+          }
+        />
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {workspaces.map((workspace) => (

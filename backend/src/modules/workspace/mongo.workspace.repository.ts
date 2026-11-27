@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import User from "../identity/user.model.ts";
 import Workspace from "../identity/workspace.model.ts";
 import Invitation from "./invitation.model.ts";
 import WorkspaceMembership from "./workspace-membership.model.ts";
@@ -52,23 +53,69 @@ const toInvitation = (doc: {
   invitation_id: string;
   workspace_id: string;
   email: string;
+  first_name: string;
+  last_name: string;
   role_code: string;
   token_hash: string;
+  temp_password_hash: string;
+  invited_by_name: string;
   expires_at: Date;
   revoked_at?: Date | null;
   accepted_at?: Date | null;
   invited_by: string;
+  created_date?: Date;
 }): InvitationRecord => ({
   invitation_id: doc.invitation_id,
   workspace_id: doc.workspace_id,
   email: doc.email,
+  first_name: doc.first_name,
+  last_name: doc.last_name,
   role_code: doc.role_code,
   token_hash: doc.token_hash,
+  temp_password_hash: doc.temp_password_hash,
+  invited_by_name: doc.invited_by_name,
   expires_at: doc.expires_at,
   revoked_at: doc.revoked_at ?? null,
   accepted_at: doc.accepted_at ?? null,
   invited_by: doc.invited_by,
+  ...(doc.created_date ? { created_date: doc.created_date } : {}),
 });
+
+const addMembershipInSession = async (
+  session: mongoose.ClientSession,
+  input: { workspace_id: string; user_id: string; role_code: string },
+): Promise<void> => {
+  await Workspace.updateOne(
+    { workspace_id: input.workspace_id, "workspace_members_ids.user_id": input.user_id },
+    { $set: { "workspace_members_ids.$.role_code": input.role_code, "workspace_members_ids.$.status": "active" } },
+    { session },
+  ).exec();
+  await Workspace.updateOne(
+    { workspace_id: input.workspace_id, "workspace_members_ids.user_id": { $ne: input.user_id } },
+    { $push: { workspace_members_ids: { user_id: input.user_id, role_code: input.role_code, status: "active", joined_date: new Date().toISOString() } } },
+    { session },
+  ).exec();
+  await WorkspaceMembership.updateOne(
+    { workspace_id: input.workspace_id, user_id: input.user_id },
+    { $set: { role_code: input.role_code, status: "active" } },
+    { upsert: true, session },
+  ).exec();
+};
+
+const withInvitationTransaction = async (
+  work: (session: mongoose.ClientSession) => Promise<boolean>,
+): Promise<boolean> => {
+  const session = await mongoose.startSession();
+  try {
+    let result = false;
+    await session.withTransaction(async () => {
+      result = await work(session);
+    });
+    return result;
+  } finally {
+    await session.endSession();
+  }
+};
 
 export const mongoWorkspaceRepository: WorkspaceRepository = {
   createWorkspace: async (input) => {
@@ -165,4 +212,71 @@ export const mongoWorkspaceRepository: WorkspaceRepository = {
       { $set: { accepted_at: new Date() } },
     ).exec();
   },
+  listInvitations: async (workspace_id) => {
+    const docs = await Invitation.find({ workspace_id }).lean().exec();
+    return docs.map((doc) => toInvitation(doc as never));
+  },
+  resendInvitation: async (input) => {
+    const doc = await Invitation.findOneAndUpdate(
+      { invitation_id: input.invitation_id, accepted_at: null, revoked_at: null },
+      { $set: { token_hash: input.token_hash, temp_password_hash: input.temp_password_hash, expires_at: input.expires_at } },
+      { new: true, lean: true },
+    ).exec();
+    return doc ? toInvitation(doc as never) : null;
+  },
+  acceptInvitationAtomic: (input) =>
+    withInvitationTransaction(async (session) => {
+      const accepted = await Invitation.updateOne(
+        {
+          invitation_id: input.invitation_id,
+          accepted_at: null,
+          revoked_at: null,
+          expires_at: { $gt: new Date() },
+        },
+        { $set: { accepted_at: new Date() } },
+        { session },
+      ).exec();
+      if (accepted.matchedCount !== 1) return false;
+      await addMembershipInSession(session, input);
+      return true;
+    }),
+  activateInvitationAtomic: (input) =>
+    withInvitationTransaction(async (session) => {
+      await User.create(
+        [
+          {
+            _id: new mongoose.Types.ObjectId(input.user_id),
+            app_name: "vynzo",
+            user_id: input.user_id_value,
+            workspace_id: input.workspace_id,
+            role_codes: [input.role_code],
+            role_id: input.role_id,
+            role_name: input.role_name,
+            name: `${input.first_name} ${input.last_name}`.trim(),
+            first_name: input.first_name,
+            last_name: input.last_name,
+            email: input.email,
+            user_name: input.email,
+            password: input.passwordHash,
+            is_active: true,
+            created_by: "Invitation",
+            updated_by: "Invitation",
+          },
+        ],
+        { session },
+      );
+      const accepted = await Invitation.updateOne(
+        {
+          invitation_id: input.invitation_id,
+          accepted_at: null,
+          revoked_at: null,
+          expires_at: { $gt: new Date() },
+        },
+        { $set: { accepted_at: new Date() } },
+        { session },
+      ).exec();
+      if (accepted.matchedCount !== 1) throw new Error("Invitation no longer usable");
+      await addMembershipInSession(session, input);
+      return true;
+    }),
 };

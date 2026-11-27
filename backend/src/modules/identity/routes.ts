@@ -51,6 +51,11 @@ const profileBody = z.object({
   name: z.string().trim().min(1).max(100),
 });
 
+const changePasswordBody = z.object({
+  current_password: z.string().min(1),
+  new_password: z.string().min(8).max(128),
+});
+
 const authResponse = successSchema(
   z.object({ user: userSchema, access_token: z.string(), refresh_token: z.string() }),
 );
@@ -198,5 +203,27 @@ export const registerIdentityRoutes = (
         ),
         { message: "Profile updated" },
       ),
+  );
+
+  server.post(
+    "/api/v1/auth/change-password",
+    {
+      ...authenticate,
+      schema: {
+        tags: ["Identity"],
+        summary: "Change the current user's password",
+        security: [{ bearerAuth: [] }],
+        body: changePasswordBody,
+        response: { 200: messageResponse, ...errorResponses(401, 422, 500) },
+      },
+    },
+    async (request) => {
+      await service.changePassword(
+        repo,
+        request.authUser!.id,
+        request.body as z.infer<typeof changePasswordBody>,
+      );
+      return message("Password changed");
+    },
   );
 };

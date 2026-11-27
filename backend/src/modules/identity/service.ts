@@ -67,6 +67,10 @@ const issueTokens = async (
   };
 };
 
+/** Used by invitation activation to issue the same session shape as login. */
+export const issueAuthForUser = (repo: IdentityRepository, user: UserRecord): Promise<IssuedAuth> =>
+  issueTokens(repo, user);
+
 export const register = async (
   repo: IdentityRepository,
   input: { name: string; email: string; password: string },
@@ -130,6 +134,18 @@ export const logout = async (repo: IdentityRepository, token: string): Promise<v
   if (!token) return;
   const session = await repo.findSessionByTokenHash(hashToken(token));
   if (session) await repo.revokeSession(session.id);
+};
+
+export const changePassword = async (
+  repo: IdentityRepository,
+  userId: string,
+  input: { current_password: string; new_password: string },
+): Promise<void> => {
+  const user = await repo.findUserById(userId);
+  if (!user || !(await verifyPassword(input.current_password, user.passwordHash))) {
+    throw new AppError(401, "unauthorized", "Invalid credentials");
+  }
+  await repo.updatePasswordHash(userId, await hashPassword(input.new_password));
 };
 
 export const updateProfile = async (

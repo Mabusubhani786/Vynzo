@@ -39,8 +39,8 @@ describe("canonical identity collection schemas", () => {
     expect(UserAuthToken.schema.path("app_name")).toBeDefined();
   });
 
-  it("does not collide with the legacy User model registration", () => {
-    expect(LegacyUser.collection.collectionName).toBe("users");
+  it("uses the singular user collection for both user models", () => {
+    expect(LegacyUser.collection.collectionName).toBe("user");
     expect(User.collection.collectionName).toBe("user");
   });
 });

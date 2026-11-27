@@ -25,12 +25,17 @@ export interface InvitationRecord {
   invitation_id: string;
   workspace_id: string;
   email: string;
+  first_name?: string;
+  last_name?: string;
   role_code: string;
   token_hash: string;
+  temp_password_hash?: string;
+  invited_by_name?: string;
   expires_at: Date;
   revoked_at: Date | null;
   accepted_at: Date | null;
   invited_by: string;
+  created_date?: Date;
 }
 
 export interface WorkspaceRepository {
@@ -57,11 +62,22 @@ export interface WorkspaceRepository {
     invitation_id: string;
     workspace_id: string;
     email: string;
+    first_name?: string;
+    last_name?: string;
     role_code: string;
     token_hash: string;
+    temp_password_hash?: string;
+    invited_by_name?: string;
     expires_at: Date;
     invited_by: string;
   }): Promise<InvitationRecord>;
+  listInvitations(workspace_id: string): Promise<InvitationRecord[]>;
+  resendInvitation(input: {
+    invitation_id: string;
+    token_hash: string;
+    temp_password_hash: string;
+    expires_at: Date;
+  }): Promise<InvitationRecord | null>;
   findActiveInvitationByEmail(
     workspace_id: string,
     email: string,
@@ -70,4 +86,23 @@ export interface WorkspaceRepository {
   findInvitationById(invitation_id: string): Promise<InvitationRecord | null>;
   revokeInvitation(invitation_id: string): Promise<void>;
   markInvitationAccepted(invitation_id: string): Promise<void>;
+  acceptInvitationAtomic(input: {
+    invitation_id: string;
+    workspace_id: string;
+    user_id: string;
+    role_code: string;
+  }): Promise<boolean>;
+  activateInvitationAtomic(input: {
+    invitation_id: string;
+    workspace_id: string;
+    user_id: string;
+    user_id_value: string;
+    email: string;
+    first_name: string;
+    last_name: string;
+    role_code: string;
+    role_id: string;
+    role_name: string;
+    passwordHash: string;
+  }): Promise<boolean>;
 }

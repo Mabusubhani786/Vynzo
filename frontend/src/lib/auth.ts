@@ -53,7 +53,7 @@ export const bootstrapAuth = (): Promise<void> => {
   return bootstrapPromise;
 };
 
-const applySession = (result: AuthResult): AuthUser => {
+export const applySession = (result: AuthResult): AuthUser => {
   saveSession(result.access_token, result.refresh_token, result.user as unknown as Record<string, unknown>);
   setAccessToken(result.access_token);
   currentUser = result.user;

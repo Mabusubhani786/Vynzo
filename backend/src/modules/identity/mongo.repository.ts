@@ -150,6 +150,10 @@ export const mongoIdentityRepository: IdentityRepository = {
       .exec();
     return doc ? toUserRecord(doc as unknown as RawUser) : null;
   },
+  updatePasswordHash: async (id, passwordHash) => {
+    if (!mongoose.Types.ObjectId.isValid(id)) return;
+    await User.updateOne({ _id: id }, { $set: { password: passwordHash } }).exec();
+  },
   createSession: async (input) => {
     await UserAuthToken.create({
       user_id: new mongoose.Types.ObjectId(input.userId),

@@ -124,7 +124,7 @@ export const buildApp = async (options: BuildAppOptions = {}) => {
   const identityRepository = options.repository ?? mongoIdentityRepository;
   registerIdentityRoutes(app, identityRepository);
   const workspaceRepository = options.workspaceRepository ?? mongoWorkspaceRepository;
-  registerWorkspaceRoutes(app, workspaceRepository, identityRepository.findUserById);
+  registerWorkspaceRoutes(app, workspaceRepository, identityRepository, identityRepository.findUserById);
   registerDomainRoutes(
     app,
     options.domainRepository ?? mongoDomainRepository,

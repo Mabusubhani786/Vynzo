@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import adminMenu from "@/config/menu-configs/admin.json";
 import ownerMenu from "@/config/menu-configs/owner.json";
 import { readSession } from "@/lib/session-token.ts";
 
@@ -30,6 +31,7 @@ export interface SessionUser {
 
 const menusByRole: Record<string, MenuGroup[]> = {
   Owner: (ownerMenu as { menus: MenuGroup[] }).menus,
+  Admin: (adminMenu as { menus: MenuGroup[] }).menus,
 };
 
 interface AppState {

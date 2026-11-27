@@ -102,8 +102,12 @@ export const createMemoryWorkspaceRepository = () => {
         invitation_id: input.invitation_id,
         workspace_id: input.workspace_id,
         email: input.email,
+        first_name: input.first_name ?? "Invited",
+        last_name: input.last_name ?? "User",
         role_code: input.role_code,
         token_hash: input.token_hash,
+        temp_password_hash: input.temp_password_hash ?? "",
+        invited_by_name: input.invited_by_name ?? "The workspace owner",
         expires_at: input.expires_at,
         revoked_at: null,
         accepted_at: null,
@@ -131,6 +135,30 @@ export const createMemoryWorkspaceRepository = () => {
     markInvitationAccepted: async (invitation_id) => {
       const invitation = invitations.find((item) => item.invitation_id === invitation_id);
       if (invitation) invitation.accepted_at = new Date();
+    },
+    listInvitations: async (workspace_id) =>
+      invitations.filter((invitation) => invitation.workspace_id === workspace_id),
+    resendInvitation: async (input) => {
+      const invitation = invitations.find((item) => item.invitation_id === input.invitation_id);
+      if (!invitation || invitation.accepted_at || invitation.revoked_at) return null;
+      invitation.token_hash = input.token_hash;
+      invitation.temp_password_hash = input.temp_password_hash;
+      invitation.expires_at = input.expires_at;
+      return invitation;
+    },
+    acceptInvitationAtomic: async (input) => {
+      const invitation = invitations.find((item) => item.invitation_id === input.invitation_id);
+      if (!invitation || invitation.accepted_at || invitation.revoked_at) return false;
+      invitation.accepted_at = new Date();
+      await repository.addMembership(input);
+      return true;
+    },
+    activateInvitationAtomic: async (input) => {
+      const invitation = invitations.find((item) => item.invitation_id === input.invitation_id);
+      if (!invitation || invitation.accepted_at || invitation.revoked_at) return false;
+      invitation.accepted_at = new Date();
+      await repository.addMembership(input);
+      return true;
     },
   };
 

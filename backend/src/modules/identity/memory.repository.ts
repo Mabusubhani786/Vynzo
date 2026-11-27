@@ -37,6 +37,10 @@ export const createMemoryRepository = () => {
       users.push(user);
       return user;
     },
+    updatePasswordHash: async (id, passwordHash) => {
+      const user = users.find((item) => item.id === id);
+      if (user) user.passwordHash = passwordHash;
+    },
     createWorkspace: async (input) => {
       workspaces.push({
         workspace_id: input.workspace_id,

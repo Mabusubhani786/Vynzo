@@ -36,7 +36,7 @@ const userSchema = new mongoose.Schema<UserDocument>(
       createdAt: "created_date",
       updatedAt: "updated_date",
     },
-    collection: "users",
+    collection: "user",
     versionKey: false,
   }
 );
