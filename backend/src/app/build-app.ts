@@ -24,6 +24,9 @@ import type { WorkspaceRepository } from "../modules/workspace/types.ts";
 import { registerDomainRoutes } from "../modules/domain/routes.ts";
 import { mongoDomainRepository } from "../modules/domain/mongo.domain.repository.ts";
 import type { DomainRepository } from "../modules/domain/types.ts";
+import { registerMemberAccessRoutes } from "../modules/member-access/routes.ts";
+import { mongoMemberAccessRepository } from "../modules/member-access/repository.ts";
+import type { MemberAccessRepository } from "../modules/member-access/repository.ts";
 import { installErrorHandler } from "../shared/errors/index.ts";
 import { logger } from "../shared/utils/logger.ts";
 import { errorSchema, fail, ok, successSchema } from "../shared/utils/response.ts";
@@ -32,6 +35,7 @@ export interface BuildAppOptions {
   repository?: IdentityRepository;
   workspaceRepository?: WorkspaceRepository;
   domainRepository?: DomainRepository;
+  memberAccessRepository?: MemberAccessRepository;
   checkDb?: () => boolean;
   registerDocs?: boolean;
 }
@@ -129,6 +133,11 @@ export const buildApp = async (options: BuildAppOptions = {}) => {
     app,
     options.domainRepository ?? mongoDomainRepository,
     workspaceRepository,
+    identityRepository.findUserById,
+  );
+  registerMemberAccessRoutes(
+    app,
+    options.memberAccessRepository ?? mongoMemberAccessRepository,
     identityRepository.findUserById,
   );
   await app.ready();

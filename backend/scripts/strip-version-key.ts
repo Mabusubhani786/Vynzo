@@ -1,11 +1,10 @@
 import mongoose from "mongoose";
 import connectDB from "../src/infrastructure/db/dbConfig.ts";
-import { Board, Column, Project, Task, Team } from "../src/modules/domain/models.ts";
+import { Project, Task, Team } from "../src/modules/domain/models.ts";
 import IdentityRole from "../src/modules/identity/role.model.ts";
 import IdentitySession from "../src/modules/identity/session.model.ts";
 import IdentityUser from "../src/modules/identity/user.model.ts";
 import IdentityWorkspace from "../src/modules/identity/workspace.model.ts";
-import JwtAuth from "../src/modules/jwt_auth.model.ts";
 import LegacyUser from "../src/modules/user.model.ts";
 import Invitation from "../src/modules/workspace/invitation.model.ts";
 import WorkspaceMembership from "../src/modules/workspace/workspace-membership.model.ts";
@@ -16,13 +15,10 @@ const models = [
   IdentityWorkspace,
   IdentitySession,
   LegacyUser,
-  JwtAuth,
   WorkspaceMembership,
   Invitation,
   Project,
   Team,
-  Board,
-  Column,
   Task,
 ];
 

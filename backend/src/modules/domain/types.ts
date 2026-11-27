@@ -21,21 +21,6 @@ export interface TeamRecord {
   status: "active" | "archived";
   member_ids: Array<{ user_id: string; role: "TEAM_LEAD" | "TEAM_MEMBER" }>;
 }
-export interface BoardRecord {
-  board_id: string;
-  app_name: string;
-  project_id: string;
-  name: string;
-  type: "primary" | "secondary";
-}
-export interface ColumnRecord {
-  column_id: string;
-  app_name: string;
-  board_id: string;
-  project_id: string;
-  name: string;
-  position: number;
-}
 export interface TaskRecord {
   task_id: string;
   app_name: string;
@@ -70,14 +55,6 @@ export interface DomainRepository {
   listTeamMembers(team_id: string): Promise<TeamRecord["member_ids"]>;
   addProjectTeam(project_id: string, team_id: string): Promise<void>;
   removeProjectTeam(project_id: string, team_id: string): Promise<void>;
-  createBoard(input: Omit<BoardRecord, "type"> & { type?: BoardRecord["type"] }): Promise<BoardRecord>;
-  findBoard(board_id: string): Promise<BoardRecord | null>;
-  listColumns(board_id: string): Promise<ColumnRecord[]>;
-  findColumn(column_id: string): Promise<ColumnRecord | null>;
-  createColumn(input: Omit<ColumnRecord, "position"> & { position: number }): Promise<ColumnRecord>;
-  updateColumn(column_id: string, patch: Partial<Pick<ColumnRecord, "name" | "position">>): Promise<ColumnRecord | null>;
-  deleteColumn(column_id: string): Promise<void>;
-  countTasksInColumn(column_id: string): Promise<number>;
   createTask(input: Omit<TaskRecord, "version" | "status" | "position" | "labels"> & Partial<Pick<TaskRecord, "position" | "labels">>): Promise<TaskRecord>;
   findTask(task_id: string): Promise<TaskRecord | null>;
   listTasks(project_id: string): Promise<TaskRecord[]>;

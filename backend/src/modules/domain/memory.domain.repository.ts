@@ -1,6 +1,4 @@
 import type {
-  BoardRecord,
-  ColumnRecord,
   DomainRepository,
   ProjectRecord,
   TaskRecord,
@@ -10,8 +8,6 @@ import type {
 export const createMemoryDomainRepository = () => {
   const projects: ProjectRecord[] = [];
   const teams: TeamRecord[] = [];
-  const boards: BoardRecord[] = [];
-  const columns: ColumnRecord[] = [];
   const tasks: TaskRecord[] = [];
 
   const repository: DomainRepository = {
@@ -67,32 +63,6 @@ export const createMemoryDomainRepository = () => {
       const project = projects.find((p) => p.project_id === project_id);
       if (project) project.team_ids = project.team_ids.filter((id) => id !== team_id);
     },
-    createBoard: async (input) => {
-      const record: BoardRecord = { ...input, type: input.type ?? "primary" };
-      boards.push(record);
-      return record;
-    },
-    findBoard: async (board_id) => boards.find((b) => b.board_id === board_id) ?? null,
-    listColumns: async (board_id) =>
-      columns.filter((c) => c.board_id === board_id).sort((a, b) => a.position - b.position),
-    findColumn: async (column_id) => columns.find((c) => c.column_id === column_id) ?? null,
-    createColumn: async (input) => {
-      const record: ColumnRecord = { ...input };
-      columns.push(record);
-      return record;
-    },
-    updateColumn: async (column_id, patch) => {
-      const column = columns.find((c) => c.column_id === column_id);
-      if (!column) return null;
-      Object.assign(column, patch);
-      return column;
-    },
-    deleteColumn: async (column_id) => {
-      const index = columns.findIndex((c) => c.column_id === column_id);
-      if (index >= 0) columns.splice(index, 1);
-    },
-    countTasksInColumn: async (column_id) =>
-      tasks.filter((t) => t.column_id === column_id && !t.deleted_at).length,
     createTask: async (input) => {
       const record: TaskRecord = {
         ...input,
@@ -119,5 +89,5 @@ export const createMemoryDomainRepository = () => {
     },
   };
 
-  return { repository, projects, teams, boards, columns, tasks };
+  return { repository, projects, teams, tasks };
 };

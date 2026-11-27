@@ -1,7 +1,6 @@
-import { Board, Column, Project, Task, Team } from "./models.ts";
+import { syncProjectMembers, syncTaskMembers } from "../member-access/repository.ts";
+import { Project, Task, Team } from "./models.ts";
 import type {
-  BoardRecord,
-  ColumnRecord,
   DomainRepository,
   ProjectRecord,
   TaskRecord,
@@ -10,13 +9,16 @@ import type {
 
 const project = (doc: Record<string, unknown>): ProjectRecord => doc as unknown as ProjectRecord;
 const team = (doc: Record<string, unknown>): TeamRecord => doc as unknown as TeamRecord;
-const board = (doc: Record<string, unknown>): BoardRecord => doc as unknown as BoardRecord;
-const column = (doc: Record<string, unknown>): ColumnRecord => doc as unknown as ColumnRecord;
 const task = (doc: Record<string, unknown>): TaskRecord => doc as unknown as TaskRecord;
 
 export const mongoDomainRepository: DomainRepository = {
   createProject: async (input) => {
     const doc = await Project.create({ ...input, status: "active", team_ids: [] });
+    await syncProjectMembers({
+      workspace_id: input.workspace_id,
+      project_id: input.project_id,
+      project_name: input.name,
+    });
     return project(doc.toObject() as Record<string, unknown>);
   },
   findProject: async (project_id) => {
@@ -70,34 +72,6 @@ export const mongoDomainRepository: DomainRepository = {
   removeProjectTeam: async (project_id, team_id) => {
     await Project.updateOne({ project_id }, { $pull: { team_ids: team_id } }).exec();
   },
-  createBoard: async (input) => {
-    const doc = await Board.create({ ...input, type: input.type ?? "primary" });
-    return board(doc.toObject() as Record<string, unknown>);
-  },
-  findBoard: async (board_id) => {
-    const doc = await Board.findOne({ board_id }).lean().exec();
-    return doc ? board(doc as Record<string, unknown>) : null;
-  },
-  listColumns: async (board_id) => {
-    const docs = await Column.find({ board_id }).sort({ position: 1 }).lean().exec();
-    return docs.map((doc) => column(doc as Record<string, unknown>));
-  },
-  findColumn: async (column_id) => {
-    const doc = await Column.findOne({ column_id }).lean().exec();
-    return doc ? column(doc as Record<string, unknown>) : null;
-  },
-  createColumn: async (input) => {
-    const doc = await Column.create(input);
-    return column(doc.toObject() as Record<string, unknown>);
-  },
-  updateColumn: async (column_id, patch) => {
-    const doc = await Column.findOneAndUpdate({ column_id }, { $set: patch }, { new: true, lean: true }).exec();
-    return doc ? column(doc as Record<string, unknown>) : null;
-  },
-  deleteColumn: async (column_id) => {
-    await Column.deleteOne({ column_id }).exec();
-  },
-  countTasksInColumn: async (column_id) => Task.countDocuments({ column_id, deleted_at: null }).exec(),
   createTask: async (input) => {
     const doc = await Task.create({
       ...input,
@@ -105,6 +79,13 @@ export const mongoDomainRepository: DomainRepository = {
       position: input.position ?? 0,
       version: 1,
       status: "active",
+    });
+    await syncTaskMembers({
+      project_id: input.project_id,
+      task_id: input.task_id,
+      task_title: input.title,
+      ...(input.assignee_id ? { assignee_id: input.assignee_id } : {}),
+      reporter_id: input.reporter_id,
     });
     return task(doc.toObject() as Record<string, unknown>);
   },
@@ -118,7 +99,15 @@ export const mongoDomainRepository: DomainRepository = {
   },
   updateTask: async (task_id, patch) => {
     const doc = await Task.findOneAndUpdate({ task_id }, { $set: patch }, { new: true, lean: true }).exec();
-    return doc ? task(doc as Record<string, unknown>) : null;
+    if (!doc) return null;
+    await syncTaskMembers({
+      project_id: doc.project_id,
+      task_id: doc.task_id,
+      task_title: doc.title,
+      ...(doc.assignee_id ? { assignee_id: doc.assignee_id } : {}),
+      reporter_id: doc.reporter_id,
+    });
+    return task(doc as Record<string, unknown>);
   },
   deleteTask: async (task_id) => {
     await Task.updateOne({ task_id }, { $set: { deleted_at: new Date(), status: "archived" } }).exec();

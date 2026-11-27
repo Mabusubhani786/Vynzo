@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { AppError } from "../../shared/errors/index.ts";
 import type { WorkspaceRepository } from "../workspace/types.ts";
-import { DEFAULT_COLUMNS } from "./models.ts";
 import type { DomainRepository, ProjectRecord, TaskRecord, TeamRecord } from "./types.ts";
 
 export interface Actor {
@@ -88,23 +87,6 @@ export const createProject = async (
   });
   await domainRepo.addProjectTeam(projectId, teamId);
 
-  const board = await domainRepo.createBoard({
-    board_id: boardId,
-    app_name: "vynzo",
-    project_id: projectId,
-    name: "Board",
-  });
-  await domainRepo.updateProject(projectId, { primary_board_id: boardId });
-  for (const [index, name] of DEFAULT_COLUMNS.entries()) {
-    await domainRepo.createColumn({
-      column_id: randomUUID(),
-      app_name: "vynzo",
-      board_id: boardId,
-      project_id: projectId,
-      name,
-      position: index * 1000,
-    });
-  }
   return { ...project, team_ids: [teamId], primary_board_id: boardId };
 };
 
@@ -239,54 +221,6 @@ export const removeProjectTeam = async (
   return domainRepo.findProject(projectId);
 };
 
-export const getBoard = async (
-  domainRepo: DomainRepository,
-  workspaceRepo: WorkspaceRepository,
-  actor: Actor,
-  projectId: string,
-) => {
-  const project = await requireProjectAccess(domainRepo, workspaceRepo, projectId, actor.user_id);
-  if (!project.primary_board_id) throw new AppError(404, "not_found", "Board not found");
-  const board = await domainRepo.findBoard(project.primary_board_id);
-  if (!board) throw new AppError(404, "not_found", "Board not found");
-  return { board, columns: await domainRepo.listColumns(board.board_id) };
-};
-
-export const createColumn = async (
-  domainRepo: DomainRepository,
-  workspaceRepo: WorkspaceRepository,
-  actor: Actor,
-  projectId: string,
-  name: string,
-) => {
-  const project = await requireProjectManager(domainRepo, workspaceRepo, projectId, actor.user_id);
-  if (!project.primary_board_id) throw new AppError(404, "not_found", "Board not found");
-  const columns = await domainRepo.listColumns(project.primary_board_id);
-  return domainRepo.createColumn({
-    column_id: randomUUID(),
-    app_name: "vynzo",
-    board_id: project.primary_board_id,
-    project_id: projectId,
-    name,
-    position: (columns.at(-1)?.position ?? -1000) + 1000,
-  });
-};
-
-export const deleteColumn = async (
-  domainRepo: DomainRepository,
-  workspaceRepo: WorkspaceRepository,
-  actor: Actor,
-  columnId: string,
-) => {
-  const column = await domainRepo.findColumn(columnId);
-  if (!column) throw new AppError(404, "not_found", "Column not found");
-  await requireProjectManager(domainRepo, workspaceRepo, column.project_id, actor.user_id);
-  if ((await domainRepo.countTasksInColumn(columnId)) > 0) {
-    throw new AppError(409, "conflict", "Move tasks out of this column before deleting it");
-  }
-  await domainRepo.deleteColumn(columnId);
-};
-
 const assertTeamEligible = async (
   domainRepo: DomainRepository,
   project: ProjectRecord,
@@ -322,10 +256,6 @@ export const createTask = async (
       throw new AppError(422, "validation_error", "Assignee is not a member of the team");
     }
   }
-  const column = (await domainRepo.listColumns(project.primary_board_id ?? "")).find(
-    (c) => c.column_id === input.column_id,
-  );
-  if (!column) throw new AppError(422, "validation_error", "Column is not part of this board");
   const tasks = await domainRepo.listTasks(projectId);
   return domainRepo.createTask({
     task_id: randomUUID(),

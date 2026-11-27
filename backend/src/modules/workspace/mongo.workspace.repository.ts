@@ -3,6 +3,7 @@ import User from "../identity/user.model.ts";
 import Workspace from "../identity/workspace.model.ts";
 import Invitation from "./invitation.model.ts";
 import WorkspaceMembership from "./workspace-membership.model.ts";
+import { syncWorkspaceMember } from "../member-access/repository.ts";
 import type {
   InvitationRecord,
   MembershipRecord,
@@ -100,6 +101,14 @@ const addMembershipInSession = async (
     { $set: { role_code: input.role_code, status: "active" } },
     { upsert: true, session },
   ).exec();
+  await syncWorkspaceMember(
+    {
+      workspace_id: input.workspace_id,
+      member_id: input.user_id,
+      role_code: input.role_code,
+    },
+    session,
+  );
 };
 
 const withInvitationTransaction = async (
@@ -172,6 +181,11 @@ export const mongoWorkspaceRepository: WorkspaceRepository = {
       { $set: { role_code: input.role_code, status: "active" } },
       { upsert: true },
     ).exec();
+    await syncWorkspaceMember({
+      workspace_id: input.workspace_id,
+      member_id: input.user_id,
+      role_code: input.role_code,
+    });
   },
   hasActiveMembership: async (workspace_id, user_id) =>
     Boolean(

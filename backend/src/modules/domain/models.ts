@@ -61,45 +61,6 @@ teamSchema.index({ workspace_id: 1, status: 1 });
 export const Team: Model<ITeam> =
   (mongoose.models.Team as Model<ITeam>) || mongoose.model<ITeam>("Team", teamSchema);
 
-export interface IBoard {
-  board_id: string;
-  app_name: string;
-  project_id: string;
-  name: string;
-  type: "primary" | "secondary";
-}
-const boardSchema = new mongoose.Schema<IBoard>({
-  board_id: { type: String, required: true },
-  app_name: { type: String, default: "vynzo" },
-  project_id: { type: String, required: true },
-  name: { type: String, required: true },
-  type: { type: String, enum: ["primary", "secondary"], default: "primary" },
-}, { ...opts, collection: "board" });
-boardSchema.index({ app_name: 1, board_id: 1 }, { unique: true });
-export const Board: Model<IBoard> =
-  (mongoose.models.Board as Model<IBoard>) || mongoose.model<IBoard>("Board", boardSchema);
-
-export interface IColumn {
-  column_id: string;
-  app_name: string;
-  board_id: string;
-  project_id: string;
-  name: string;
-  position: number;
-}
-const columnSchema = new mongoose.Schema<IColumn>({
-  column_id: { type: String, required: true },
-  app_name: { type: String, default: "vynzo" },
-  board_id: { type: String, required: true },
-  project_id: { type: String, required: true },
-  name: { type: String, required: true },
-  position: { type: Number, required: true },
-}, { ...opts, collection: "column" });
-columnSchema.index({ app_name: 1, column_id: 1 }, { unique: true });
-columnSchema.index({ board_id: 1, position: 1 });
-export const Column: Model<IColumn> =
-  (mongoose.models.Column as Model<IColumn>) || mongoose.model<IColumn>("Column", columnSchema);
-
 export interface ITask {
   task_id: string;
   app_name: string;
@@ -145,4 +106,3 @@ taskSchema.index({ project_id: 1, assignee_id: 1 });
 export const Task: Model<ITask> =
   (mongoose.models.Task as Model<ITask>) || mongoose.model<ITask>("Task", taskSchema);
 
-export const DEFAULT_COLUMNS = ["To Do", "In Progress", "Review", "Done"];
