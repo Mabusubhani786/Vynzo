@@ -1,4 +1,6 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 
 export const Route = createFileRoute("/__mainLayout/access-denied")({
   component: AccessDeniedPage,
@@ -7,10 +9,12 @@ export const Route = createFileRoute("/__mainLayout/access-denied")({
 function AccessDeniedPage() {
   return (
     <div className="flex flex-col gap-6">
-      <div className="vynzo-panel vynzo-panel-pad flex flex-wrap gap-3">
-        <Link to="/home" className="vynzo-btn">Go home</Link>
-        <Link to="/sign-in" className="vynzo-btn vynzo-btn-secondary">Sign in</Link>
-      </div>
+      <Card className="flex flex-wrap gap-3 p-4 sm:p-5">
+        <Button render={<Link to="/home" />}>Go home</Button>
+        <Button variant="secondary" render={<Link to="/sign-in" />}>
+          Sign in
+        </Button>
+      </Card>
     </div>
   );
 }

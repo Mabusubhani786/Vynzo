@@ -1,3 +1,5 @@
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import type { Column, Task, Team } from "../api.ts";
 
 interface Props {
@@ -8,31 +10,31 @@ interface Props {
 
 export function BoardView({ columns, teams, tasks }: Props) {
   return (
-    <div className="vynzo-board">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
       {columns.map((column) => {
         const columnTasks = tasks.filter((task) => task.column_id === column.column_id);
         return (
-          <section key={column.column_id} className="vynzo-column">
-            <div className="vynzo-column-title">
+          <Card key={column.column_id} className="flex min-h-48 flex-col gap-2 bg-muted/40 p-3">
+            <div className="flex items-center justify-between text-sm font-semibold">
               <span>{column.name}</span>
-              <span className="vynzo-badge">{columnTasks.length}</span>
+              <Badge variant="secondary">{columnTasks.length}</Badge>
             </div>
             {columnTasks.length === 0 ? (
               <p className="text-xs text-muted-foreground">No tasks</p>
             ) : (
               columnTasks.map((task) => (
-                <article key={task.task_id} className="vynzo-task-card">
+                <Card key={task.task_id} className="p-3 text-sm">
                   <p className="font-medium">{task.title}</p>
                   <div className="mt-2 flex items-center gap-2">
-                    <span className="vynzo-badge">
+                    <Badge variant="secondary">
                       {teams.find((team) => team.team_id === task.team_id)?.name ?? "Team"}
-                    </span>
-                    <span className="vynzo-badge vynzo-badge-info">{task.priority}</span>
+                    </Badge>
+                    <Badge variant="outline">{task.priority}</Badge>
                   </div>
-                </article>
+                </Card>
               ))
             )}
-          </section>
+          </Card>
         );
       })}
     </div>

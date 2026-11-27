@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ProjectCreateForm } from "@/features/project/components/project-create-form.tsx";
 import { ProjectList } from "@/features/project/components/project-list.tsx";
 import { createProject, listProjects, type Project } from "@/features/project/api.ts";
@@ -34,7 +35,7 @@ function WorkspaceProjectsPage() {
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <h2 className="vynzo-section-title">Project</h2>
+        <h2 className="font-semibold tracking-tight">Project</h2>
       </div>
       <ProjectCreateForm
         onCreate={async (name, teamName) => {
@@ -43,7 +44,11 @@ function WorkspaceProjectsPage() {
           return created;
         }}
       />
-      {error ? <p role="alert" className="vynzo-error">{error}</p> : null}
+      {error ? (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
       <ProjectList projects={projects} />
     </div>
   );

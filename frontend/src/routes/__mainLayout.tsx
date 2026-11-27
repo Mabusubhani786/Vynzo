@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-router";
 import { ChevronRight, House, icons, Loader2, LogOut, SquareKanban } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 import { isAuthenticated } from "@/lib/auth.ts";
 import { useAuth } from "@/lib/auth.tsx";
 import { menuItems } from "@/config/menu";
@@ -75,7 +76,7 @@ function RouteComponent() {
       <AppSidebar />
       <SidebarInset className="h-svh min-h-0 overflow-hidden">
         <LayoutHeader />
-        <main className="vynzo-page min-h-0 flex-1 overflow-y-auto">
+        <main className="m-2.5 min-h-0 flex-1 overflow-y-auto rounded-lg border border-border bg-card p-2.5">
           <Outlet />
         </main>
       </SidebarInset>
@@ -266,7 +267,7 @@ function AppSidebar() {
                 closeDelay={200}
                 nativeButton={false}
                 render={
-                  <div className="vynzo-nav-link w-full cursor-pointer group-data-[collapsible=icon]:w-auto group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0" />
+                  <div className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground group-data-[collapsible=icon]:w-auto group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0" />
                 }
               >
                 <Avatar size="sm">
@@ -283,7 +284,7 @@ function AppSidebar() {
                   </div>
                 )}
               </PopoverTrigger>
-              <PopoverContent side="right" align="start" sideOffset={8} className="vynzo-panel p-2">
+              <PopoverContent side="right" align="start" sideOffset={8} className="p-2">
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center gap-2 rounded-lg p-2">
                     <Avatar size="sm">
@@ -298,13 +299,17 @@ function AppSidebar() {
                       </span>
                     </div>
                   </div>
-                  <div className="vynzo-divider" />
-                  <button type="button" className="vynzo-nav-link">Profile</button>
-                  <Link to="/settings" className="vynzo-nav-link">Settings</Link>
-                  <div className="vynzo-divider" />
+                  <Separator />
+                  <Button variant="ghost" size="sm" type="button" className="w-full justify-start">
+                    Profile
+                  </Button>
+                  <Button variant="ghost" size="sm" className="w-full justify-start" render={<Link to="/settings" />}>
+                    Settings
+                  </Button>
+                  <Separator />
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="destructive"
                     disabled={signingOut}
                     aria-label="Log out"
                     onClick={async () => {
@@ -316,7 +321,7 @@ function AppSidebar() {
                         await navigate({ to: "/sign-in" });
                       }
                     }}
-                    className="vynzo-btn vynzo-btn-danger w-full justify-start"
+                    className="w-full justify-start"
                   >
                     {signingOut ? (
                       <Loader2 className="animate-spin" aria-hidden="true" />

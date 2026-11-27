@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Card } from "@/components/ui/card";
 import {
   Select,
   SelectContent,
@@ -9,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
 import type { Column, Team } from "../api.ts";
 
 interface Props {
@@ -43,7 +45,7 @@ export function TaskCreateForm({ columns, teams, onCreate }: Props) {
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="vynzo-panel vynzo-panel-pad grid gap-3 sm:grid-cols-[1fr_auto_auto_auto]">
+      <Card className="grid gap-3 p-4 sm:grid-cols-[1fr_auto_auto_auto] sm:p-5">
         <Input
           aria-label="Task title"
           value={title}
@@ -83,11 +85,15 @@ export function TaskCreateForm({ columns, teams, onCreate }: Props) {
             </SelectGroup>
           </SelectContent>
         </Select>
-        <Button onClick={submit} disabled={busy} className="vynzo-btn">
+        <Button onClick={submit} disabled={busy}>
           {busy ? "Adding..." : "Add task"}
         </Button>
-      </div>
-      {error ? <p role="alert" className="vynzo-error">{error}</p> : null}
+      </Card>
+      {error ? (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
     </div>
   );
 }

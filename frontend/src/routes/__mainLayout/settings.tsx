@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useAuth } from "@/lib/auth.tsx";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { Card } from "@/components/ui/card";
+import { Field, FieldGroup, FieldTitle } from "@/components/ui/field";
 
 export const Route = createFileRoute("/__mainLayout/settings")({ component: RouteComponent });
 
@@ -8,23 +10,23 @@ function RouteComponent() {
   const { user } = useAuth();
   return (
     <div className="flex flex-col gap-6">
-      <section className="vynzo-panel vynzo-panel-pad flex flex-col gap-3">
-        <h2 className="vynzo-section-title">Profile</h2>
-        <div className="vynzo-field">
-          <span className="vynzo-label">Name</span>
-          <p className="text-sm">{user?.name ?? "—"}</p>
-        </div>
-        <div className="vynzo-field">
-          <span className="vynzo-label">Email</span>
-          <p className="text-sm">{user?.email ?? "—"}</p>
-        </div>
-      </section>
-      <section className="vynzo-panel vynzo-panel-pad flex items-center justify-between">
-        <div>
-          <h2 className="vynzo-section-title">Appearance</h2>
-        </div>
+      <Card className="flex flex-col gap-3 p-4 sm:p-5">
+        <h2 className="font-semibold tracking-tight">Profile</h2>
+        <FieldGroup>
+          <Field>
+            <FieldTitle>Name</FieldTitle>
+            <p className="text-sm">{user?.name ?? "—"}</p>
+          </Field>
+          <Field>
+            <FieldTitle>Email</FieldTitle>
+            <p className="text-sm">{user?.email ?? "—"}</p>
+          </Field>
+        </FieldGroup>
+      </Card>
+      <Card className="flex items-center justify-between p-4 sm:p-5">
+        <h2 className="font-semibold tracking-tight">Appearance</h2>
         <ThemeToggle />
-      </section>
+      </Card>
     </div>
   );
 }

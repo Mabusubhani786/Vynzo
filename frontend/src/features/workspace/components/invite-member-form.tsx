@@ -1,6 +1,9 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -10,12 +13,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { inviteMember, revokeInvitation, type InvitationResult } from "../api.ts";
 
 const ROLE_ITEMS = [
   { value: "ADMIN", label: "Admin" },
   { value: "EMPLOYEE", label: "Employee" },
 ];
-import { inviteMember, revokeInvitation, type InvitationResult } from "../api.ts";
 
 interface Props {
   workspaceId: string;
@@ -46,62 +49,68 @@ export function InviteMemberForm({ workspaceId, onInvited }: Props) {
   };
 
   return (
-    <form onSubmit={submit} className="vynzo-panel vynzo-panel-pad flex flex-col gap-3">
-      <div className="grid gap-3 sm:grid-cols-3 sm:items-end">
-        <div className="vynzo-field">
-          <label htmlFor="invite-email" className="vynzo-label">Email</label>
-          <Input
-            id="invite-email"
-            type="email"
-            required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-        </div>
-        <div className="vynzo-field">
-          <label htmlFor="invite-role" className="vynzo-label">Role</label>
-          <Select
-            items={ROLE_ITEMS}
-            value={role}
-            onValueChange={(value) => setRole(value ?? "EMPLOYEE")}
-          >
-            <SelectTrigger id="invite-role" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {ROLE_ITEMS.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </div>
-        <Button type="submit" disabled={busy} className="vynzo-btn">
-          {busy ? "Inviting..." : "Invite"}
-        </Button>
-      </div>
-      {error ? <p role="alert" className="vynzo-error">{error}</p> : null}
-      {result ? (
-        <div className="vynzo-panel vynzo-panel-pad flex flex-col gap-2 bg-muted" aria-live="polite">
-          <p className="text-xs text-muted-foreground">Share this single-use link:</p>
-          <code className="break-all text-xs">
-            {window.location.origin}/invitations/{result.token}
-          </code>
-          <Button
-            type="button"
-            className="vynzo-btn vynzo-btn-danger"
-            onClick={async () => {
-              await revokeInvitation(workspaceId, result.invitation.invitation_id);
-              setResult(null);
-            }}
-          >
-            Revoke invitation
+    <Card className="p-4 sm:p-5">
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        <FieldGroup className="grid gap-3 sm:grid-cols-3 sm:items-end">
+          <Field>
+            <FieldLabel htmlFor="invite-email">Email</FieldLabel>
+            <Input
+              id="invite-email"
+              type="email"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="invite-role">Role</FieldLabel>
+            <Select
+              items={ROLE_ITEMS}
+              value={role}
+              onValueChange={(value) => setRole(value ?? "EMPLOYEE")}
+            >
+              <SelectTrigger id="invite-role" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {ROLE_ITEMS.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </Field>
+          <Button type="submit" disabled={busy}>
+            {busy ? "Inviting..." : "Invite"}
           </Button>
-        </div>
-      ) : null}
-    </form>
+        </FieldGroup>
+        {error ? (
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
+        {result ? (
+          <Card className="flex flex-col gap-2 bg-muted p-4" aria-live="polite">
+            <p className="text-xs text-muted-foreground">Share this single-use link:</p>
+            <code className="break-all text-xs">
+              {window.location.origin}/invitations/{result.token}
+            </code>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={async () => {
+                await revokeInvitation(workspaceId, result.invitation.invitation_id);
+                setResult(null);
+              }}
+            >
+              Revoke invitation
+            </Button>
+          </Card>
+        ) : null}
+      </form>
+    </Card>
   );
 }

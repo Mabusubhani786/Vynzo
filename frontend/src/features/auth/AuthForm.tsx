@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api.ts";
 import { useAuth } from "@/lib/auth.tsx";
@@ -104,10 +106,8 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
       : [];
 
   const renderField = (field: FieldName, type: string, label: string, placeholder?: string) => (
-    <div className="vynzo-field">
-      <label htmlFor={field} className="vynzo-label">
-        {label}
-      </label>
+    <Field data-invalid={Boolean(fieldErrors[field])}>
+      <FieldLabel htmlFor={field}>{label}</FieldLabel>
       <Input
         id={field}
         name={field}
@@ -136,12 +136,8 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
         placeholder={placeholder}
 
       />
-      {fieldErrors[field] ? (
-        <p id={`${field}-error`} className="vynzo-error">
-          {fieldErrors[field]}
-        </p>
-      ) : null}
-    </div>
+      <FieldError id={`${field}-error`}>{fieldErrors[field]}</FieldError>
+    </Field>
   );
 
   return (
@@ -150,56 +146,57 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
 
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
         {summaryItems.length > 0 ? (
-          <div
+          <Alert
+            variant="destructive"
             ref={summaryRef}
-            role="alert"
             tabIndex={-1}
             aria-labelledby="auth-error-title"
-            className="vynzo-error-summary"
           >
-            <p id="auth-error-title" className="font-semibold">
-              There is a problem
-            </p>
-            <ul className="mt-1 list-disc pl-5">
-              {summaryItems.map(([field, message]) => (
-                <li key={field}>
-                  {field === "form" ? (
-                    message
-                  ) : (
-                    <a
-                      href={`#${field}`}
-                      className="vynzo-link"
-                      onClick={(event) => {
-                        event.preventDefault();
-                        document.getElementById(field)?.focus();
-                      }}
-                    >
-                      {message}
-                    </a>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
+            <AlertTitle id="auth-error-title">There is a problem</AlertTitle>
+            <AlertDescription>
+              <ul className="mt-1 list-disc pl-5">
+                {summaryItems.map(([field, message]) => (
+                  <li key={field}>
+                    {field === "form" ? (
+                      message
+                    ) : (
+                      <Button
+                        variant="link"
+                        size="sm"
+                        className="h-auto p-0"
+                        onClick={() => document.getElementById(field)?.focus()}
+                      >
+                        {message}
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </AlertDescription>
+          </Alert>
         ) : null}
 
-        {isSignUp ? renderField("name", "text", "Name", "John Doe") : null}
-        {renderField("email", "email", "Email", "m@example.com")}
-        {renderField("password", "password", "Password")}
+        <FieldGroup>
+          {isSignUp ? renderField("name", "text", "Name", "John Doe") : null}
+          {renderField("email", "email", "Email", "m@example.com")}
+          {renderField("password", "password", "Password")}
+        </FieldGroup>
 
-        <Button type="submit" disabled={busy} className="vynzo-btn">
+        <Button type="submit" disabled={busy}>
           {busy ? (isSignUp ? "Creating account..." : "Signing in...") : isSignUp ? "Sign up" : "Sign in"}
         </Button>
       </form>
 
       <p className="text-center text-sm text-muted-foreground">
         {isSignUp ? "Already have an account? " : "Don't have an account? "}
-        <Link
-          to={isSignUp ? "/sign-in" : "/sign-up"}
-          className="vynzo-link"
+        <Button
+          variant="link"
+          size="sm"
+          className="h-auto p-0"
+          render={<Link to={isSignUp ? "/sign-in" : "/sign-up"} />}
         >
           {isSignUp ? "Sign in" : "Sign up"}
-        </Link>
+        </Button>
       </p>
     </div>
   );

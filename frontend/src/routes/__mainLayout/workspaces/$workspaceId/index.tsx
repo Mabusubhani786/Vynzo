@@ -1,5 +1,6 @@
-import { Link } from "@tanstack/react-router";
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { workspaceRouteApi } from "./route.tsx";
 
 export const Route = createFileRoute("/__mainLayout/workspaces/$workspaceId/")({
@@ -11,23 +12,23 @@ function WorkspaceOverview() {
   const workspace = workspaceRouteApi.useLoaderData();
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <section className="vynzo-panel vynzo-panel-pad flex flex-col gap-2">
-        <h2 className="vynzo-section-title">Details</h2>
+      <Card className="flex flex-col gap-2 p-4 sm:p-5">
+        <h2 className="font-semibold tracking-tight">Details</h2>
         <p className="text-sm text-muted-foreground">Owner: {workspace.owner_user_id}</p>
         <p className="text-sm text-muted-foreground">Status: {workspace.status}</p>
-      </section>
-      <section className="vynzo-panel vynzo-panel-pad flex flex-col gap-3">
-        <h2 className="vynzo-section-title">Next steps</h2>
-        <Link to="/workspaces/$workspaceId/projects" params={{ workspaceId }} className="vynzo-link">
+      </Card>
+      <Card className="flex flex-col gap-3 p-4 sm:p-5">
+        <h2 className="font-semibold tracking-tight">Next steps</h2>
+        <Button variant="link" size="sm" className="h-auto w-fit p-0" render={<Link to="/workspaces/$workspaceId/projects" params={{ workspaceId }} />}>
           Browse projects
-        </Link>
-        <Link to="/workspaces/$workspaceId/members" params={{ workspaceId }} className="vynzo-link">
+        </Button>
+        <Button variant="link" size="sm" className="h-auto w-fit p-0" render={<Link to="/workspaces/$workspaceId/members" params={{ workspaceId }} />}>
           Manage members
-        </Link>
-        <Link to="/workspaces/$workspaceId/settings" params={{ workspaceId }} className="vynzo-link">
+        </Button>
+        <Button variant="link" size="sm" className="h-auto w-fit p-0" render={<Link to="/workspaces/$workspaceId/settings" params={{ workspaceId }} />}>
           Workspace settings
-        </Link>
-      </section>
+        </Button>
+      </Card>
     </div>
   );
 }

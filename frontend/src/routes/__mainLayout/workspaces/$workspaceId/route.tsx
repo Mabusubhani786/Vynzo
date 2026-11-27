@@ -1,4 +1,5 @@
 import { Link, Outlet, createFileRoute, getRouteApi } from "@tanstack/react-router";
+import { Button } from "@/components/ui/button";
 import { getWorkspace } from "@/features/workspace/api.ts";
 
 export const workspaceRouteApi = getRouteApi("/__mainLayout/workspaces/$workspaceId");
@@ -22,16 +23,21 @@ function WorkspaceLayout() {
     <div className="flex flex-col gap-5">
       <nav aria-label="Workspace sections" className="flex flex-wrap gap-1 border-b border-border pb-2">
         {tabs.map((tab) => (
-          <Link
+          <Button
             key={tab.label}
-            to={tab.to}
-            params={{ workspaceId }}
-            activeOptions={{ exact: tab.exact }}
-            activeProps={{ className: "vynzo-nav-link-active" }}
-            className="vynzo-nav-link"
+            variant="ghost"
+            size="sm"
+            render={
+              <Link
+                to={tab.to}
+                params={{ workspaceId }}
+                activeOptions={{ exact: tab.exact }}
+                activeProps={{ className: "bg-accent text-accent-foreground" }}
+              />
+            }
           >
             {tab.label}
-          </Link>
+          </Button>
         ))}
       </nav>
       <Outlet />

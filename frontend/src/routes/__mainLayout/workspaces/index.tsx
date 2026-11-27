@@ -2,6 +2,8 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useWorkspaces } from "@/features/workspace/context.tsx";
 import { NoData } from "@/components/no-data.tsx";
@@ -43,27 +45,29 @@ function RouteComponent() {
 
   return (
     <div className="flex flex-col gap-6">
-
-      <form onSubmit={onSubmit} className="vynzo-panel vynzo-panel-pad flex flex-col gap-3">
-        <div className="vynzo-field">
-          <label htmlFor="workspace-name" className="vynzo-label">New workspace name</label>
-          <div className="flex gap-2">
-            <Input
-              id="workspace-name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              aria-invalid={Boolean(error)}
-              aria-describedby={error ? "workspace-error" : undefined}
-              placeholder="Product team"
-
-            />
-            <Button type="submit" disabled={busy} className="vynzo-btn">
-              {busy ? "Creating..." : "Create"}
-            </Button>
-          </div>
-        </div>
-        {error ? <p id="workspace-error" role="alert" className="vynzo-error">{error}</p> : null}
-      </form>
+      <Card>
+        <form onSubmit={onSubmit} className="flex flex-col gap-3 p-4 sm:p-5">
+          <FieldGroup>
+            <Field data-invalid={Boolean(error)}>
+              <FieldLabel htmlFor="workspace-name">New workspace name</FieldLabel>
+              <div className="flex gap-2">
+                <Input
+                  id="workspace-name"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? "workspace-error" : undefined}
+                  placeholder="Product team"
+                />
+                <Button type="submit" disabled={busy}>
+                  {busy ? "Creating..." : "Create"}
+                </Button>
+              </div>
+              <FieldError id="workspace-error">{error}</FieldError>
+            </Field>
+          </FieldGroup>
+        </form>
+      </Card>
 
       {workspaces.length === 0 ? (
         <NoData text="No workspaces yet. Create your first one above." />

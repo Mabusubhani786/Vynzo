@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import {
   acceptInvitation,
   validateInvitation,
@@ -27,8 +29,8 @@ function RouteComponent() {
   }, [token]);
 
   return (
-    <div className="vynzo-hero">
-      <div className="vynzo-hero-panel">
+    <div className="flex min-h-svh items-center justify-center bg-background p-4 sm:p-6">
+      <Card className="w-full max-w-md p-6">
         <h1 className="sr-only">Workspace invitation</h1>
         {preview ? (
           <div className="mt-4 flex flex-col gap-3 text-sm">
@@ -38,7 +40,6 @@ function RouteComponent() {
             </p>
             <p className="text-muted-foreground">{preview.email}</p>
             <Button
-              className="vynzo-btn"
               disabled={busy}
               onClick={async () => {
                 setBusy(true);
@@ -57,11 +58,11 @@ function RouteComponent() {
           </div>
         ) : null}
         {error ? (
-          <p role="alert" className="vynzo-error mt-4">
-            {error}
-          </p>
+          <Alert variant="destructive" className="mt-4">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         ) : null}
-      </div>
+      </Card>
     </div>
   );
 }
