@@ -66,6 +66,10 @@ cd frontend && npm install
 cd ../backend && npm install
 ```
 
+Prisma is schema-only for now — the running API still uses Mongoose. `backend/prisma/schema.prisma` mirrors the 12 collections in `backend/src/schemas/collections/`, and `backend/prisma.config.ts` supplies Prisma's `DATABASE_URL` from `MONGODB_URI` or the `DB_*` values you already set. From `backend/`, **`npm run prisma:setup`** is the one command to run: it checks collection coverage, validates the schema, syncs indexes into MongoDB (without changing existing documents), regenerates the client, and creates the sparse unique `user_name` index that Prisma cannot express.
+
+When adding a collection, add its `*.schema.ts` with `collection: "<name>"` and a matching Prisma model with `@@map("<name>")`. `npm run db:check` fails if the two drift. Partial unique filters are managed directly in MongoDB.
+
 ### 3. Run development servers
 
 Frontend:

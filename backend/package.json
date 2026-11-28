@@ -15,7 +15,13 @@
     "db:seed:roles": "tsx scripts/seed-roles.ts",
     "db:seed": "tsx scripts/seed.ts",
     "db:strip-version-key": "tsx scripts/strip-version-key.ts",
-    "db:seed:users": "tsx scripts/seed.ts --file src/seeds/user.json"
+    "db:seed:users": "tsx scripts/seed.ts --file src/seeds/user.json",
+    "prisma:generate": "prisma generate --schema prisma/schema.prisma",
+    "prisma:validate": "prisma validate --schema prisma/schema.prisma",
+    "db:push": "prisma db push --schema prisma/schema.prisma",
+    "db:indexes": "tsx scripts/ensure-user-indexes.ts",
+    "db:check": "tsx scripts/check-prisma-collections.ts",
+    "prisma:setup": "npm run db:check && npm run prisma:validate && npm run db:push && npm run db:indexes"
   },
   "keywords": [],
   "author": "",
@@ -28,6 +34,7 @@
     "@fastify/rate-limit": "^11.3.0",
     "@fastify/swagger": "^9.9.5",
     "@fastify/swagger-ui": "^6.1.5",
+    "@prisma/client": "^6.19.3",
     "bcryptjs": "^3.0.3",
     "dotenv": "^16.3.1",
     "fastify": "^5.8.4",
@@ -42,6 +49,7 @@
     "@types/node": "^25.6.0",
     "@types/nodemailer": "^8.0.2",
     "nodemon": "^3.1.14",
+    "prisma": "^6.19.3",
     "tsx": "^4.12.0",
     "typescript": "^6.0.2",
     "vitest": "^5.1.1"

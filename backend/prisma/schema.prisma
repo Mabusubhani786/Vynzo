@@ -1,0 +1,264 @@
+// Mirrors the existing Mongoose collections in src/schemas/collections.
+// shortcut: sparse/partial unique filters are not expressible in Prisma schema; manage those indexes in MongoDB directly.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  app_name    String    @default("vynzo")
+  user_id     String    @unique
+  workspace_id String
+  role_code   String    @default("EMPLOYEE")
+  role_id     String    @default("")
+  role_name   String    @default("Employee")
+  name        String?
+  email       String?   @unique
+  first_name  String?
+  middle_name String?
+  last_name   String?
+  // Mongoose keeps user_name sparse-unique; Prisma cannot express sparse indexes.
+  user_name   String?
+  password    String
+  avatar      String?
+  is_active   Boolean   @default(true)
+  created_by  String    @default("System")
+  updated_by  String    @default("System")
+  created_date DateTime? @default(now())
+  updated_date DateTime? @updatedAt
+
+  @@index([app_name, workspace_id])
+  @@map("user")
+}
+
+model Workspace {
+  id             String    @id @default(auto()) @map("_id") @db.ObjectId
+  app_name       String    @default("vynzo")
+  workspace_id   String
+  name           String
+  owner_user_id  String
+  status         String    @default("active")
+  description    String?
+  total_projects Int       @default(0)
+  total_members  Int       @default(0)
+  created_by     String    @default("System")
+  updated_by     String    @default("System")
+  created_date   DateTime? @default(now())
+  updated_date   DateTime? @updatedAt
+
+  @@unique([app_name, workspace_id])
+  @@index([app_name, owner_user_id])
+  @@map("workspace")
+}
+
+model Role {
+  id           String    @id @default(auto()) @map("_id") @db.ObjectId
+  app_name     String    @default("vynzo")
+  code         String    @unique
+  name         String
+  scope        String
+  description  String?
+  is_system    Boolean   @default(true)
+  is_active    Boolean   @default(true)
+  created_by   String    @default("System")
+  updated_by   String    @default("System")
+  created_date DateTime? @default(now())
+  updated_date DateTime? @updatedAt
+
+  @@index([app_name, scope, is_active])
+  @@map("role")
+}
+
+model Invitation {
+  id                String    @id @default(auto()) @map("_id") @db.ObjectId
+  app_name          String    @default("vynzo")
+  invitation_id     String    @unique
+  workspace_id      String
+  email             String
+  first_name        String
+  last_name         String
+  role_code         String
+  token_hash        String    @unique
+  temp_password_hash String
+  invited_by_name   String
+  expires_at        DateTime
+  revoked_at        DateTime?
+  accepted_at       DateTime?
+  invited_by        String
+  created_date      DateTime? @default(now())
+  updated_date      DateTime? @updatedAt
+
+  @@index([app_name, workspace_id, email])
+  @@map("invitation")
+}
+
+model Project {
+  id              String    @id @default(auto()) @map("_id") @db.ObjectId
+  project_id      String
+  app_name        String    @default("vynzo")
+  workspace_id    String
+  name            String
+  description     String?
+  status          String    @default("active")
+  visibility      String    @default("workspace")
+  start_date      DateTime?
+  target_date     DateTime?
+  owner_user_id   String
+  team_ids        String[]  @default([])
+  primary_board_id String?
+  created_date    DateTime? @default(now())
+  updated_date    DateTime? @updatedAt
+
+  @@unique([app_name, project_id])
+  @@index([workspace_id, status])
+  @@map("project")
+}
+
+model ProjectMembership {
+  id            String    @id @default(auto()) @map("_id") @db.ObjectId
+  app_name      String    @default("vynzo")
+  workspace_id  String
+  workspace_name String
+  project_id    String
+  project_name  String
+  member_id     String
+  member_name   String
+  role_code     String
+  status        String    @default("active")
+  created_date  DateTime? @default(now())
+  updated_date  DateTime? @updatedAt
+
+  @@unique([app_name, workspace_id, project_id, member_id])
+  @@index([project_id, status])
+  @@index([member_id, workspace_id])
+  @@map("project_membership")
+}
+
+model Task {
+  id           String    @id @default(auto()) @map("_id") @db.ObjectId
+  task_id      String
+  app_name     String    @default("vynzo")
+  project_id   String
+  board_id     String
+  column_id    String
+  team_id      String
+  title        String
+  description  String?
+  priority     String    @default("medium")
+  assignee_id  String?
+  reporter_id  String
+  due_date     DateTime?
+  labels       String[]  @default([])
+  position     Int       @default(0)
+  version      Int       @default(1)
+  status       String    @default("active")
+  deleted_at   DateTime?
+  created_date DateTime? @default(now())
+  updated_date DateTime? @updatedAt
+
+  @@unique([app_name, task_id])
+  @@index([column_id, position])
+  @@index([project_id, team_id])
+  @@index([project_id, assignee_id])
+  @@map("task")
+}
+
+type TeamMember {
+  user_id String
+  role    String
+}
+
+model Team {
+  id           String       @id @default(auto()) @map("_id") @db.ObjectId
+  team_id      String
+  app_name     String       @default("vynzo")
+  workspace_id String
+  name         String
+  description  String?
+  status       String       @default("active")
+  member_ids   TeamMember[]
+  created_date DateTime?    @default(now())
+  updated_date DateTime?    @updatedAt
+
+  @@unique([app_name, team_id])
+  @@index([workspace_id, status])
+  @@map("team")
+}
+
+model TaskMember {
+  id           String    @id @default(auto()) @map("_id") @db.ObjectId
+  workspace_id String
+  project_id   String
+  member_id    String
+  member_name  String
+  task_id      String
+  task_title   String
+  relation     String
+  created_date DateTime? @default(now())
+  updated_date DateTime? @updatedAt
+
+  @@unique([member_id, task_id, relation])
+  @@index([member_id, project_id])
+  @@map("task_member")
+}
+
+model UserAuthToken {
+  id           String    @id @default(auto()) @map("_id") @db.ObjectId
+  app_name     String    @default("vynzo")
+  user_id      String    @db.ObjectId
+  token_hash   String    @unique
+  access_token String?
+  refresh_token String?
+  expire_date  DateTime?
+  limit        Int       @default(10)
+  rotated_from String?
+  family_id    String
+  expires_at   DateTime
+  revoked_at   DateTime?
+  device_info  String?
+  ip_address   String?
+  created_date DateTime? @default(now())
+  updated_date DateTime? @updatedAt
+
+  @@index([app_name, user_id])
+  @@index([user_id])
+  @@index([family_id])
+  @@index([expires_at])
+  @@map("user_auth_token")
+}
+
+model WorkspaceMember {
+  id            String    @id @default(auto()) @map("_id") @db.ObjectId
+  workspace_id  String
+  workspace_name String
+  member_id     String
+  member_name   String
+  role_code     String
+  created_date  DateTime? @default(now())
+  updated_date  DateTime? @updatedAt
+
+  @@unique([member_id, workspace_id])
+  @@index([workspace_id])
+  @@map("workspace_member")
+}
+
+model WorkspaceMembership {
+  id             String    @id @default(auto()) @map("_id") @db.ObjectId
+  app_name       String    @default("vynzo")
+  workspace_id   String
+  user_id        String
+  role_code      String
+  status         String    @default("active")
+  created_date   DateTime? @default(now())
+  updated_date   DateTime? @updatedAt
+
+  @@unique([app_name, workspace_id, user_id])
+  @@index([workspace_id, status])
+  @@map("workspace_membership")
+}
