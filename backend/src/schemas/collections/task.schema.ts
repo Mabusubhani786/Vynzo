@@ -15,6 +15,8 @@ export const taskSchema = new mongoose.Schema<ITask>(
     priority: { type: String, enum: ["low", "medium", "high", "critical"], default: "medium" },
     assignee_id: { type: String },
     reporter_id: { type: String, required: true },
+    parent_task_id: { type: String },
+    start_date: { type: Date },
     due_date: { type: Date },
     labels: { type: [String], default: [] },
     position: { type: Number, default: 0 },

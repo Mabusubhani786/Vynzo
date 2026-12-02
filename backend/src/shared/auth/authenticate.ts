@@ -39,6 +39,6 @@ export const makeAuthenticate =
     const userId = token ? verifyAccessToken(token) : null;
     if (!userId) throw new AppError(401, "unauthorized", "Unauthorized");
     const user = await findUserById(userId);
-    if (!user) throw new AppError(401, "unauthorized", "Unauthorized");
+    if (!user?.is_active) throw new AppError(401, "unauthorized", "Unauthorized");
     request.authUser = user;
   };

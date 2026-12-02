@@ -1,0 +1,105 @@
+import { randomUUID } from "node:crypto"
+import { expect, test } from "@playwright/test"
+
+test.use({ viewport: { width: 1536, height: 1024 } })
+
+test("a manager configures boards, roles, and project integrations", async ({
+  page,
+}, testInfo) => {
+  await page.goto("/sign-up")
+  await page.getByLabel("Name", { exact: true }).fill("Project Manager")
+  await page
+    .getByLabel("Email", { exact: true })
+    .fill(`manager-${randomUUID()}@example.test`)
+  await page.getByLabel("Password", { exact: true }).fill("Test password 2026")
+  await page.getByRole("button", { name: "Sign up" }).click()
+  await expect(page).toHaveURL(/\/workspaces\/?$/)
+  await page.getByText("Project Manager's Workspace", { exact: true }).click()
+  await expect(page).toHaveURL(/\/workspaces\/[^/]+$/)
+  await page.getByRole("link", { name: "Projects", exact: true }).click()
+  await page.getByRole("button", { name: "New project" }).click()
+  await page.getByLabel("Project name").fill("Product launch")
+  await page.getByLabel("New team name").fill("Product")
+  await page.getByRole("button", { name: "Create project" }).click()
+  await expect(
+    page.getByRole("region", { name: "Project board" })
+  ).toBeVisible()
+
+  await page.getByRole("button", { name: "New board" }).click()
+  await page.getByLabel("Board name").fill("Release QA")
+  await page.getByRole("button", { name: "Save board" }).click()
+  await expect(
+    page.getByLabel("Project board", { exact: true }).locator("option:checked")
+  ).toHaveText("Release QA")
+
+  await page.getByRole("button", { name: "New task" }).click()
+  await page
+    .getByLabel("Title", { exact: true })
+    .fill("Verify release checklist")
+  await page.getByRole("button", { name: "Create task" }).click()
+  await page.getByRole("button", { name: /Verify release checklist/ }).click()
+  const taskSheet = page.getByRole("dialog", { name: "Task details" })
+  await taskSheet
+    .getByLabel("Destination column")
+    .selectOption({ label: "Review" })
+  await taskSheet.getByRole("button", { name: "Move to column" }).click()
+  await expect(
+    taskSheet.getByRole("button", { name: "Move to column" })
+  ).toBeDisabled()
+  await taskSheet.getByRole("button", { name: "Close" }).click()
+  await expect(
+    page
+      .getByRole("region", { name: "Review", exact: true })
+      .getByRole("button", { name: /Verify release checklist/ })
+  ).toBeVisible()
+
+  await page.getByRole("button", { name: "Project settings" }).click()
+  const settings = page.getByRole("dialog", { name: "Project settings" })
+  await settings.getByLabel("Role name").fill("Workflow editor")
+  await settings.getByRole("checkbox", { name: "Manage board columns" }).check()
+  await settings.getByRole("button", { name: "Save role" }).click()
+  await expect(
+    settings.getByLabel("Role to edit").locator("option:checked")
+  ).toHaveText("Workflow editor")
+  await settings.getByRole("button", { name: "Close" }).click()
+
+  await page.getByRole("tab", { name: "Integrations" }).click()
+  await page.getByLabel("Key name").fill("QA reader")
+  await page.getByRole("button", { name: "Create key" }).click()
+  await expect(
+    page.getByText("Copy this value now. It will only be shown once.")
+  ).toBeVisible()
+  await page.getByRole("button", { name: "Dismiss" }).click()
+  await expect(page.getByText("QA reader", { exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Revoke key", exact: true }).click()
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Revoke key" })
+    .click()
+  await expect(page.getByText("No active API keys.")).toBeVisible()
+  await expect(page.getByLabel("Primary board column")).toBeEnabled()
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Export project" }).click(),
+  ])
+  expect(download.suggestedFilename()).toBe("vynzo-project.json")
+
+  await page.getByRole("tab", { name: "Board", exact: true }).click()
+  await testInfo.attach("project-board", {
+    body: await page.screenshot(),
+    contentType: "image/png",
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(
+    page.getByRole("region", { name: "Project board" })
+  ).toBeVisible()
+  const widths = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    page: document.documentElement.scrollWidth,
+  }))
+  expect(widths.page).toBeLessThanOrEqual(widths.viewport)
+  await testInfo.attach("project-board-mobile", {
+    body: await page.screenshot(),
+    contentType: "image/png",
+  })
+})

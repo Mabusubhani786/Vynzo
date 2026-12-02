@@ -1,7 +1,6 @@
 export interface StoredSession {
   access_token: string;
   decoded_token: Record<string, unknown>;
-  refresh_token: string;
   user_data: Record<string, unknown>;
   user_id: string;
   role_id: string;
@@ -13,7 +12,6 @@ export interface StoredSession {
 const KEYS = [
   "access_token",
   "decoded_token",
-  "refresh_token",
   "user_data",
   "user_id",
   "role_id",
@@ -66,7 +64,6 @@ const readJson = (key: string): Record<string, unknown> => {
 
 export const saveSession = (
   access_token: string,
-  refresh_token: string,
   user_data: Record<string, unknown>,
 ): void => {
   const decoded_token = decodeAccessToken(access_token);
@@ -87,7 +84,6 @@ export const saveSession = (
   const values: Record<string, string> = {
     access_token,
     decoded_token: JSON.stringify(decoded_token),
-    refresh_token,
     user_data: JSON.stringify(storedUserData),
     user_id,
     role_id,
@@ -96,6 +92,7 @@ export const saveSession = (
     email,
   };
   try {
+    sessionStorage.removeItem("refresh_token");
     for (const key of KEYS) sessionStorage.setItem(key, values[key] ?? "");
   } catch {
     // Storage unavailable (private mode / quota) — in-memory token still works.
@@ -105,15 +102,14 @@ export const saveSession = (
 export const readSession = (): StoredSession | null => {
   try {
     const access_token = sessionStorage.getItem("access_token") ?? "";
-    const refresh_token = sessionStorage.getItem("refresh_token") ?? "";
-    if (!access_token || !refresh_token) {
+    sessionStorage.removeItem("refresh_token");
+    if (!access_token) {
       clearSession();
       return null;
     }
     return {
       access_token,
-      refresh_token,
-      decoded_token: readJson("decoded_token"),
+        decoded_token: readJson("decoded_token"),
       user_data: readJson("user_data"),
       user_id: sessionStorage.getItem("user_id") ?? "",
       role_id: sessionStorage.getItem("role_id") ?? "",
@@ -130,6 +126,7 @@ export const readSession = (): StoredSession | null => {
 export const clearSession = (): void => {
   try {
     for (const key of KEYS) sessionStorage.removeItem(key);
+    sessionStorage.removeItem("refresh_token");
     sessionStorage.removeItem("vynzo_session"); // legacy blob from the previous shape
   } catch {
     // ignore
@@ -138,5 +135,5 @@ export const clearSession = (): void => {
 
 export const updateAccessSession = (access_token: string): void => {
   const current = readSession();
-  if (current) saveSession(access_token, current.refresh_token, current.user_data);
+  if (current) saveSession(access_token, current.user_data);
 };

@@ -25,20 +25,15 @@ const buildMessage = (input: InvitationEmailInput) => ({
   ].join("\n"),
 });
 
-export const sendInvitationEmail = async (input: InvitationEmailInput): Promise<void> => {
+export const sendInvitationEmail = async (input: InvitationEmailInput): Promise<"email" | "link"> => {
   const env = getEnv();
   const message = buildMessage(input);
 
-  if (!env.SMTP_USER || !env.SMTP_PASSWORD) {
+  if (env.INVITATION_DELIVERY === "link" || !env.SMTP_USER || !env.SMTP_PASSWORD) {
     if (env.NODE_ENV === "production") {
       throw new Error("Email delivery is not configured");
     }
-    console.info("[invitation email] dev fallback", {
-      to: message.to,
-      subject: message.subject,
-      text: message.text,
-    });
-    return;
+    return "link";
   }
 
   const transporter = nodemailer.createTransport({
@@ -52,4 +47,5 @@ export const sendInvitationEmail = async (input: InvitationEmailInput): Promise<
     from: env.EMAIL_FROM ?? `Vynzo <${env.SMTP_USER}>`,
     ...message,
   });
+  return "email";
 };

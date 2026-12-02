@@ -1,0 +1,119 @@
+import { randomUUID } from "node:crypto";
+import mongoose from "mongoose";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Project } from "@/schemas/collections/project.schema.ts";
+import { Task } from "@/schemas/collections/task.schema.ts";
+import { Workspace } from "@/schemas/collections/workspace.schema.ts";
+import { WorkspaceMembership } from "@/schemas/collections/workspace_membership.schema.ts";
+import domain from "./domain.controller.ts";
+
+const uri = process.env.VYNZO_TEST_MONGODB_URI;
+const owner = { user_id: "owner", email: "owner@example.test" };
+const member = { user_id: "member", email: "member@example.test" };
+const viewer = { user_id: "viewer", email: "viewer@example.test" };
+const workspaceId = "workspace";
+
+describe.runIf(Boolean(uri))("project, board, and team-owned tasks", () => {
+  beforeAll(async () => {
+    await mongoose.connect(uri!, {
+      dbName: `vynzo_domain_test_${randomUUID().replaceAll("-", "")}`,
+      serverSelectionTimeoutMS: 5_000,
+    });
+    await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
+    await Workspace.create({ workspace_id: workspaceId, name: "Studio", owner_user_id: owner.user_id });
+    await WorkspaceMembership.create([
+      { workspace_id: workspaceId, user_id: member.user_id, role_code: "MEMBER" },
+      { workspace_id: workspaceId, user_id: viewer.user_id, role_code: "VIEWER" },
+    ]);
+  }, 15_000);
+
+  afterAll(async () => {
+    if (mongoose.connection.readyState !== 1) return;
+    await mongoose.connection.dropDatabase();
+    await mongoose.disconnect();
+  });
+
+  it("persists the primary board, serializes versioned moves, and protects active teams", async () => {
+    const project = await domain.createProject(owner, {
+      workspace_id: workspaceId, name: "Core workflow", initial_team_name: "Engineering",
+    });
+    const board = await domain.getBoard(member, project.project_id);
+    expect(board.board.board_id).toBe(project.primary_board_id);
+    expect(board.columns.map(({ name }) => name)).toEqual(["To Do", "In Progress", "Review", "Done"]);
+    expect(board.can_write).toBe(true);
+    expect((await domain.getBoard(viewer, project.project_id)).can_write).toBe(false);
+
+    const first = board.columns[0]!;
+    const second = board.columns[1]!;
+    const teamId = board.teams[0]!.team_id;
+    const input = { title: "Build board", team_id: teamId, column_id: first.column_id };
+    await expect(domain.createTask(viewer, project.project_id, input)).rejects.toMatchObject({ statusCode: 403 });
+    await domain.addTeamMember(owner, teamId, member.user_id, "TEAM_MEMBER");
+    const task = await domain.createTask(member, project.project_id, { ...input, assignee_id: member.user_id });
+    expect(task).toMatchObject({ version: 1, board_id: project.primary_board_id, team_id: teamId, assignee_id: member.user_id });
+
+    await expect(domain.changeColumn(owner, first.column_id, null)).rejects.toMatchObject({ statusCode: 409 });
+    await expect(domain.removeProjectTeam(owner, project.project_id, teamId)).rejects.toMatchObject({ statusCode: 409 });
+    await expect(domain.deleteTask(member, task.task_id)).rejects.toMatchObject({ statusCode: 403 });
+
+    const move = { column_id: second.column_id, position: 0, expected_version: task.version };
+    const outcomes = await Promise.allSettled([
+      domain.moveTask(member, task.task_id, move),
+      domain.moveTask(member, task.task_id, move),
+    ]);
+    expect(outcomes.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
+    expect(outcomes.find(({ status }) => status === "rejected")).toMatchObject({ reason: { statusCode: 409 } });
+    expect((await domain.getBoard(member, project.project_id)).tasks).toMatchObject([
+      { task_id: task.task_id, column_id: second.column_id, position: 0, version: 2 },
+    ]);
+  });
+
+  it("repairs old project boards while retaining imported tasks and stable column IDs", async () => {
+    const project = await domain.createProject(owner, {
+      workspace_id: workspaceId, name: "Imported", initial_team_name: "Operations",
+    });
+    await Project.updateOne({ project_id: project.project_id }, { $unset: { primary_board_id: "", primary_columns: "" } });
+    await Task.create({
+      project_id: project.project_id, task_id: "imported-task", board_id: "imported-board",
+      column_id: "imported-column", title: "Imported task", reporter_id: owner.user_id, team_id: project.team_ids[0],
+    });
+    const board = await domain.getBoard(owner, project.project_id);
+    expect(board.board.board_id).toBe("imported-board");
+    expect(board.columns[0]?.column_id).toBe("imported-column");
+    expect(board.tasks[0]?.task_id).toBe("imported-task");
+    expect((await domain.getBoard(owner, project.project_id)).columns).toEqual(board.columns);
+  });
+
+  it("scopes additional boards and custom permissions to a private project", async () => {
+    const project = await domain.createProject(owner, {
+      workspace_id: workspaceId, name: "Private project", initial_team_name: "Research", visibility: "private",
+    });
+    const { project_id: projectId } = project;
+    await expect(domain.getBoard(member, projectId)).rejects.toMatchObject({ statusCode: 404 });
+    const role = await domain.saveProjectRole(owner, projectId, undefined, {
+      name: "Column editor", permissions: ["manage_columns"],
+    });
+    await domain.setProjectMember(owner, projectId, member.user_id, role!.role_id);
+    const primary = await domain.getBoard(member, projectId);
+    expect(primary).toMatchObject({ can_manage: false, can_write: false, can_manage_columns: true });
+    await expect(domain.saveBoard(member, projectId, undefined, "Restricted")).rejects.toMatchObject({ statusCode: 403 });
+
+    const additional = await domain.saveBoard(owner, projectId, undefined, "Experiments");
+    const column = await domain.createColumn(member, projectId, {
+      name: "Verified", board_id: additional!.board_id, is_done: true,
+    });
+    const task = await domain.createTask(owner, projectId, {
+      column_id: column.column_id, team_id: project.team_ids[0]!, title: "Secondary only",
+    });
+    const second = await domain.getBoard(member, projectId, additional!.board_id);
+    expect(second.columns).toContainEqual(column);
+    expect(second.tasks).toMatchObject([{ task_id: task.task_id }]);
+    expect((await domain.getBoard(owner, projectId)).tasks).toHaveLength(0);
+    await expect(domain.moveTask(owner, task.task_id, {
+      column_id: primary.columns[0]!.column_id, position: 0, expected_version: task.version,
+    })).rejects.toMatchObject({ statusCode: 404 });
+    await expect(domain.saveProjectRole(owner, projectId, role!.role_id, null)).rejects.toMatchObject({ statusCode: 409 });
+    await domain.setProjectMember(owner, projectId, member.user_id, null);
+    await expect(domain.getBoard(member, projectId, additional!.board_id)).rejects.toMatchObject({ statusCode: 404 });
+  });
+});

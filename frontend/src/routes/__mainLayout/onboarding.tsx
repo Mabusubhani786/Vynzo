@@ -16,7 +16,7 @@ function OnboardingPage() {
           <li>Create your first project and board.</li>
         </ol>
       </Card>
-      <Button render={<Link to="/workspaces" />} className="w-fit">
+      <Button nativeButton={false} render={<Link to="/workspaces" />} className="w-fit">
         Go to workspaces
       </Button>
     </div>

@@ -1,74 +1,299 @@
-import { request } from "@/lib/api.ts";
+import { request } from "@/lib/api.ts"
 
 export interface Project {
-  project_id: string;
-  workspace_id: string;
-  name: string;
-  description?: string;
-  status: string;
-  team_ids: string[];
-  primary_board_id?: string;
+  project_id: string
+  workspace_id: string
+  name: string
+  description?: string
+  status: string
+  visibility?: "workspace" | "private"
+  start_date?: string | null
+  target_date?: string | null
+  team_ids: string[]
+  primary_board_id?: string
 }
+
 export interface Column {
-  column_id: string;
-  board_id: string;
-  project_id: string;
-  name: string;
-  position: number;
+  column_id: string
+  board_id: string
+  project_id: string
+  name: string
+  position: number
+  is_done: boolean
 }
+
+export type ProjectAccessRole = "PROJECT_MANAGER" | "MEMBER" | "VIEWER"
+
+export interface ProjectGrant {
+  member_id: string
+  member_name: string
+  role_code: string
+}
+
+export const projectPermissions = [
+  "write_tasks",
+  "delete_tasks",
+  "manage_columns",
+] as const
+export type ProjectPermission = (typeof projectPermissions)[number]
+export interface ProjectRole {
+  role_id: string
+  name: string
+  permissions: ProjectPermission[]
+}
+export interface ProjectBoardSummary {
+  board_id: string
+  name: string
+  is_primary: boolean
+}
+
+export type TeamRole = "TEAM_LEAD" | "TEAM_MEMBER"
+
 export interface Team {
-  team_id: string;
-  workspace_id: string;
-  name: string;
-  status: string;
+  team_id: string
+  workspace_id: string
+  name: string
+  description?: string
+  status: string
+  member_ids: Array<{ user_id: string; role: TeamRole }>
 }
+
+export const priorities = ["low", "medium", "high", "critical"] as const
+export type Priority = (typeof priorities)[number]
+
 export interface Task {
-  task_id: string;
-  project_id: string;
-  column_id: string;
-  team_id: string;
-  title: string;
-  priority: string;
-  assignee_id?: string;
-  reporter_id: string;
-  position: number;
-  version: number;
+  task_id: string
+  project_id: string
+  board_id?: string
+  column_id: string
+  team_id: string
+  title: string
+  description?: string
+  priority: Priority
+  assignee_id?: string | null
+  due_date?: string | null
+  start_date?: string | null
+  parent_task_id?: string | null
+  reporter_id: string
+  position: number
+  version: number
 }
+
+export interface BoardSnapshot {
+  board: { board_id: string; project_id: string; name: string }
+  columns: Column[]
+  teams: Team[]
+  tasks: Task[]
+  can_manage: boolean
+  can_write: boolean
+  can_delete_tasks: boolean
+  can_manage_columns: boolean
+}
+
+export type ProjectInput = Pick<
+  Project,
+  "name" | "description" | "visibility" | "start_date" | "target_date"
+>
+export type ProjectCreateInput = ProjectInput &
+  ({ initial_team_name: string } | { initial_team_id: string })
+export type TaskInput = Pick<
+  Task,
+  | "column_id"
+  | "team_id"
+  | "title"
+  | "description"
+  | "assignee_id"
+  | "due_date"
+  | "start_date"
+> & {
+  priority?: Priority
+}
+
+const projectPath = (projectId: string) =>
+  `/api/v1/projects/${encodeURIComponent(projectId)}`
+const taskPath = (taskId: string) =>
+  `/api/v1/tasks/${encodeURIComponent(taskId)}`
+const teamPath = (teamId: string) =>
+  `/api/v1/teams/${encodeURIComponent(teamId)}`
+const columnPath = (columnId: string) =>
+  `/api/v1/columns/${encodeURIComponent(columnId)}`
+const workspacePath = (workspaceId: string) =>
+  `/api/v1/workspaces/${encodeURIComponent(workspaceId)}`
+
+const json = (method: "POST" | "PATCH" | "PUT", body: object): RequestInit => ({
+  method,
+  body: JSON.stringify(body),
+})
+const remove: RequestInit = { method: "DELETE" }
 
 export const listProjects = (workspaceId: string) =>
-  request<Project[]>(`/api/v1/workspaces/${workspaceId}/projects`);
+  request<Project[]>(`${workspacePath(workspaceId)}/projects`)
 
-export const createProject = (workspaceId: string, name: string, initialTeamName: string) =>
-  request<Project>(`/api/v1/workspaces/${workspaceId}/projects`, {
-    method: "POST",
-    body: JSON.stringify({ name, initial_team_name: initialTeamName }),
-  });
+export const createProject = (workspaceId: string, input: ProjectCreateInput) =>
+  request<Project>(
+    `${workspacePath(workspaceId)}/projects`,
+    json("POST", input)
+  )
 
 export const getProject = (projectId: string) =>
-  request<Project>(`/api/v1/projects/${projectId}`);
+  request<Project>(projectPath(projectId))
 
-export const getBoard = (projectId: string) =>
-  request<{ board: { board_id: string; name: string }; columns: Column[] }>(
-    `/api/v1/projects/${projectId}/board`,
-  );
-
-export const listProjectTeams = (projectId: string) =>
-  request<Team[]>(`/api/v1/projects/${projectId}/teams`);
-
-export const listTasks = (projectId: string) =>
-  request<Task[]>(`/api/v1/projects/${projectId}/tasks`);
-
-export const createTask = (
+export const updateProject = (
   projectId: string,
-  input: { column_id: string; team_id: string; title: string; priority?: string },
-) =>
-  request<Task>(`/api/v1/projects/${projectId}/tasks`, {
-    method: "POST",
-    body: JSON.stringify(input),
-  });
+  input: Partial<ProjectInput>
+) => request<Project>(projectPath(projectId), json("PATCH", input))
 
-export const associateTeam = (projectId: string, teamId: string) =>
-  request<Project>(`/api/v1/projects/${projectId}/teams`, {
-    method: "POST",
-    body: JSON.stringify({ team_id: teamId }),
-  });
+export const archiveProject = (projectId: string) =>
+  request<Project>(projectPath(projectId), remove)
+
+export const listProjectGrants = (projectId: string) =>
+  request<ProjectGrant[]>(`${projectPath(projectId)}/members`)
+
+export const grantProjectAccess = (
+  projectId: string,
+  userId: string,
+  role: string
+) =>
+  request<null>(
+    `${projectPath(projectId)}/members/${encodeURIComponent(userId)}`,
+    json("PUT", { role })
+  )
+
+export const revokeProjectAccess = (projectId: string, userId: string) =>
+  request<null>(
+    `${projectPath(projectId)}/members/${encodeURIComponent(userId)}`,
+    remove
+  )
+
+export const getBoard = (projectId: string, boardId?: string) =>
+  request<BoardSnapshot>(
+    boardId
+      ? `${projectPath(projectId)}/boards/${encodeURIComponent(boardId)}`
+      : `${projectPath(projectId)}/board`
+  )
+
+export const listBoards = (projectId: string) =>
+  request<ProjectBoardSummary[]>(`${projectPath(projectId)}/boards`)
+
+export const createBoard = (projectId: string, name: string) =>
+  request<ProjectBoardSummary>(
+    `${projectPath(projectId)}/boards`,
+    json("POST", { name })
+  )
+
+export const renameBoard = (projectId: string, boardId: string, name: string) =>
+  request<ProjectBoardSummary>(
+    `${projectPath(projectId)}/boards/${encodeURIComponent(boardId)}`,
+    json("PATCH", { name })
+  )
+
+export const archiveBoard = (projectId: string, boardId: string) =>
+  request<null>(
+    `${projectPath(projectId)}/boards/${encodeURIComponent(boardId)}`,
+    remove
+  )
+
+export const listProjectRoles = (projectId: string) =>
+  request<ProjectRole[]>(`${projectPath(projectId)}/roles`)
+
+export const saveProjectRole = (
+  projectId: string,
+  input: Pick<ProjectRole, "name" | "permissions">,
+  roleId?: string
+) =>
+  roleId
+    ? request<ProjectRole>(
+        `${projectPath(projectId)}/roles/${encodeURIComponent(roleId)}`,
+        json("PATCH", input)
+      )
+    : request<ProjectRole>(
+        `${projectPath(projectId)}/roles`,
+        json("POST", input)
+      )
+
+export const deleteProjectRole = (projectId: string, roleId: string) =>
+  request<null>(
+    `${projectPath(projectId)}/roles/${encodeURIComponent(roleId)}`,
+    remove
+  )
+
+export const createColumn = (
+  projectId: string,
+  name: string,
+  is_done: boolean,
+  board_id: string
+) =>
+  request<Column>(
+    `${projectPath(projectId)}/columns`,
+    json("POST", { name, is_done, board_id })
+  )
+
+export const updateColumn = (
+  columnId: string,
+  name: string,
+  is_done: boolean
+) => request<Column>(columnPath(columnId), json("PATCH", { name, is_done }))
+
+export const reorderColumn = (columnId: string, position: number) =>
+  request<Column>(
+    `${columnPath(columnId)}/reorder`,
+    json("PATCH", { position })
+  )
+
+export const deleteColumn = (columnId: string) =>
+  request<null>(columnPath(columnId), remove)
+
+export const createTask = (projectId: string, input: TaskInput) =>
+  request<Task>(`${projectPath(projectId)}/tasks`, json("POST", input))
+
+export const getTask = (taskId: string) => request<Task>(taskPath(taskId))
+
+export const updateTask = (
+  taskId: string,
+  input: Omit<TaskInput, "column_id"> & { expected_version: number }
+) => request<Task>(taskPath(taskId), json("PATCH", input))
+
+export const moveTask = (
+  taskId: string,
+  column_id: string,
+  position: number,
+  expected_version: number
+) =>
+  request<Task>(
+    `${taskPath(taskId)}/move`,
+    json("PATCH", { column_id, position, expected_version })
+  )
+
+export const deleteTask = (taskId: string) =>
+  request<null>(taskPath(taskId), remove)
+
+export const listWorkspaceTeams = (workspaceId: string) =>
+  request<Team[]>(`${workspacePath(workspaceId)}/teams`)
+
+export const createTeam = (workspaceId: string, name: string) =>
+  request<Team>(`${workspacePath(workspaceId)}/teams`, json("POST", { name }))
+
+export const renameTeam = (teamId: string, name: string) =>
+  request<Team>(teamPath(teamId), json("PATCH", { name }))
+
+export const archiveTeam = (teamId: string) =>
+  request<null>(teamPath(teamId), remove)
+
+export const associateTeam = (projectId: string, team_id: string) =>
+  request<Project>(`${projectPath(projectId)}/teams`, json("POST", { team_id }))
+
+export const detachTeam = (projectId: string, teamId: string) =>
+  request<Project>(
+    `${projectPath(projectId)}/teams/${encodeURIComponent(teamId)}`,
+    remove
+  )
+
+export const addTeamMember = (
+  teamId: string,
+  user_id: string,
+  role: TeamRole
+) =>
+  request<Team>(`${teamPath(teamId)}/members`, json("POST", { user_id, role }))
+
+export const removeTeamMember = (teamId: string, userId: string) =>
+  request<null>(`${teamPath(teamId)}/members/${userId}`, remove)

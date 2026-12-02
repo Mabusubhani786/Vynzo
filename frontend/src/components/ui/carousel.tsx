@@ -11,6 +11,7 @@ type CarouselApi = UseEmblaCarouselType[1]
 type UseCarouselParameters = Parameters<typeof useEmblaCarousel>
 type CarouselOptions = UseCarouselParameters[0]
 type CarouselPlugin = UseCarouselParameters[1]
+type ScrollAvailability = "none" | "previous" | "next" | "both"
 
 type CarouselProps = {
   opts?: CarouselOptions
@@ -56,14 +57,27 @@ function Carousel({
     },
     plugins
   )
-  const [canScrollPrev, setCanScrollPrev] = React.useState(false)
-  const [canScrollNext, setCanScrollNext] = React.useState(false)
-
-  const onSelect = React.useCallback((api: CarouselApi) => {
-    if (!api) return
-    setCanScrollPrev(api.canScrollPrev())
-    setCanScrollNext(api.canScrollNext())
-  }, [])
+  const subscribe = React.useCallback(
+    (onChange: () => void) => {
+      if (!api) return () => undefined
+      api.on("select", onChange).on("reInit", onChange)
+      return () => {
+        api.off("select", onChange).off("reInit", onChange)
+      }
+    },
+    [api]
+  )
+  const scrollDirections = React.useSyncExternalStore<ScrollAvailability>(
+    subscribe,
+    () => {
+      const previous = api?.canScrollPrev() ?? false
+      const next = api?.canScrollNext() ?? false
+      if (previous && next) return "both"
+      if (previous) return "previous"
+      return next ? "next" : "none"
+    },
+    () => "none"
+  )
 
   const scrollPrev = React.useCallback(() => {
     api?.scrollPrev()
@@ -91,17 +105,6 @@ function Carousel({
     setApi(api)
   }, [api, setApi])
 
-  React.useEffect(() => {
-    if (!api) return
-    onSelect(api)
-    api.on("reInit", onSelect)
-    api.on("select", onSelect)
-
-    return () => {
-      api?.off("select", onSelect)
-    }
-  }, [api, onSelect])
-
   return (
     <CarouselContext.Provider
       value={{
@@ -112,8 +115,10 @@ function Carousel({
           orientation || (opts?.axis === "y" ? "vertical" : "horizontal"),
         scrollPrev,
         scrollNext,
-        canScrollPrev,
-        canScrollNext,
+        canScrollPrev:
+          scrollDirections === "previous" || scrollDirections === "both",
+        canScrollNext:
+          scrollDirections === "next" || scrollDirections === "both",
       }}
     >
       <div

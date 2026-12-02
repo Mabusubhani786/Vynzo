@@ -1,0 +1,44 @@
+import mongoose from "mongoose";
+import { collectionOptions } from "./collection_options.ts";
+
+const keySchema = new mongoose.Schema({
+  key_id: { type: String, required: true, unique: true },
+  token_hash: { type: String, required: true, unique: true },
+  project_id: { type: String, required: true, index: true },
+  created_by: { type: String, required: true },
+  name: { type: String, required: true },
+}, { ...collectionOptions, collection: "project_api_key" });
+export const ProjectKey = mongoose.model("ProjectKey", keySchema);
+
+const webhookSchema = new mongoose.Schema({
+  hook_id: { type: String, required: true, unique: true },
+  project_id: { type: String, required: true, index: true },
+  url: { type: String, required: true },
+  secret: { type: String, required: true },
+}, { ...collectionOptions, collection: "project_webhook" });
+export const ProjectWebhook = mongoose.model("ProjectWebhook", webhookSchema);
+
+const deliverySchema = new mongoose.Schema({
+  hook_id: { type: String, required: true },
+  event_id: { type: String, required: true },
+  payload: { type: String, required: true },
+  attempts: { type: Number, default: 0 },
+  next_at: { type: Date, required: true, index: true },
+  finished_at: Date,
+  purge_at: { type: Date, expires: 0 },
+}, { ...collectionOptions, collection: "webhook_delivery" });
+deliverySchema.index({ hook_id: 1, event_id: 1 }, { unique: true });
+export const WebhookDelivery = mongoose.model("WebhookDelivery", deliverySchema);
+
+const recurrenceSchema = new mongoose.Schema({
+  recurrence_id: { type: String, required: true, unique: true },
+  project_id: { type: String, required: true, index: true },
+  created_by: { type: String, required: true },
+  title: { type: String, required: true },
+  team_id: { type: String, required: true },
+  column_id: { type: String, required: true },
+  interval_days: { type: Number, required: true },
+  next_run_at: { type: Date, required: true, index: true },
+  lease_until: Date,
+}, { ...collectionOptions, collection: "task_recurrence" });
+export const TaskRecurrence = mongoose.model("TaskRecurrence", recurrenceSchema);

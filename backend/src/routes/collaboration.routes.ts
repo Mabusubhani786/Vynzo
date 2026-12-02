@@ -1,0 +1,53 @@
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import { z } from "zod";
+import { collaboration } from "@/controllers/collaboration.controller.ts";
+import identityController from "@/controllers/identity.controller.ts";
+import { makeAuthenticate } from "@/shared/auth/authenticate.ts";
+import { AppError } from "@/shared/errors/index.ts";
+import { errorResponses, ok, successSchema } from "@/shared/utils/response.ts";
+
+const taskParam = z.object({ taskId: z.string().min(1).max(100) });
+const commentParam = taskParam.extend({ commentId: z.string().uuid() });
+const projectParam = z.object({ projectId: z.string().min(1).max(100) });
+const notificationParam = z.object({ notificationId: z.string().uuid() });
+const cursor = z.object({ before: z.string().regex(/^[a-f\d]{24}$/i).optional() });
+const commentBody = z.object({ content: z.string().trim().min(1).max(5000) });
+const response = { 200: successSchema(z.unknown()), ...errorResponses(401, 403, 404, 422, 500) };
+const actor = (request: FastifyRequest) => {
+  if (!request.authUser) throw new AppError(401, "unauthorized", "Unauthorized");
+  return request.authUser;
+};
+
+export function registerCollaborationRoutes(app: FastifyInstance): void {
+  const preHandler = makeAuthenticate(identityController.findUserById);
+  app.get("/api/v1/tasks/:taskId/comments", {
+    preHandler, schema: { tags: ["Collaboration"], params: taskParam, querystring: cursor, response },
+  }, async (request) => ok(await collaboration.comments(actor(request), taskParam.parse(request.params).taskId, cursor.parse(request.query).before)));
+  app.post("/api/v1/tasks/:taskId/comments", {
+    preHandler, schema: { tags: ["Collaboration"], params: taskParam, body: commentBody, response },
+  }, async (request) => ok(await collaboration.addComment(actor(request), taskParam.parse(request.params).taskId, commentBody.parse(request.body).content)));
+  app.patch("/api/v1/tasks/:taskId/comments/:commentId", {
+    preHandler, schema: { tags: ["Collaboration"], params: commentParam, body: commentBody, response },
+  }, async (request) => {
+    const { taskId, commentId } = commentParam.parse(request.params);
+    return ok(await collaboration.changeComment(actor(request), taskId, commentId, commentBody.parse(request.body).content));
+  });
+  app.delete("/api/v1/tasks/:taskId/comments/:commentId", {
+    preHandler, schema: { tags: ["Collaboration"], params: commentParam, response },
+  }, async (request) => {
+    const { taskId, commentId } = commentParam.parse(request.params);
+    return ok(await collaboration.changeComment(actor(request), taskId, commentId));
+  });
+  app.get("/api/v1/projects/:projectId/activity", {
+    preHandler, schema: { tags: ["Collaboration"], params: projectParam, querystring: cursor, response },
+  }, async (request) => ok(await collaboration.activity(actor(request), projectParam.parse(request.params).projectId, cursor.parse(request.query).before)));
+  app.get("/api/v1/notifications", {
+    preHandler, schema: { tags: ["Collaboration"], response },
+  }, async (request) => ok(await collaboration.notifications(actor(request))));
+  app.patch("/api/v1/notifications/:notificationId/read", {
+    preHandler, schema: { tags: ["Collaboration"], params: notificationParam, response },
+  }, async (request) => ok(await collaboration.readNotification(actor(request), notificationParam.parse(request.params).notificationId)));
+  app.get("/api/v1/dashboard", {
+    preHandler, schema: { tags: ["Dashboard"], response },
+  }, async (request) => ok(await collaboration.dashboard(actor(request))));
+}

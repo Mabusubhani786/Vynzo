@@ -98,6 +98,26 @@ model Invitation {
   @@map("invitation")
 }
 
+type ProjectColumn {
+  column_id String
+  name      String
+  position  Int
+  is_done   Boolean @default(false)
+}
+
+type ProjectBoard {
+  board_id String
+  name     String
+  columns  ProjectColumn[]
+  archived Boolean @default(false)
+}
+
+type ProjectRole {
+  role_id     String
+  name        String
+  permissions String[]
+}
+
 model Project {
   id              String    @id @default(auto()) @map("_id") @db.ObjectId
   project_id      String
@@ -112,11 +132,17 @@ model Project {
   owner_user_id   String
   team_ids        String[]  @default([])
   primary_board_id String?
+  primary_columns ProjectColumn[]
+  additional_boards ProjectBoard[]
+  custom_roles    ProjectRole[]
+  board_revision Int       @default(0)
   created_date    DateTime? @default(now())
   updated_date    DateTime? @updatedAt
 
   @@unique([app_name, project_id])
   @@index([workspace_id, status])
+  @@index([primary_columns.column_id, status])
+  @@index([additional_boards.columns.column_id, status])
   @@map("project")
 }
 
@@ -130,6 +156,7 @@ model ProjectMembership {
   member_id     String
   member_name   String
   role_code     String
+  explicit_access Boolean @default(false)
   status        String    @default("active")
   created_date  DateTime? @default(now())
   updated_date  DateTime? @updatedAt
@@ -153,6 +180,8 @@ model Task {
   priority     String    @default("medium")
   assignee_id  String?
   reporter_id  String
+  parent_task_id String?
+  start_date   DateTime?
   due_date     DateTime?
   labels       String[]  @default([])
   position     Int       @default(0)
@@ -180,6 +209,7 @@ model Team {
   app_name     String       @default("vynzo")
   workspace_id String
   name         String
+  association_revision Int @default(0)
   description  String?
   status       String       @default("active")
   member_ids   TeamMember[]
@@ -261,4 +291,211 @@ model WorkspaceMembership {
   @@unique([app_name, workspace_id, user_id])
   @@index([workspace_id, status])
   @@map("workspace_membership")
+}
+
+model TaskChecklistItem {
+  id           String    @id @default(auto()) @map("_id") @db.ObjectId
+  item_id      String    @unique
+  task_id      String
+  title        String
+  done         Boolean   @default(false)
+  created_date DateTime? @default(now())
+  updated_date DateTime? @updatedAt
+
+  @@index([task_id])
+  @@map("task_checklist_item")
+}
+
+model TaskAttachment {
+  id            String    @id @default(auto()) @map("_id") @db.ObjectId
+  attachment_id String    @unique
+  task_id       String
+  uploader_id   String
+  name          String
+  content_type  String
+  size          Int
+  bytes         Bytes
+  created_date  DateTime? @default(now())
+  updated_date  DateTime? @updatedAt
+
+  @@index([task_id])
+  @@map("task_attachment")
+}
+
+model SavedView {
+  id           String    @id @default(auto()) @map("_id") @db.ObjectId
+  view_id      String    @unique
+  user_id      String
+  project_id   String
+  name         String
+  filters      Json
+  created_date DateTime? @default(now())
+  updated_date DateTime? @updatedAt
+
+  @@index([user_id, project_id])
+  @@map("saved_view")
+}
+
+type PlanningSprint {
+  sprint_id String
+  name      String
+  start     String
+  end       String
+  status    String
+}
+
+type PlanningMilestone {
+  milestone_id String
+  name         String
+  date         String
+}
+
+type PlanningAssignment {
+  task_id   String
+  sprint_id String?
+  position  Int
+}
+
+type PlanningEstimate {
+  task_id String
+  hours   Int
+}
+
+type PlanningDependency {
+  task_id    String
+  depends_on String
+}
+
+type PlanningCapacity {
+  team_id String
+  hours   Int
+}
+
+model ProjectPlanning {
+  id           String               @id @default(auto()) @map("_id") @db.ObjectId
+  project_id   String               @unique
+  revision     Int                  @default(0)
+  sprints      PlanningSprint[]
+  milestones   PlanningMilestone[]
+  assignments  PlanningAssignment[]
+  estimates    PlanningEstimate[]
+  dependencies PlanningDependency[]
+  capacity     PlanningCapacity[]
+  created_date DateTime?            @default(now())
+  updated_date DateTime?            @updatedAt
+
+  @@map("project_planning")
+}
+
+model TaskComment {
+  id           String    @id @default(auto()) @map("_id") @db.ObjectId
+  comment_id   String    @unique
+  task_id      String
+  project_id   String
+  author_id    String
+  author_name  String
+  content      String
+  created_date DateTime?
+  updated_date DateTime?
+
+  @@index([task_id, created_date(sort: Desc)])
+  @@map("task_comment")
+}
+
+model ProjectActivity {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  event_id     String   @unique
+  project_id   String?
+  workspace_id String?
+  type         String
+  actor_id     String
+  resource_id  String
+  occurred_at  DateTime
+  created_date DateTime?
+  updated_date DateTime?
+
+  @@index([project_id, id(sort: Desc)])
+  @@index([workspace_id, id(sort: Desc)])
+  @@map("project_activity")
+}
+
+model UserNotification {
+  id              String    @id @default(auto()) @map("_id") @db.ObjectId
+  notification_id String    @unique
+  event_id        String
+  user_id         String
+  project_id      String
+  workspace_id    String
+  task_id         String
+  title           String
+  read_at         DateTime?
+  created_date    DateTime?
+  updated_date    DateTime?
+
+  @@unique([user_id, event_id])
+  @@index([user_id, created_date(sort: Desc)])
+  @@map("user_notification")
+}
+
+model ProjectApiKey {
+  id           String    @id @default(auto()) @map("_id") @db.ObjectId
+  key_id       String    @unique
+  token_hash   String    @unique
+  project_id   String
+  created_by   String
+  name         String
+  created_date DateTime?
+  updated_date DateTime?
+
+  @@index([project_id])
+  @@map("project_api_key")
+}
+
+model ProjectWebhook {
+  id           String    @id @default(auto()) @map("_id") @db.ObjectId
+  hook_id      String    @unique
+  project_id   String
+  url          String
+  secret       String
+  created_date DateTime?
+  updated_date DateTime?
+
+  @@index([project_id])
+  @@map("project_webhook")
+}
+
+model WebhookDelivery {
+  id           String    @id @default(auto()) @map("_id") @db.ObjectId
+  hook_id      String
+  event_id     String
+  payload      String
+  attempts     Int       @default(0)
+  next_at      DateTime
+  finished_at  DateTime?
+  purge_at     DateTime?
+  created_date DateTime?
+  updated_date DateTime?
+
+  @@unique([hook_id, event_id])
+  @@index([next_at])
+  @@map("webhook_delivery")
+}
+
+model TaskRecurrence {
+  id             String    @id @default(auto()) @map("_id") @db.ObjectId
+  recurrence_id  String    @unique
+  project_id     String
+  created_by     String
+  title          String
+  team_id        String
+  column_id      String
+  interval_days  Int
+  next_run_at    DateTime
+  lease_until    DateTime?
+  created_date   DateTime?
+  updated_date   DateTime?
+
+  @@index([project_id])
+  @@index([next_run_at])
+  @@map("task_recurrence")
 }

@@ -8,4 +8,5 @@ export interface IProjectMembership {
   member_name: string;
   role_code: string;
   status: "active" | "removed";
+  explicit_access?: boolean;
 }

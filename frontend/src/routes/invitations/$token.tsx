@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -8,7 +8,9 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api.ts";
 import { applySession } from "@/lib/auth.ts";
+import { useAuth } from "@/lib/auth.tsx";
 import { readSession } from "@/lib/session-token.ts";
+import { useWorkspaces } from "@/features/workspace/context.tsx";
 import {
   acceptInvitation,
   activateInvitation,
@@ -30,6 +32,9 @@ const messageFor = (error: unknown): string => {
 function RouteComponent() {
   const { token } = Route.useParams();
   const navigate = useNavigate();
+  const { logout } = useAuth();
+  const { refresh } = useWorkspaces();
+  const returnTo = `/invitations/${encodeURIComponent(token)}`;
   const [preview, setPreview] = useState<InvitationPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -62,6 +67,7 @@ function RouteComponent() {
         new_password: newPassword,
       });
       applySession(result.auth as unknown as Parameters<typeof applySession>[0]);
+      void refresh().catch(() => undefined);
       await navigate({ to: "/workspaces/$workspaceId", params: { workspaceId: result.workspace.workspace_id } });
     } catch (cause) {
       setError(
@@ -79,6 +85,7 @@ function RouteComponent() {
     setError(null);
     try {
       const workspace = await acceptInvitation(token);
+      void refresh().catch(() => undefined);
       await navigate({ to: "/workspaces/$workspaceId", params: { workspaceId: workspace.workspace_id } });
     } catch (cause) {
       setError(messageFor(cause));
@@ -106,8 +113,20 @@ function RouteComponent() {
               <Button disabled={busy} onClick={accept}>
                 {busy ? "Joining..." : "Accept invitation"}
               </Button>
+            ) : session ? (
+              <Button variant="outline" onClick={async () => {
+                try {
+                  await logout();
+                  await navigate({ to: "/sign-in", search: { returnTo } });
+                } catch {
+                  setError("Unable to switch accounts. Try again.");
+                }
+              }}>Sign in with the invited account</Button>
             ) : (
               <form onSubmit={activate} className="flex flex-col gap-4">
+                <Link className="text-sm underline" to="/sign-in" search={{ returnTo }}>
+                  Sign in to an existing account
+                </Link>
                 <FieldGroup>
                   <Field>
                     <FieldLabel htmlFor="invite-first-name">First name</FieldLabel>

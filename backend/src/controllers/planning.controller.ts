@@ -1,0 +1,161 @@
+import domainController from "@/controllers/domain.controller.ts";
+import projectController from "@/controllers/project.controller.ts";
+import { ProjectPlanning } from "@/schemas/collections/project_planning.schema.ts";
+import type { Actor } from "@/schemas/types/user.types.ts";
+import type { TaskRecord } from "@/schemas/types/task.types.ts";
+import { AppError } from "@/shared/errors/index.ts";
+import { publishProjectChange } from "@/shared/realtime/project-events.ts";
+import { planSchema, type PlanningChange, type ProjectPlan } from "./planning.contract.ts";
+import { addDependency, assignPlannedTask } from "./planning.rules.ts";
+
+const emptyPlan = (): ProjectPlan => ({
+  revision: 0, sprints: [], milestones: [], assignments: [], estimates: [], dependencies: [], capacity: [],
+});
+
+const missing = (name: string) => new AppError(404, "not_found", `${name} not found`);
+const stale = () => new AppError(409, "conflict", "Project planning changed elsewhere. Refresh and try again");
+
+function filterPlanning(plan: ProjectPlan, tasks: TaskRecord[], teamIds: string[]) {
+  const known = new Set(tasks.map((task) => task.task_id));
+  const included = new Set<string>();
+  const assignments = plan.assignments.filter((assignment) => {
+    if (!known.has(assignment.task_id) || included.has(assignment.task_id)) return false;
+    included.add(assignment.task_id);
+    return true;
+  });
+  let rank = assignments.reduce(
+    (current, entry) => entry.sprint_id === null ? Math.max(current, entry.position + 1) : current, 0,
+  );
+  const backlog = tasks.filter((task) => !included.has(task.task_id))
+    .sort((left, right) => left.position - right.position || left.task_id.localeCompare(right.task_id));
+  for (const task of backlog) assignments.push({ task_id: task.task_id, sprint_id: null, position: rank++ });
+  return {
+    ...plan,
+    assignments,
+    estimates: plan.estimates.filter((estimate) => known.has(estimate.task_id)),
+    dependencies: plan.dependencies.filter((edge) => known.has(edge.task_id) && known.has(edge.depends_on)),
+    capacity: plan.capacity.filter((entry) => teamIds.includes(entry.team_id)),
+  };
+}
+
+function replaceKey<T, K extends keyof T>(items: T[], key: K, next: T) {
+  return [...items.filter((item) => item[key] !== next[key]), next];
+}
+
+function applyChange(plan: ProjectPlan, change: PlanningChange, teamIds: string[]) {
+  const taskIds = new Set(plan.assignments.map((entry) => entry.task_id));
+  function validateTask(id: string) {
+    if (!taskIds.has(id)) throw missing("Task");
+  }
+
+  switch (change.action) {
+    case "save_sprint":
+      plan.sprints = replaceKey(plan.sprints, "sprint_id", change.sprint);
+      break;
+    case "delete_sprint": {
+      if (!plan.sprints.some((sprint) => sprint.sprint_id === change.sprint_id)) throw missing("Sprint");
+      plan.sprints = plan.sprints.filter((sprint) => sprint.sprint_id !== change.sprint_id);
+      const outgoing = plan.assignments.filter((entry) => entry.sprint_id === change.sprint_id)
+        .sort((left, right) => left.position - right.position);
+      const backlog = plan.assignments.filter((entry) => entry.sprint_id === null)
+        .sort((left, right) => left.position - right.position);
+      plan.assignments = [
+        ...plan.assignments.filter((entry) => entry.sprint_id !== change.sprint_id && entry.sprint_id !== null),
+        ...[...backlog, ...outgoing].map(({ task_id }, position) => ({ task_id, sprint_id: null, position })),
+      ];
+      break;
+    }
+    case "save_milestone":
+      plan.milestones = replaceKey(plan.milestones, "milestone_id", change.milestone);
+      break;
+    case "delete_milestone":
+      if (!plan.milestones.some((milestone) => milestone.milestone_id === change.milestone_id)) throw missing("Milestone");
+      plan.milestones = plan.milestones.filter((milestone) => milestone.milestone_id !== change.milestone_id);
+      break;
+    case "assign_task":
+      validateTask(change.assignment.task_id);
+      if (change.assignment.sprint_id && !plan.sprints.some((sprint) => sprint.sprint_id === change.assignment.sprint_id)) {
+        throw missing("Sprint");
+      }
+      plan.assignments = assignPlannedTask(plan.assignments, change.assignment);
+      break;
+    case "add_dependency":
+      validateTask(change.dependency.task_id);
+      validateTask(change.dependency.depends_on);
+      plan.dependencies = addDependency(plan.dependencies, change.dependency);
+      break;
+    case "remove_dependency":
+      plan.dependencies = plan.dependencies.filter((edge) => edge.task_id !== change.dependency.task_id ||
+        edge.depends_on !== change.dependency.depends_on);
+      break;
+    case "estimate_task":
+      validateTask(change.estimate.task_id);
+      plan.estimates = replaceKey(plan.estimates, "task_id", change.estimate);
+      break;
+    case "set_capacity":
+      if (!teamIds.includes(change.capacity.team_id)) throw missing("Team");
+      plan.capacity = replaceKey(plan.capacity, "team_id", change.capacity);
+      break;
+  }
+}
+
+export async function getProjectPlanning(actor: Actor, projectId: string) {
+  await domainController.getProject(actor, projectId);
+  const [project, stored, tasks] = await Promise.all([
+    projectController.findProject(projectId),
+    ProjectPlanning.findOne({ project_id: projectId }).lean().exec(),
+    domainController.listTasks(actor, projectId),
+  ]);
+  if (!project) throw missing("Project");
+  const plan = filterPlanning(stored ? planSchema.parse(stored) : emptyPlan(), tasks, project.team_ids);
+  const columns = [
+    ...(project.primary_columns ?? []),
+    ...(project.additional_boards ?? []).filter((board) => !board.archived).flatMap((board) => board.columns),
+  ].map(({ column_id, name, is_done }) => ({ column_id, name, is_done }));
+  return {
+    plan, columns,
+    tasks: tasks.map(({ task_id, board_id, parent_task_id, title, team_id, assignee_id, column_id, priority, start_date, due_date }) =>
+      ({ task_id, board_id, parent_task_id, title, team_id, assignee_id, column_id, priority,
+        start_date: start_date?.toISOString() ?? null, due_date: due_date?.toISOString() ?? null })),
+  };
+}
+
+export async function updateProjectPlanning(actor: Actor, projectId: string, expected: number, change: PlanningChange) {
+  const project = await domainController.requireProjectManager(projectId, actor.user_id);
+  const [stored, tasks] = await Promise.all([
+    ProjectPlanning.findOne({ project_id: projectId }).lean().exec(),
+    domainController.listTasks(actor, projectId),
+  ]);
+  const plan = filterPlanning(stored ? planSchema.parse(stored) : emptyPlan(), tasks, project.team_ids);
+  if (plan.revision !== expected) throw stale();
+  applyChange(plan, change, project.team_ids);
+  // shortcut: keep planning in one bounded document, split storage for projects over this limit.
+  if (plan.assignments.length > 5000 || plan.dependencies.length > 5000 ||
+      plan.sprints.length > 200 || plan.milestones.length > 200) {
+    throw new AppError(422, "validation_error", "This project has reached its planning limit");
+  }
+  plan.revision += 1;
+  if (stored) {
+    const result = await ProjectPlanning.updateOne(
+      { project_id: projectId, revision: expected }, { $set: plan }, { runValidators: true },
+    ).exec();
+    if (!result.matchedCount) throw stale();
+  } else {
+    try {
+      await ProjectPlanning.create({ project_id: projectId, ...plan });
+    } catch (cause) {
+      if (cause instanceof Error && "code" in cause && cause.code === 11000) throw stale();
+      throw cause;
+    }
+  }
+  const resourceId = change.action === "save_sprint" ? change.sprint.sprint_id
+    : change.action === "delete_sprint" ? change.sprint_id
+    : change.action === "save_milestone" ? change.milestone.milestone_id
+    : change.action === "delete_milestone" ? change.milestone_id
+    : projectId;
+  publishProjectChange({
+    projectId, type: `planning.${change.action}`, resourceId, actorId: actor.user_id,
+    version: plan.revision,
+  });
+  return plan;
+}

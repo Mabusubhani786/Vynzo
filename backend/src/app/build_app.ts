@@ -19,14 +19,21 @@ import { registerAuthRoutes } from "../routes/auth.routes.ts";
 import { registerWorkspaceRoutes } from "../routes/workspace.routes.ts";
 import { registerDomainRoutes } from "../routes/domain.routes.ts";
 import { registerMemberAccessRoutes } from "../routes/member_access.routes.ts";
-import { registerCollectionRoutes } from "../routes/collection.routes.ts";
+import { registerCollaborationRoutes } from "../routes/collaboration.routes.ts";
+import { registerProductivityRoutes } from "../routes/productivity.routes.ts";
+import { installCollaborationEvents, notifyUser } from "../controllers/collaboration.controller.ts";
+import { startDueReminders } from "../controllers/productivity.notifications.ts";
+import { registerIntegrationRoutes } from "../routes/integration.routes.ts";
+import { startIntegrationWorkers } from "../controllers/integration.controller.ts";
 import { installErrorHandler } from "../shared/errors/index.ts";
 import { logger } from "../shared/utils/logger.ts";
+import { installProjectSockets } from "../shared/realtime/socket.ts";
 import { errorSchema, fail, ok, successSchema } from "../shared/utils/response.ts";
 
 export interface BuildAppOptions {
   checkDb?: () => boolean;
   registerDocs?: boolean;
+  startWorkers?: boolean;
 }
 
 export const buildApp = async (options: BuildAppOptions = {}) => {
@@ -40,6 +47,7 @@ export const buildApp = async (options: BuildAppOptions = {}) => {
   await app.register(cors, {
     origin: env.FRONTEND_ORIGIN.split(",").map((origin) => origin.trim()),
     credentials: true,
+    methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   });
   await app.register(cookie);
   await app.register(rateLimit, { global: false, max: env.RATE_LIMIT_MAX, timeWindow: "1 minute" });
@@ -71,9 +79,9 @@ export const buildApp = async (options: BuildAppOptions = {}) => {
     await app.register(swaggerUi, { routePrefix: "/docs" });
   }
 
-  app.addHook("onRequest", async (request) => {
+  app.addHook("preHandler", async (request) => {
     logger.info(
-      { reqId: request.id, method: request.method, url: request.url },
+      { reqId: request.id, method: request.method, route: request.routeOptions.url },
       "request received",
     );
   });
@@ -118,7 +126,17 @@ export const buildApp = async (options: BuildAppOptions = {}) => {
   registerWorkspaceRoutes(app);
   registerDomainRoutes(app);
   registerMemberAccessRoutes(app);
-  registerCollectionRoutes(app);
+  registerProductivityRoutes(app);
+  registerCollaborationRoutes(app);
+  registerIntegrationRoutes(app);
+  const unsubscribeCollaboration = installCollaborationEvents();
+  app.addHook("onClose", async () => { unsubscribeCollaboration(); });
+  if (options.startWorkers) {
+    const stopReminders = startDueReminders(notifyUser);
+    const stopIntegrations = startIntegrationWorkers();
+    app.addHook("onClose", async () => { stopReminders(); stopIntegrations(); });
+  }
+  installProjectSockets(app);
   await app.ready();
   return app;
 };

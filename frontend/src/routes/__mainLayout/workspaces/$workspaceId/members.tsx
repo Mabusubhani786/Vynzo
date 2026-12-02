@@ -1,79 +1,66 @@
-import { useCallback, useEffect, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { InviteMemberForm } from "@/features/workspace/components/invite-member-form.tsx";
 import { MemberList } from "@/features/workspace/components/member-list.tsx";
+import { readSession } from "@/lib/session-token.ts";
 import {
   listInvitations,
   listMembers,
   resendInvitation,
   revokeInvitation,
-  type InvitationResult,
-  type InvitationView,
-  type Member,
+  changeMemberRole,
+  removeMember,
 } from "@/features/workspace/api.ts";
 
 export const Route = createFileRoute("/__mainLayout/workspaces/$workspaceId/members")({
+  loader: async ({ params: { workspaceId } }) => {
+    const members = await listMembers(workspaceId);
+    const role = members.find((member) => member.user_id === readSession()?.user_id)?.role_code;
+    const canInvite = role === "OWNER" || role === "ADMIN";
+    const invitations = canInvite ? await listInvitations(workspaceId).catch(() => null) : [];
+    return { members, invitations, canInvite, isOwner: role === "OWNER" };
+  },
+  pendingComponent: () => <p role="status">Loading members…</p>,
   component: MembersPage,
 });
 
 function MembersPage() {
   const { workspaceId } = Route.useParams();
-  const [members, setMembers] = useState<Member[]>([]);
-  const [invitations, setInvitations] = useState<InvitationView[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { members, invitations, canInvite, isOwner } = Route.useLoaderData();
+  const router = useRouter();
+  const refresh = () => router.invalidate();
   const [error, setError] = useState<string | null>(null);
-
-  const refresh = useCallback(async () => {
-    const [memberRows, invitationRows] = await Promise.all([
-      listMembers(workspaceId),
-      listInvitations(workspaceId),
-    ]);
-    setMembers(memberRows);
-    setInvitations(invitationRows);
-  }, [workspaceId]);
-
-  useEffect(() => {
-    void refresh()
-      .catch((cause) =>
-        setError(cause instanceof Error ? cause.message : "Unable to load members"),
-      )
-      .finally(() => setLoading(false));
-  }, [refresh]);
+  const [busy, setBusy] = useState(false);
 
   const act = async (work: () => Promise<unknown>) => {
     setError(null);
+    setBusy(true);
     try {
       await work();
       await refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to update invitation");
+      setError(cause instanceof Error ? cause.message : "Unable to update membership");
+    } finally {
+      setBusy(false);
     }
   };
-
-  if (loading) {
-    return (
-      <div role="status" className="flex min-h-full items-center justify-center text-sm text-muted-foreground">
-        Loading…
-      </div>
-    );
-  }
 
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <h2 className="font-semibold tracking-tight">Member</h2>
+        <h2 className="font-semibold tracking-tight">Members</h2>
       </div>
-      <InviteMemberForm workspaceId={workspaceId} onInvited={(_result: InvitationResult) => void refresh()} />
-      {error ? (
+      {canInvite && <InviteMemberForm workspaceId={workspaceId} onInvited={() => void refresh()} />}
+      {error || invitations === null ? (
         <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription>{error ?? "Unable to load invitations."}</AlertDescription>
         </Alert>
       ) : null}
-      {invitations.length > 0 ? (
+      {invitations?.length ? (
         <div className="flex flex-col gap-2">
           <h3 className="text-sm font-semibold">Invitations</h3>
           {invitations.map((invitation) => (
@@ -111,7 +98,18 @@ function MembersPage() {
           ))}
         </div>
       ) : null}
-      <MemberList members={members} />
+      <MemberList members={members} {...(isOwner && { actions: (member) => member.role_code === "OWNER" ? null : (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" disabled={busy} onClick={() => void act(() =>
+            changeMemberRole(workspaceId, member.user_id, member.role_code === "ADMIN" ? "EMPLOYEE" : "ADMIN")
+          )}>{member.role_code === "ADMIN" ? "Make member" : "Make admin"}</Button>
+          <Button variant="destructive" size="sm" disabled={busy} onClick={() => {
+            if (window.confirm(`Remove ${member.name || "this member"} from the workspace?`)) {
+              void act(() => removeMember(workspaceId, member.user_id));
+            }
+          }}>Remove</Button>
+        </div>
+      ) })} />
     </div>
   );
 }

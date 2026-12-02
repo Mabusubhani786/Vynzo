@@ -8,6 +8,7 @@ const envSchema = z.object({
   JWT_ACCESS_EXPIRES_IN_SECONDS: z.coerce.number().int().positive().default(7200),
   JWT_REFRESH_EXPIRES_IN_SECONDS: z.coerce.number().int().positive().default(604800),
   INVITATION_TTL_SECONDS: z.coerce.number().int().positive().default(172800),
+  INVITATION_DELIVERY: z.enum(["email", "link"]).default("email"),
   SMTP_HOST: z.string().min(1).default("smtp.gmail.com"),
   SMTP_PORT: z.coerce.number().int().positive().default(465),
   SMTP_USER: z.string().email().optional(),
@@ -17,6 +18,7 @@ const envSchema = z.object({
   COOKIE_SECURE: z.enum(["true", "false"]).optional(),
   LOG_LEVEL: z.string().default("info"),
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+  WEBHOOK_ALLOWED_ORIGINS: z.string().default(""),
 });
 
 export type Env = z.infer<typeof envSchema>;

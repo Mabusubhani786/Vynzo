@@ -56,7 +56,7 @@ const changePasswordBody = z.object({
 });
 
 const authResponse = successSchema(
-  z.object({ user: userSchema, access_token: z.string(), refresh_token: z.string() }),
+  z.object({ user: userSchema, access_token: z.string() }),
 );
 const userResponse = successSchema(userSchema);
 const messageResponse = successSchema(z.null());
@@ -68,7 +68,7 @@ const cookieAttributes = (maxAge: number): string => {
   return `Path=/api/v1/auth; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure}`;
 };
 
-const setRefreshCookie = (
+export const setRefreshCookie = (
   reply: { header: (key: string, value: string) => unknown },
   token: string,
   maxAge: number,
@@ -103,7 +103,7 @@ export const registerAuthRoutes = (server: FastifyInstance): void => {
         .code(201)
         .send(
           created(
-            { user: result.user, access_token: result.accessToken, refresh_token: result.refreshToken },
+            { user: result.user, access_token: result.accessToken },
             { message: "Account created" },
           ),
         );
@@ -124,7 +124,7 @@ export const registerAuthRoutes = (server: FastifyInstance): void => {
     async (request, reply) => {
       const result = await identityController.login(request.body as z.infer<typeof loginBody>);
       setRefreshCookie(reply, result.refreshToken, result.maxAge);
-      return reply.send(ok({ user: result.user, access_token: result.accessToken, refresh_token: result.refreshToken }));
+      return reply.send(ok({ user: result.user, access_token: result.accessToken }));
     },
   );
 
@@ -143,7 +143,7 @@ export const registerAuthRoutes = (server: FastifyInstance): void => {
       if (!token) throw new AppError(401, "unauthorized", "Unauthorized");
       const result = await identityController.refresh(token);
       setRefreshCookie(reply, result.refreshToken, result.maxAge);
-      return reply.send(ok({ user: result.user, access_token: result.accessToken, refresh_token: result.refreshToken }));
+      return reply.send(ok({ user: result.user, access_token: result.accessToken }));
     },
   );
 

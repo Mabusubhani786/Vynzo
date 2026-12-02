@@ -1,14 +1,29 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { useState, type FormEvent } from "react";
 import { workspaceRouteApi } from "./route.tsx";
 import { Card } from "@/components/ui/card";
 import { Field, FieldGroup, FieldTitle } from "@/components/ui/field";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { listMembers, updateWorkspace, type Workspace } from "@/features/workspace/api.ts";
+import { useWorkspaces } from "@/features/workspace/context.tsx";
+import { readSession } from "@/lib/session-token.ts";
 
 export const Route = createFileRoute("/__mainLayout/workspaces/$workspaceId/settings")({
+  loader: async ({ params: { workspaceId } }) => {
+    const members = await listMembers(workspaceId);
+    const role = members.find((member) => member.user_id === readSession()?.user_id)?.role_code;
+    return role === "OWNER" || role === "ADMIN";
+  },
   component: WorkspaceSettingsPage,
 });
 
 function WorkspaceSettingsPage() {
   const workspace = workspaceRouteApi.useLoaderData();
+  const canEdit = Route.useLoaderData();
+  if (canEdit) return <EditWorkspace key={workspace.workspace_id} workspace={workspace} />;
   return (
     <Card className="flex flex-col gap-3 p-4 sm:p-5">
       <h2 className="font-semibold tracking-tight">Workspace settings</h2>
@@ -30,6 +45,47 @@ function WorkspaceSettingsPage() {
           <p className="text-sm">{workspace.status}</p>
         </Field>
       </FieldGroup>
+    </Card>
+  );
+}
+
+function EditWorkspace({ workspace }: { workspace: Workspace }) {
+  const router = useRouter();
+  const { refresh } = useWorkspaces();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    setBusy(true);
+    setSaved(false);
+    setError("");
+    try {
+      await updateWorkspace(workspace.workspace_id, {
+        name: String(data.get("name") ?? ""),
+        description: String(data.get("description") ?? ""),
+      });
+      setSaved(true);
+      void Promise.allSettled([router.invalidate(), refresh()]);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to save workspace.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card className="max-w-xl p-5">
+      <h2 className="font-semibold tracking-tight">Workspace settings</h2>
+      <form onSubmit={submit} className="flex flex-col items-start gap-4">
+        <FieldGroup>
+          <Field><label htmlFor="workspace-name">Name</label><Input id="workspace-name" name="name" defaultValue={workspace.name} required maxLength={100} /></Field>
+          <Field><label htmlFor="workspace-description">Description</label><Textarea id="workspace-description" name="description" defaultValue={workspace.description ?? ""} maxLength={500} /></Field>
+        </FieldGroup>
+        {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+        {saved && <p role="status" className="text-sm text-muted-foreground">Workspace settings saved.</p>}
+        <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save changes"}</Button>
+      </form>
     </Card>
   );
 }

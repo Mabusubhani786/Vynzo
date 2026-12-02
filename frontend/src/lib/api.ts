@@ -19,7 +19,6 @@ export interface ApiFieldDetail {
 
 export interface RefreshResult {
   access_token: string;
-  refresh_token: string;
   user: Record<string, unknown>;
 }
 
@@ -52,7 +51,7 @@ export const setAccessToken = (token: string | null): void => {
   if (token) updateAccessSession(token);
 };
 
-const execute = async <T>(path: string, options: RequestInit): Promise<T> => {
+const execute = async <T>(path: string, options: RequestInit, binary = false): Promise<T> => {
   const headers = new Headers(options.headers);
   if (options.body !== undefined) headers.set("Content-Type", "application/json");
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
@@ -63,6 +62,7 @@ const execute = async <T>(path: string, options: RequestInit): Promise<T> => {
     credentials: "include",
   });
 
+  if (binary && response.ok) return await response.blob() as T;
   const payload = (await response.json().catch(() => null)) as
     | { data?: T; error?: ApiErrorBody }
     | null;
@@ -87,7 +87,7 @@ const requestOnce = <T>(path: string, options: RequestInit = {}): Promise<T> => 
   const method = (options.method ?? "GET").toUpperCase();
   if (method !== "GET") return execute<T>(path, options);
 
-  const key = `${method} ${path}`;
+  const key = `${method} ${path} ${accessToken ?? ""}`;
   const pending = inFlightGets.get(key);
   if (pending) return pending as Promise<T>;
 
@@ -107,7 +107,7 @@ export const refreshSession = (): Promise<RefreshResult> => {
   if (!refreshInFlight) {
     const promise = request<RefreshResult>("/api/v1/auth/refresh", { method: "POST" }).then(
       (result) => {
-        saveSession(result.access_token, result.refresh_token, result.user);
+        saveSession(result.access_token, result.user);
         setAccessToken(result.access_token);
         useAppStore.getState().hydrate();
         return result;
@@ -127,20 +127,23 @@ export const request = async <T>(
   path: string,
   options: RequestInit = {},
   retry = true,
+  binary = false,
 ): Promise<T> => {
   if (retry && !isAuthPath(path) && accessToken && isAccessTokenExpiringSoon(accessToken)) {
     await refreshSession();
   }
   try {
-    return await requestOnce<T>(path, options);
+    return await (binary ? execute<T>(path, options, true) : requestOnce<T>(path, options));
   } catch (error) {
     if (error instanceof ApiError && error.status === 401 && retry && !isAuthPath(path)) {
       await refreshSession();
-      return request<T>(path, options, false);
+      return request<T>(path, options, false, binary);
     }
     throw error;
   }
 };
+
+export const requestBlob = (path: string): Promise<Blob> => request<Blob>(path, {}, true, true);
 
 export const apiFetch = <T>(path: string, options: RequestInit = {}): Promise<T> =>
   request<T>(path, options);

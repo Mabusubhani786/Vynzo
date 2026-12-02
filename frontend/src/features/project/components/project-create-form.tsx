@@ -1,59 +1,176 @@
-import { useState } from "react";
-import type { FormEvent } from "react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import type { Project } from "../api.ts";
+import { useId, useState } from "react"
+import type { FormEvent } from "react"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Textarea } from "@/components/ui/textarea"
+import type { ProjectCreateInput, ProjectInput, Team } from "../api.ts"
 
-interface Props {
-  onCreate: (name: string, initialTeamName: string) => Promise<Project>;
-}
+type Props =
+  | {
+      project: ProjectInput
+      teams?: never
+      onSave: (input: ProjectInput) => Promise<unknown>
+    }
+  | {
+      project?: never
+      teams: Team[]
+      onSave: (input: ProjectCreateInput) => Promise<unknown>
+    }
 
-export function ProjectCreateForm({ onCreate }: Props) {
-  const [name, setName] = useState("");
-  const [teamName, setTeamName] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+export function ProjectForm(props: Props) {
+  const id = useId()
+  const { project, teams } = props
+  const [initialTeam, setInitialTeam] = useState("")
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setError(null);
-    setBusy(true);
-    try {
-      await onCreate(name, teamName);
-      setName("");
-      setTeamName("");
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Unable to create project");
-    } finally {
-      setBusy(false);
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const name = String(form.get("name") ?? "").trim()
+    if (!name || busy) return
+    const input: ProjectInput = {
+      name,
+      description: String(form.get("description") ?? "").trim(),
+      visibility:
+        form.get("visibility") === "private" ? "private" : "workspace",
     }
-  };
+    const start = String(form.get("start") ?? "")
+    const target = String(form.get("target") ?? "")
+    if (start && target && target < start) {
+      setError("Choose a target date on or after the start date.")
+      return
+    }
+    if (start || project) input.start_date = start || null
+    if (target || project) input.target_date = target || null
+    const teamName = String(form.get("team") ?? "").trim()
+    if (!props.project && !initialTeam && !teamName) {
+      setError("Enter a name for the initial team.")
+      return
+    }
+    setError(null)
+    setBusy(true)
+    try {
+      if (props.project) await props.onSave(input)
+      else if (initialTeam)
+        await props.onSave({ ...input, initial_team_id: initialTeam })
+      else await props.onSave({ ...input, initial_team_name: teamName })
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : "Unable to save project"
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
 
   return (
-    <Card className="p-4 sm:p-5">
-      <form onSubmit={submit} className="flex flex-col gap-3">
-        <FieldGroup className="grid gap-3 sm:grid-cols-3 sm:items-end">
+    <form onSubmit={submit} autoComplete="off" className="flex flex-col gap-4">
+      <FieldGroup className="gap-4">
+        <Field>
+          <FieldLabel htmlFor={id + "-name"}>Project name</FieldLabel>
+          <Input
+            id={id + "-name"}
+            name="name"
+            required
+            maxLength={150}
+            defaultValue={project?.name}
+          />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor={id + "-description"}>Description</FieldLabel>
+          <Textarea
+            id={id + "-description"}
+            name="description"
+            maxLength={5000}
+            defaultValue={project?.description}
+          />
+        </Field>
+        {teams ? (
           <Field>
-            <FieldLabel htmlFor="project-name">Project name</FieldLabel>
-            <Input id="project-name" required value={name} onChange={(e) => setName(e.target.value)} />
+            {teams.length ? (
+              <>
+                <FieldLabel htmlFor={id + "-team"}>Initial team</FieldLabel>
+                <NativeSelect
+                  id={id + "-team"}
+                  value={initialTeam}
+                  onChange={(event) => setInitialTeam(event.target.value)}
+                  className="w-full"
+                >
+                  <NativeSelectOption value="">
+                    Create a team
+                  </NativeSelectOption>
+                  {teams.map((team) => (
+                    <NativeSelectOption key={team.team_id} value={team.team_id}>
+                      {team.name}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+              </>
+            ) : null}
+            {initialTeam ? null : (
+              <>
+                <FieldLabel htmlFor={id + "-new-team"}>
+                  New team name
+                </FieldLabel>
+                <Input
+                  id={id + "-new-team"}
+                  name="team"
+                  maxLength={150}
+                  required
+                />
+              </>
+            )}
           </Field>
-          <Field>
-            <FieldLabel htmlFor="team-name">Initial team</FieldLabel>
-            <Input id="team-name" required value={teamName} onChange={(e) => setTeamName(e.target.value)} />
-          </Field>
-          <Button type="submit" disabled={busy}>
-            {busy ? "Creating..." : "Create"}
-          </Button>
-        </FieldGroup>
-        {error ? (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
         ) : null}
-      </form>
-    </Card>
-  );
+        <Field>
+          <FieldLabel htmlFor={id + "-visibility"}>Visibility</FieldLabel>
+          <NativeSelect
+            id={id + "-visibility"}
+            name="visibility"
+            defaultValue={project?.visibility ?? "workspace"}
+            className="w-full"
+          >
+            <NativeSelectOption value="workspace">
+              Workspace members
+            </NativeSelectOption>
+            <NativeSelectOption value="private">Private</NativeSelectOption>
+          </NativeSelect>
+        </Field>
+        <FieldGroup className="grid gap-4 sm:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor={id + "-start"}>Start date</FieldLabel>
+            <Input
+              id={id + "-start"}
+              type="date"
+              name="start"
+              defaultValue={project?.start_date?.slice(0, 10)}
+              readOnly={busy}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor={id + "-target"}>Target date</FieldLabel>
+            <Input
+              id={id + "-target"}
+              type="date"
+              name="target"
+              defaultValue={project?.target_date?.slice(0, 10)}
+              readOnly={busy}
+            />
+          </Field>
+        </FieldGroup>
+      </FieldGroup>
+      {error ? (
+        <Alert role="alert" variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+      <Button type="submit" disabled={busy} className="self-start">
+        {busy ? "Saving…" : project ? "Save changes" : "Create project"}
+      </Button>
+    </form>
+  )
 }

@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import { setRefreshCookie } from "./auth.routes.ts";
 import workspaceController from "@/controllers/workspace.controller.ts";
 import identityController from "@/controllers/identity.controller.ts";
 import { makeAuthenticate } from "@/shared/auth/authenticate.ts";
@@ -24,6 +25,7 @@ const memberSchema = z.object({
   user_id: z.string(),
   role_code: z.string(),
   status: z.enum(["active", "removed"]),
+  name: z.string(),
 });
 
 const workspaceBody = z.object({
@@ -82,7 +84,26 @@ const actorOf = (request: {
 };
 
 export const registerWorkspaceRoutes = (server: FastifyInstance): void => {
-  const authenticate = { preHandler: makeAuthenticate(identityController.findUserById as never) };
+  const authenticate = { preHandler: makeAuthenticate(identityController.findUserById) };
+
+  const memberParams = workspaceParams.extend({ userId: z.string().min(1) });
+  const memberRole = z.object({ role_code: z.enum(["ADMIN", "EMPLOYEE"]) });
+  server.patch("/api/v1/workspaces/:workspaceId/members/:userId", {
+    ...authenticate,
+    schema: { tags: ["Workspace"], params: memberParams, body: memberRole, response: { 200: successSchema(z.null()), ...errorResponses(401, 403, 404, 422, 500) } },
+  }, async (request) => {
+    const { workspaceId, userId } = memberParams.parse(request.params);
+    await workspaceController.changeMember(actorOf(request), workspaceId, userId, memberRole.parse(request.body).role_code);
+    return ok(null);
+  });
+  server.delete("/api/v1/workspaces/:workspaceId/members/:userId", {
+    ...authenticate,
+    schema: { tags: ["Workspace"], params: memberParams, response: { 200: successSchema(z.null()), ...errorResponses(401, 403, 404, 422, 500) } },
+  }, async (request) => {
+    const { workspaceId, userId } = memberParams.parse(request.params);
+    await workspaceController.changeMember(actorOf(request), workspaceId, userId);
+    return ok(null);
+  });
 
   server.post(
     "/api/v1/workspaces",
@@ -212,6 +233,7 @@ export const registerWorkspaceRoutes = (server: FastifyInstance): void => {
                 expires_at: z.string(),
               }),
               link: z.string(),
+              temporary_password: z.string().optional(),
               token: z.string(),
             }),
           ),
@@ -220,12 +242,12 @@ export const registerWorkspaceRoutes = (server: FastifyInstance): void => {
       },
     },
     async (request, reply) => {
-      const { invitation, link, token } = await workspaceController.createInvitation(
+      const { invitation, link, token, temporary_password } = await workspaceController.createInvitation(
         actorOf(request),
         (request.params as z.infer<typeof workspaceParams>).workspaceId,
         request.body as z.infer<typeof invitationBody>,
       );
-      return reply.code(201).send(
+      return reply.header("Cache-Control", "no-store").code(201).send(
         ok({
           invitation: {
             invitation_id: invitation.invitation_id,
@@ -236,6 +258,7 @@ export const registerWorkspaceRoutes = (server: FastifyInstance): void => {
           },
           link,
           token,
+          temporary_password,
         }),
       );
     },
@@ -281,13 +304,14 @@ export const registerWorkspaceRoutes = (server: FastifyInstance): void => {
         },
       },
     },
-    async (request) =>
-      ok(
-        await workspaceController.activateInvitation(
-          (request.params as z.infer<typeof tokenParam>).token,
-          request.body as z.infer<typeof activationBody>,
-        ),
-      ),
+    async (request, reply) => {
+      const { workspace, auth } = await workspaceController.activateInvitation(
+        (request.params as z.infer<typeof tokenParam>).token,
+        request.body as z.infer<typeof activationBody>,
+      );
+      setRefreshCookie(reply, auth.refreshToken, auth.maxAge);
+      return ok({ workspace, auth: { user: auth.user, access_token: auth.accessToken } });
+    },
   );
 
   server.post(
@@ -309,19 +333,22 @@ export const registerWorkspaceRoutes = (server: FastifyInstance): void => {
                 expires_at: z.string(),
               }),
               link: z.string(),
+              token: z.string(),
+              temporary_password: z.string().optional(),
             }),
           ),
           ...errorResponses(401, 403, 404, 409, 500),
         },
       },
     },
-    async (request) => {
+    async (request, reply) => {
       const params = request.params as z.infer<typeof invitationParams>;
-      const { invitation, link } = await workspaceController.resendInvitation(
+      const { invitation, link, token, temporary_password } = await workspaceController.resendInvitation(
         actorOf(request),
         params.workspaceId,
         params.invitationId,
       );
+      reply.header("Cache-Control", "no-store");
       return ok({
         invitation: {
           invitation_id: invitation.invitation_id,
@@ -331,6 +358,8 @@ export const registerWorkspaceRoutes = (server: FastifyInstance): void => {
           expires_at: invitation.expires_at.toISOString(),
         },
         link,
+        token,
+        temporary_password,
       });
     },
   );

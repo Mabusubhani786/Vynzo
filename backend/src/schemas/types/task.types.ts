@@ -10,6 +10,8 @@ export interface ITask {
   priority: "low" | "medium" | "high" | "critical";
   assignee_id?: string;
   reporter_id: string;
+  parent_task_id?: string;
+  start_date?: Date;
   due_date?: Date;
   labels: string[];
   position: number;
@@ -30,6 +32,8 @@ export interface TaskRecord {
   priority: "low" | "medium" | "high" | "critical";
   assignee_id?: string;
   reporter_id: string;
+  parent_task_id?: string;
+  start_date?: Date;
   due_date?: Date;
   labels: string[];
   position: number;

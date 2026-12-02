@@ -99,8 +99,9 @@ export function InviteMemberForm({ workspaceId, onInvited }: Props) {
         ) : null}
         {result ? (
           <Card className="flex flex-col gap-2 bg-muted p-4" aria-live="polite">
-            <p className="text-sm">Invitation sent successfully.</p>
+            <p className="text-sm">Invitation created.</p>
             <code className="break-all text-xs">{result.link}</code>
+            {result.temporary_password && <p className="text-sm">Temporary password <code>{result.temporary_password}</code></p>}
             <Button type="button" variant="secondary" onClick={() => void navigator.clipboard?.writeText(result.link)}>
               Copy link
             </Button>

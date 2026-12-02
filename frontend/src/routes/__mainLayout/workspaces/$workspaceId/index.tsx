@@ -19,13 +19,13 @@ function WorkspaceOverview() {
       </Card>
       <Card className="flex flex-col gap-3 p-4 sm:p-5">
         <h2 className="font-semibold tracking-tight">Next steps</h2>
-        <Button variant="link" size="sm" className="h-auto w-fit p-0" render={<Link to="/workspaces/$workspaceId/projects" params={{ workspaceId }} />}>
+        <Button nativeButton={false} variant="link" size="sm" className="h-auto w-fit p-0" render={<Link to="/workspaces/$workspaceId/projects" params={{ workspaceId }} />}>
           Browse projects
         </Button>
-        <Button variant="link" size="sm" className="h-auto w-fit p-0" render={<Link to="/workspaces/$workspaceId/members" params={{ workspaceId }} />}>
+        <Button nativeButton={false} variant="link" size="sm" className="h-auto w-fit p-0" render={<Link to="/workspaces/$workspaceId/members" params={{ workspaceId }} />}>
           Manage members
         </Button>
-        <Button variant="link" size="sm" className="h-auto w-fit p-0" render={<Link to="/workspaces/$workspaceId/settings" params={{ workspaceId }} />}>
+        <Button nativeButton={false} variant="link" size="sm" className="h-auto w-fit p-0" render={<Link to="/workspaces/$workspaceId/settings" params={{ workspaceId }} />}>
           Workspace settings
         </Button>
       </Card>

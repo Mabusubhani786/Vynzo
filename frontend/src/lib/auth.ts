@@ -27,7 +27,6 @@ export interface AuthUser {
 interface AuthResult {
   user: AuthUser;
   access_token: string;
-  refresh_token: string;
 }
 
 let currentUser: AuthUser | null = null;
@@ -47,6 +46,8 @@ export const bootstrapAuth = (): Promise<void> => {
       })
       .catch(() => {
         setAccessToken(null);
+        clearSession();
+        useAppStore.getState().clear();
         currentUser = null;
       });
   }
@@ -54,7 +55,7 @@ export const bootstrapAuth = (): Promise<void> => {
 };
 
 export const applySession = (result: AuthResult): AuthUser => {
-  saveSession(result.access_token, result.refresh_token, result.user as unknown as Record<string, unknown>);
+  saveSession(result.access_token, result.user as unknown as Record<string, unknown>);
   setAccessToken(result.access_token);
   currentUser = result.user;
   useAppStore.getState().hydrate();

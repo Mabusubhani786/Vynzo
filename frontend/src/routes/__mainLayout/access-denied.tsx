@@ -10,8 +10,8 @@ function AccessDeniedPage() {
   return (
     <div className="flex flex-col gap-6">
       <Card className="flex flex-wrap gap-3 p-4 sm:p-5">
-        <Button render={<Link to="/home" />}>Go home</Button>
-        <Button variant="secondary" render={<Link to="/sign-in" />}>
+        <Button nativeButton={false} render={<Link to="/home" />}>Go home</Button>
+        <Button nativeButton={false} variant="secondary" render={<Link to="/sign-in" />}>
           Sign in
         </Button>
       </Card>

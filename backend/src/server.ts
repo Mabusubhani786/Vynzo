@@ -6,7 +6,7 @@ import { buildApp } from "./app/build_app.ts";
 const start = async (): Promise<void> => {
   const env = getEnv();
   await connectDB();
-  const app = await buildApp();
+  const app = await buildApp({ startWorkers: true });
   await app.listen({ port: env.PORT });
   logger.info({ port: env.PORT }, "Server listening");
 };

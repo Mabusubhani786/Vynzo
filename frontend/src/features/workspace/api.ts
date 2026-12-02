@@ -14,6 +14,7 @@ export interface Member {
   user_id: string;
   role_code: string;
   status: "active" | "removed";
+  name: string;
 }
 
 export interface InvitationResult {
@@ -26,6 +27,7 @@ export interface InvitationResult {
   };
   link: string;
   token?: string;
+  temporary_password?: string;
 }
 
 export interface InvitationView {
@@ -64,9 +66,6 @@ export interface InvitationActivation {
   auth: {
     user: Record<string, unknown>;
     access_token: string;
-    refresh_token: string;
-    refreshExpiresAt: string;
-    maxAge: number;
   };
 }
 
@@ -80,6 +79,19 @@ export const createWorkspace = (name: string, description?: string) =>
 
 export const listMembers = (workspaceId: string) =>
   request<Member[]>(`/api/v1/workspaces/${workspaceId}/members`);
+
+export const changeMemberRole = (workspaceId: string, userId: string, role_code: "ADMIN" | "EMPLOYEE") =>
+  request<null>(`/api/v1/workspaces/${workspaceId}/members/${userId}`, {
+    method: "PATCH", body: JSON.stringify({ role_code }),
+  });
+
+export const removeMember = (workspaceId: string, userId: string) =>
+  request<null>(`/api/v1/workspaces/${workspaceId}/members/${userId}`, { method: "DELETE" });
+
+export const updateWorkspace = (workspaceId: string, input: { name: string; description: string }) =>
+  request<Workspace>(`/api/v1/workspaces/${workspaceId}`, {
+    method: "PATCH", body: JSON.stringify(input),
+  });
 
 export const inviteMember = (
   workspaceId: string,

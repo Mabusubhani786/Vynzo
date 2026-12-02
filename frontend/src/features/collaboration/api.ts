@@ -1,0 +1,64 @@
+import { request } from "@/lib/api";
+
+export interface Comment {
+  _id: string;
+  comment_id: string;
+  author_id: string;
+  author_name: string;
+  content: string;
+  created_date: string;
+}
+
+export interface Activity {
+  _id: string;
+  event_id: string;
+  type: string;
+  occurred_at: string;
+  project_id?: string;
+}
+
+export interface Notification {
+  notification_id: string;
+  workspace_id: string;
+  project_id: string;
+  task_id: string;
+  title: string;
+  read_at: string | null;
+  created_date: string;
+}
+
+interface SummaryTask {
+  task_id: string;
+  project_id: string;
+  title: string;
+}
+
+export interface Dashboard {
+  workspaces: { workspace_id: string; name: string; status: string }[];
+  projects: { project_id: string; workspace_id: string; name: string; total: number; completed: number }[];
+  taskCount: number;
+  completedCount: number;
+  activity: Activity[];
+  myTasks: SummaryTask[];
+  overdueTasks: SummaryTask[];
+  recentTasks: SummaryTask[];
+}
+
+export const comments = (taskId: string, before?: string) => request<Comment[]>(
+  `/api/v1/tasks/${taskId}/comments${before ? `?before=${encodeURIComponent(before)}` : ""}`,
+);
+export const saveComment = (taskId: string, content: string, commentId?: string) => request<Comment>(
+  `/api/v1/tasks/${taskId}/comments${commentId ? `/${commentId}` : ""}`,
+  { method: commentId ? "PATCH" : "POST", body: JSON.stringify({ content }) },
+);
+export const deleteComment = (taskId: string, commentId: string) => request<null>(
+  `/api/v1/tasks/${taskId}/comments/${commentId}`, { method: "DELETE" },
+);
+export const projectActivity = (projectId: string, before?: string) => request<Activity[]>(
+  `/api/v1/projects/${projectId}/activity${before ? `?before=${encodeURIComponent(before)}` : ""}`,
+);
+export const notifications = () => request<Notification[]>("/api/v1/notifications");
+export const readNotification = (id: string) => request<null>(
+  `/api/v1/notifications/${id}/read`, { method: "PATCH" },
+);
+export const dashboard = () => request<Dashboard>("/api/v1/dashboard");

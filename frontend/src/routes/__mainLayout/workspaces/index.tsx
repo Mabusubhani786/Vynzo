@@ -14,7 +14,7 @@ export const Route = createFileRoute("/__mainLayout/workspaces/")({ component: R
 
 function RouteComponent() {
   const { workspaces, create, loading } = useWorkspaces();
-  const isOwner = useAppStore((store) => store.user?.role_name === "Owner");
+  const canCreate = useAppStore((store) => Boolean(store.user && store.user.role_name !== "Admin"));
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -47,7 +47,7 @@ function RouteComponent() {
 
   return (
     <div className="flex flex-col gap-6">
-      {isOwner ? (
+          {canCreate ? (
         <Card>
           <form onSubmit={onSubmit} className="flex flex-col gap-3 p-4 sm:p-5">
             <FieldGroup>
@@ -76,7 +76,7 @@ function RouteComponent() {
       {workspaces.length === 0 ? (
         <NoData
           text={
-            isOwner
+            canCreate
               ? "No workspaces yet. Create your first one above."
               : "No workspaces assigned to you yet."
           }

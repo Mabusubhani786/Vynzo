@@ -38,12 +38,12 @@ class WorkspaceMembershipController extends RestController<IWorkspaceMembership>
     role_code: string;
   }): Promise<void> {
     const userId = await identityController.canonicalUserId(input.user_id, undefined);
-    const membership = await WorkspaceMembership.updateOne(
+    const previous = await WorkspaceMembership.findOneAndUpdate(
       { workspace_id: input.workspace_id, user_id: userId },
       { $set: { role_code: input.role_code, status: "active" } },
-      { upsert: true },
-    ).exec();
-    if (membership.upsertedCount > 0) {
+      { upsert: true, new: false },
+    ).lean().exec();
+    if (previous?.status !== "active") {
       await Workspace.updateOne(
         { workspace_id: input.workspace_id },
         { $inc: { total_members: 1 } },
@@ -75,12 +75,12 @@ class WorkspaceMembershipController extends RestController<IWorkspaceMembership>
     input: { workspace_id: string; user_id: string; role_code: string },
   ): Promise<void> {
     const userId = await identityController.canonicalUserId(input.user_id, session);
-    const membership = await WorkspaceMembership.updateOne(
+    const previous = await WorkspaceMembership.findOneAndUpdate(
       { workspace_id: input.workspace_id, user_id: userId },
       { $set: { role_code: input.role_code, status: "active" } },
-      { upsert: true, session },
-    ).exec();
-    if (membership.upsertedCount > 0) {
+      { upsert: true, new: false, session },
+    ).lean().exec();
+    if (previous?.status !== "active") {
       await Workspace.updateOne(
         { workspace_id: input.workspace_id },
         { $inc: { total_members: 1 } },

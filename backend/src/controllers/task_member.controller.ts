@@ -1,4 +1,5 @@
 import RestController from "@/helper/rest.controller.ts";
+import type { ClientSession } from "mongoose";
 import { TaskMember } from "@/schemas/collections/task_member.schema.ts";
 import type { ITaskMember } from "@/schemas/types/task_member.types.ts";
 import identityController from "./identity.controller.ts";
@@ -21,18 +22,18 @@ class TaskMemberController extends RestController<ITaskMember> {
     task_title: string;
     assignee_id?: string | undefined;
     reporter_id: string;
-  }): Promise<void> {
-    const project = await projectController.findProject(input.project_id);
+  }, session?: ClientSession): Promise<void> {
+    const project = await projectController.findProject(input.project_id, session);
     if (!project) return;
     const rawIds = [input.reporter_id, ...(input.assignee_id ? [input.assignee_id] : [])];
-    const members = await identityController.resolveMembers(rawIds, undefined);
+    const members = await identityController.resolveMembers(rawIds, session);
     const shared = {
       workspace_id: project.workspace_id,
       project_id: input.project_id,
       task_id: input.task_id,
       task_title: input.task_title,
     };
-    await TaskMember.deleteMany({ task_id: input.task_id, relation: "assignee" }).exec();
+    await TaskMember.deleteMany({ task_id: input.task_id, relation: "assignee" }).session(session ?? null).exec();
     const reporter = members.get(input.reporter_id);
     if (reporter) {
       await TaskMember.updateOne(
@@ -45,7 +46,7 @@ class TaskMemberController extends RestController<ITaskMember> {
             relation: "reporter",
           },
         },
-        { upsert: true },
+        { upsert: true, ...(session ? { session } : {}) },
       ).exec();
     }
     if (input.assignee_id) {
@@ -61,7 +62,7 @@ class TaskMemberController extends RestController<ITaskMember> {
               relation: "assignee",
             },
           },
-          { upsert: true },
+          { upsert: true, ...(session ? { session } : {}) },
         ).exec();
       }
     }

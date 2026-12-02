@@ -8,13 +8,15 @@ import {
   useParams,
   useRouterState,
 } from "@tanstack/react-router";
-import { ChevronRight, House, icons, Loader2, LogOut, SquareKanban } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Bell, ChevronRight, House, icons, Loader2, LogOut, SquareKanban } from "lucide-react";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Separator } from "@/components/ui/separator";
 import { isAuthenticated } from "@/lib/auth.ts";
 import { useAuth } from "@/lib/auth.tsx";
 import { menuItems } from "@/config/menu";
 import { useAppStore } from "@/store/app-store.ts";
+import { useWorkspaces } from "@/features/workspace/context";
 import {
   Sidebar,
   SidebarContent,
@@ -64,8 +66,8 @@ const isMenuActive = (target: string | undefined, pathname: string): boolean => 
 };
 
 export const Route = createFileRoute("/__mainLayout")({
-  beforeLoad: () => {
-    if (!isAuthenticated()) throw redirect({ to: "/sign-in" });
+  beforeLoad: ({ location }) => {
+    if (!isAuthenticated()) throw redirect({ to: "/sign-in", search: { returnTo: location.href } });
   },
   component: RouteComponent,
 });
@@ -344,6 +346,9 @@ function AppSidebar() {
 function LayoutHeader() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { title, tagline } = getPageMeta(pathname);
+  const workspaceId = useParams({ strict: false, select: (params) => params.workspaceId });
+  const { workspaces, select } = useWorkspaces();
+  const navigate = useNavigate();
   return (
     <header className="flex min-h-12 shrink-0 items-center gap-2 border-b border-border bg-background px-4 py-2">
       <h1 className="sr-only">{title}</h1>
@@ -362,6 +367,21 @@ function LayoutHeader() {
         </Breadcrumb>
         <p className="truncate text-xs text-muted-foreground">{tagline}</p>
       </div>
+      {workspaces.length > 1 && (
+        <NativeSelect aria-label="Switch workspace" className="max-w-32 sm:max-w-48" value={workspaceId ?? ""} onChange={(event) => {
+          const id = event.target.value;
+          if (id) {
+            select(id);
+            void navigate({ to: "/workspaces/$workspaceId", params: { workspaceId: id } });
+          }
+        }}>
+          <NativeSelectOption value="" disabled>Switch workspace</NativeSelectOption>
+          {workspaces.map((workspace) => <NativeSelectOption key={workspace.workspace_id} value={workspace.workspace_id}>{workspace.name}</NativeSelectOption>)}
+        </NativeSelect>
+      )}
+      <Link to="/notifications" className={buttonVariants({ variant: "ghost", size: "icon" })} aria-label="Notifications">
+        <Bell aria-hidden="true" />
+      </Link>
       <ThemeToggle />
     </header>
   );

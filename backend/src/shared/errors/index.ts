@@ -37,6 +37,13 @@ export const installErrorHandler = (server: FastifyInstance): void => {
         }));
         return reply.code(422).send(fail("validation_error", "Validation failed", details));
       }
+      const code = (error as { code?: string } | null)?.code;
+      if (code === "FST_ERR_CTP_BODY_TOO_LARGE") {
+        return reply.code(413).send(fail("validation_error", "Request body is too large"));
+      }
+      if (code === "FST_ERR_CTP_INVALID_JSON_BODY") {
+        return reply.code(400).send(fail("validation_error", "Invalid JSON body"));
+      }
       // Local diagnostics: include a scrubbed message; never log raw headers or tokens.
       const detail =
         error instanceof Error && "cause" in error && error.cause

@@ -1,1 +1,16 @@
 **/.DS_Store
+
+# Superpowers / OpenCode generated artifacts
+.superpowers/
+docs/superpowers/
+.opencode/
+
+# Planning-with-files artifacts
+task_plan.md
+findings.md
+progress.md
+.continue-here.md
+
+# Understand generated graphs
+.ua/
+.understand-anything/

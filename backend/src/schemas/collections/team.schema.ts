@@ -11,6 +11,7 @@ export const teamSchema = new mongoose.Schema<ITeam>(
     description: { type: String },
     status: { type: String, enum: ["active", "archived"], default: "active" },
     member_ids: { type: [{ user_id: String, role: String }], default: [] },
+    association_revision: { type: Number, default: 0 },
   },
   { ...collectionOptions, collection: "team" },
 );

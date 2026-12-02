@@ -13,6 +13,7 @@ export const projectMembershipSchema = new mongoose.Schema<IProjectMembership>(
     member_name: { type: String, required: true },
     role_code: { type: String, required: true },
     status: { type: String, enum: ["active", "removed"], default: "active" },
+    explicit_access: { type: Boolean, default: false },
   },
   { ...collectionOptions, collection: "project_membership" },
 );

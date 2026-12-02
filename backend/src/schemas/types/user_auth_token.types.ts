@@ -35,8 +35,6 @@ export interface SessionRecord {
 export interface CreateSessionInput {
   userId: string;
   tokenHash: string;
-  accessToken: string | undefined;
-  refreshToken: string | undefined;
   expireDate: Date | undefined;
   limit: number | undefined;
   rotatedFrom: string | null;

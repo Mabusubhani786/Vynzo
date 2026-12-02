@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -26,7 +26,7 @@ const validateField = (field: FieldName, value: string): string => {
   return "";
 };
 
-export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
+export function AuthForm({ mode, returnTo }: { mode: "sign-in" | "sign-up"; returnTo?: string | undefined }) {
   const isSignUp = mode === "sign-up";
   const [values, setValues] = useState({ name: "", email: "", password: "" });
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -37,6 +37,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
   const summaryRef = useRef<HTMLDivElement>(null);
   const { login, register } = useAuth();
   const navigate = useNavigate();
+  const router = useRouter();
 
   useEffect(() => {
     if (!shouldFocusRef.current) return;
@@ -75,7 +76,8 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
     try {
       if (isSignUp) await register(values.name.trim(), values.email.trim(), values.password);
       else await login(values.email.trim(), values.password);
-      await navigate({ to: "/home" });
+      if (returnTo) router.history.replace(returnTo);
+      else await navigate({ to: isSignUp ? "/workspaces" : "/home" });
     } catch (cause) {
       const fallback = isSignUp ? "Unable to create account" : "Unable to sign in";
       setFormError(
@@ -191,6 +193,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
         {isSignUp ? "Already have an account? " : "Don't have an account? "}
         <Button
           variant="link"
+          nativeButton={false}
           size="sm"
           className="h-auto p-0"
           render={<Link to={isSignUp ? "/sign-in" : "/sign-up"} />}

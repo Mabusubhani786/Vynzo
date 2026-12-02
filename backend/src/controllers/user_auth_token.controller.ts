@@ -48,18 +48,16 @@ class UserAuthTokenController extends RestController<IUserAuthToken> {
     };
   }
 
-  createSession = async (input: CreateSessionInput): Promise<void> => {
-    await UserAuthToken.create({
+  createSession = async (input: CreateSessionInput, session?: mongoose.ClientSession): Promise<void> => {
+    await new UserAuthToken({
       user_id: new mongoose.Types.ObjectId(input.userId),
       token_hash: input.tokenHash,
-      access_token: input.accessToken,
-      refresh_token: input.refreshToken,
       expire_date: input.expireDate,
       limit: input.limit,
       rotated_from: input.rotatedFrom,
       family_id: input.familyId,
       expires_at: input.expiresAt,
-    });
+    }).save(session ? { session } : {});
   };
 
   findSessionByTokenHash = async (tokenHash: string): Promise<SessionRecord | null> => {
@@ -67,12 +65,14 @@ class UserAuthTokenController extends RestController<IUserAuthToken> {
     return doc ? this.toSessionRecord(doc as unknown as RawSession) : null;
   };
 
-  revokeSession = async (id: string): Promise<void> => {
-    if (!mongoose.Types.ObjectId.isValid(id)) return;
-    await UserAuthToken.updateOne(
+  revokeSession = async (id: string, session?: mongoose.ClientSession): Promise<boolean> => {
+    if (!mongoose.Types.ObjectId.isValid(id)) return false;
+    const result = await UserAuthToken.updateOne(
       { _id: new mongoose.Types.ObjectId(id), revoked_at: { $exists: false } },
       { $set: { revoked_at: new Date() } },
+      session ? { session } : {},
     ).exec();
+    return result.modifiedCount === 1;
   };
 
   revokeFamily = async (familyId: string): Promise<void> => {

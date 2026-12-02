@@ -20,6 +20,7 @@ import type {
 import roleController from "./role.controller.ts";
 import userAuthTokenController from "./user_auth_token.controller.ts";
 import workspaceController from "./workspace.controller.ts";
+import workspaceMembershipController from "./workspace_membership.controller.ts";
 
 const DEFAULT_ROLE_CODE = "EMPLOYEE";
 
@@ -136,7 +137,7 @@ class IdentityController extends RestController<UserRecord, Partial<UserRecord>>
     passwordHash: string;
     user_id: string;
     workspace_id: string;
-  }): Promise<UserRecord> => {
+  }, session?: mongoose.ClientSession): Promise<UserRecord> => {
     const role = await roleController.resolveRole(undefined, [DEFAULT_ROLE_CODE]);
     const derived = await deriveRoleFields(
       {
@@ -149,7 +150,7 @@ class IdentityController extends RestController<UserRecord, Partial<UserRecord>>
       },
       role.role_id,
     );
-    const doc = await User.create(derived);
+    const doc = await new User(derived).save(session ? { session } : {});
     return this.toUserRecord(doc.toObject() as unknown as RawUser);
   };
 
@@ -241,6 +242,7 @@ class IdentityController extends RestController<UserRecord, Partial<UserRecord>>
     user: UserRecord,
     familyId: string = randomUUID(),
     rotatedFrom: string | null = null,
+    databaseSession?: mongoose.ClientSession,
   ): Promise<IssuedAuth> {
     const access = generateAccessToken({
       sub: user.id,
@@ -258,14 +260,12 @@ class IdentityController extends RestController<UserRecord, Partial<UserRecord>>
     await userAuthTokenController.createSession({
       userId: user.id,
       tokenHash: hashToken(refresh.token),
-      accessToken: access.token,
-      refreshToken: refresh.token,
       expireDate: refresh.expiresAt,
       limit: getEnv().RATE_LIMIT_MAX,
       rotatedFrom,
       familyId,
       expiresAt: refresh.expiresAt,
-    });
+    }, databaseSession);
     return {
       user: this.toPublicUser(user),
       accessToken: access.token,
@@ -291,25 +291,35 @@ class IdentityController extends RestController<UserRecord, Partial<UserRecord>>
     }
     const userId = randomUUID();
     const workspaceId = randomUUID();
-    const user = await this.createUser({
-      name: input.name.trim(),
-      email,
-      passwordHash: await hashPassword(input.password),
-      user_id: userId,
-      workspace_id: workspaceId,
+    const passwordHash = await hashPassword(input.password);
+    let user: UserRecord | undefined;
+    await mongoose.connection.transaction(async (session) => {
+      user = await this.createUser({
+        name: input.name.trim(),
+        email,
+        passwordHash,
+        user_id: userId,
+        workspace_id: workspaceId,
+      }, session);
+      await workspaceController.insertWorkspace({
+        app_name: "vynzo",
+        workspace_id: workspaceId,
+        name: `${input.name.trim()}'s Workspace`,
+        owner_user_id: userId,
+      }, session);
+      await workspaceMembershipController.addMembershipInSession(session, {
+        workspace_id: workspaceId,
+        user_id: userId,
+        role_code: "OWNER",
+      });
     });
-    await workspaceController.insertWorkspace({
-      app_name: "vynzo",
-      workspace_id: workspaceId,
-      name: `${input.name.trim()}'s Workspace`,
-      owner_user_id: userId,
-    });
+    if (!user) throw new AppError(500, "internal_error", "Account creation failed");
     return this.issueTokens(user);
   }
 
   async login(input: { email: string; password: string }): Promise<IssuedAuth> {
     const user = await this.findUserByEmail(input.email.trim().toLowerCase());
-    if (!user || !(await verifyPassword(input.password, user.passwordHash))) {
+    if (!user?.is_active || !(await verifyPassword(input.password, user.passwordHash))) {
       throw new AppError(401, "unauthorized", "Invalid credentials");
     }
     return this.issueTokens(user);
@@ -329,15 +339,25 @@ class IdentityController extends RestController<UserRecord, Partial<UserRecord>>
       throw new AppError(401, "unauthorized", "Unauthorized");
     }
     const user = await this.findUserById(session.userId);
-    if (!user) throw new AppError(401, "unauthorized", "Unauthorized");
-    await userAuthTokenController.revokeSession(session.id);
-    return this.issueTokens(user, session.familyId, tokenHash);
+    if (!user?.is_active) throw new AppError(401, "unauthorized", "Unauthorized");
+    let result: IssuedAuth | undefined;
+    await mongoose.connection.transaction(async (databaseSession) => {
+      result = undefined;
+      if (await userAuthTokenController.revokeSession(session.id, databaseSession)) {
+        result = await this.issueTokens(user, session.familyId, tokenHash, databaseSession);
+      }
+    });
+    if (!result) {
+      await userAuthTokenController.revokeFamily(session.familyId);
+      throw new AppError(401, "unauthorized", "Unauthorized");
+    }
+    return result;
   }
 
   async logout(token: string): Promise<void> {
     if (!token) return;
     const session = await userAuthTokenController.findSessionByTokenHash(hashToken(token));
-    if (session) await userAuthTokenController.revokeSession(session.id);
+    if (session) await userAuthTokenController.revokeFamily(session.familyId);
   }
 
   async changePassword(

@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import RestController from "@/helper/rest.controller.ts";
 import { Invitation } from "@/schemas/collections/invitation.schema.ts";
 import { User } from "@/schemas/collections/user.schema.ts";
+import { AppError } from "@/shared/errors/index.ts";
 import type {
   IInvitation,
   InvitationRecord,
@@ -78,23 +79,24 @@ class InvitationController extends RestController<IInvitation> {
     invited_by_name?: string;
     expires_at: Date;
     invited_by: string;
-  }): Promise<InvitationRecord> {
-    const doc = await Invitation.create(input);
+  }, session?: mongoose.ClientSession): Promise<InvitationRecord> {
+    const doc = await new Invitation(input).save(session ? { session } : {});
     return this.toInvitation(doc.toObject() as RawInvitation);
   }
 
   public async findActiveInvitationByEmail(
     workspace_id: string,
     email: string,
+    session?: mongoose.ClientSession,
   ): Promise<InvitationRecord | null> {
-    const doc = await Invitation.findOne({
+    const query = Invitation.findOne({
       workspace_id,
       email: email.toLowerCase(),
       revoked_at: null,
       accepted_at: null,
-    })
-      .lean()
-      .exec();
+    }).lean();
+    if (session) query.session(session);
+    const doc = await query.exec();
     return doc ? this.toInvitation(doc) : null;
   }
 
@@ -113,10 +115,11 @@ class InvitationController extends RestController<IInvitation> {
   }
 
   public async revokeInvitation(invitation_id: string): Promise<void> {
-    await Invitation.updateOne(
-      { invitation_id, revoked_at: null },
+    const result = await Invitation.updateOne(
+      { invitation_id, revoked_at: null, accepted_at: null },
       { $set: { revoked_at: new Date() } },
     ).exec();
+    if (!result.matchedCount) throw new AppError(409, "conflict", "Invitation is no longer available");
   }
 
   public async markInvitationAccepted(invitation_id: string): Promise<void> {
@@ -147,6 +150,7 @@ class InvitationController extends RestController<IInvitation> {
 
   public acceptInvitationAtomic(input: {
     invitation_id: string;
+    token_hash: string;
     workspace_id: string;
     user_id: string;
     role_code: string;
@@ -155,6 +159,7 @@ class InvitationController extends RestController<IInvitation> {
       const accepted = await Invitation.updateOne(
         {
           invitation_id: input.invitation_id,
+          token_hash: input.token_hash,
           accepted_at: null,
           revoked_at: null,
           expires_at: { $gt: new Date() },
@@ -170,6 +175,7 @@ class InvitationController extends RestController<IInvitation> {
 
   public activateInvitationAtomic(input: {
     invitation_id: string;
+    token_hash: string;
     workspace_id: string;
     user_id: string;
     user_id_value: string;
@@ -208,6 +214,7 @@ class InvitationController extends RestController<IInvitation> {
       const accepted = await Invitation.updateOne(
         {
           invitation_id: input.invitation_id,
+          token_hash: input.token_hash,
           accepted_at: null,
           revoked_at: null,
           expires_at: { $gt: new Date() },
@@ -215,7 +222,7 @@ class InvitationController extends RestController<IInvitation> {
         { $set: { accepted_at: new Date() } },
         { session },
       ).exec();
-      if (accepted.matchedCount !== 1) throw new Error("Invitation no longer usable");
+      if (accepted.matchedCount !== 1) throw new AppError(409, "conflict", "Invitation is no longer available");
       await workspaceMembershipController.addMembershipInSession(session, input);
       return true;
     });

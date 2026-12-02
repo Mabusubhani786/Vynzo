@@ -1,33 +1,445 @@
-import { createFileRoute } from "@tanstack/react-router";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { getProject } from "@/features/project/api.ts";
+  createFileRoute,
+  Link,
+  notFound,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router"
+import { useCallback, useState } from "react"
+import { ArrowLeft, Plus, Settings2, Users } from "lucide-react"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Skeleton } from "@/components/ui/skeleton"
+import { ProjectBoardPanel } from "@/features/project/components/project-board-panel.tsx"
+import { ProjectIntegrations } from "@/features/integrations/project-integrations.tsx"
+import { ProjectActivity } from "@/features/collaboration/project-activity.tsx"
+import { ProductivityPanel } from "@/features/productivity/productivity-panel.tsx"
+import { ProjectTaskSheet } from "@/features/project/components/project-task-sheet.tsx"
+import type { TaskDetail } from "@/features/project/components/project-task-sheet.tsx"
+import { ProjectSettingsDialog } from "@/features/project/components/project-settings-dialog.tsx"
+import type { SettingsDetail } from "@/features/project/components/project-settings-dialog.tsx"
+import {
+  getBoard,
+  getProject,
+  getTask,
+  listBoards,
+  listProjectGrants,
+  listProjectRoles,
+  listWorkspaceTeams,
+  moveTask,
+} from "@/features/project/api.ts"
+import type { Task } from "@/features/project/api.ts"
+import { listMembers } from "@/features/workspace/api.ts"
+import { previewTaskMove } from "@/features/project/board-order.ts"
+import { useBoardConnection } from "@/features/project/use-board-connection.ts"
+import { ApiError } from "@/lib/api.ts"
+import { getAuthUser } from "@/lib/auth.ts"
+import { workspaceRouteApi } from "../route.tsx"
 
 export const Route = createFileRoute(
-  "/__mainLayout/workspaces/$workspaceId/projects/$projectId",
+  "/__mainLayout/workspaces/$workspaceId/projects/$projectId"
 )({
-  loader: ({ params }) => getProject(params.projectId),
-  component: ProjectDetailPage,
-});
+  validateSearch: (search): { board?: string; task?: string } => ({
+    ...(typeof search.board === "string" ? { board: search.board } : {}),
+    ...(typeof search.task === "string" ? { task: search.task } : {}),
+  }),
+  loaderDeps: ({ search }) => ({ board: search.board, task: search.task }),
+  loader: async ({ params: { workspaceId, projectId }, deps }) => {
+    const project = await getProject(projectId)
+    if (project.workspace_id !== workspaceId) throw notFound()
+    const linkedTask =
+      deps.task && !deps.board
+        ? await getTask(deps.task).catch((error) => {
+            if (error instanceof ApiError && error.status === 404) return null
+            throw error
+          })
+        : null
+    const boardId =
+      deps.board ??
+      (linkedTask?.project_id === projectId ? linkedTask.board_id : undefined)
+    const [board, members, boards] = await Promise.all([
+      getBoard(projectId, boardId),
+      listMembers(workspaceId),
+      listBoards(projectId),
+    ])
+    const [workspaceTeams, grants, roles] = board.can_manage
+      ? await Promise.all([
+          listWorkspaceTeams(workspaceId),
+          listProjectGrants(projectId),
+          listProjectRoles(projectId),
+        ])
+      : [board.teams, [], []]
+    const task = board.tasks.find((item) => item.task_id === deps.task)
+    return {
+      project,
+      snapshot: board,
+      members,
+      workspaceTeams,
+      grants,
+      roles,
+      boards,
+      task,
+    }
+  },
+  pendingComponent: () => (
+    <div
+      className="flex flex-col gap-4"
+      role="status"
+      aria-label="Loading board"
+    >
+      <Skeleton className="h-9 w-2/5" />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[0, 1, 2, 3].map((column) => (
+          <Skeleton className="h-72" key={column} />
+        ))}
+      </div>
+    </div>
+  ),
+  errorComponent: ProjectLoadError,
+  component: ProjectDetailRoute,
+})
 
-function ProjectDetailPage() {
-  const project = Route.useLoaderData();
+function ProjectLoadError({ error, reset }: { error: Error; reset(): void }) {
+  const router = useRouter()
+  return (
+    <Alert variant="destructive">
+      <AlertDescription className="flex flex-wrap items-center gap-3">
+        {error instanceof ApiError &&
+        (error.status === 403 || error.status === 404)
+          ? "This project is unavailable or you no longer have access."
+          : "The project board could not be loaded."}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            void router.invalidate().then(reset)
+          }}
+        >
+          Try again
+        </Button>
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+type Detail = TaskDetail | SettingsDetail
+
+function ProjectDetailRoute() {
+  const { projectId } = Route.useParams()
+  const { snapshot } = Route.useLoaderData()
+  const { task } = Route.useSearch()
+  return (
+    <ProjectBoard
+      key={`${projectId}:${snapshot.board.board_id}:${task ?? ""}`}
+    />
+  )
+}
+
+function ProjectBoard() {
+  const {
+    project,
+    snapshot,
+    members,
+    workspaceTeams,
+    grants,
+    roles,
+    boards,
+    task: linkedTask,
+  } = Route.useLoaderData()
+  const { workspaceId, projectId } = Route.useParams()
+  const workspace = workspaceRouteApi.useLoaderData()
+  const userId = getAuthUser()?.user_id
+  const canAudit =
+    workspace.owner_user_id === userId ||
+    members.some(
+      (member) =>
+        member.user_id === userId &&
+        member.status === "active" &&
+        ["OWNER", "ADMIN"].includes(member.role_code)
+    )
+  const router = useRouter()
+  const navigate = useNavigate()
+  const [detail, setDetail] = useState<Detail | null>(() =>
+    linkedTask ? { type: "task", task: linkedTask } : null
+  )
+  const { task: linkedTaskId } = Route.useSearch()
+  const [preview, setPreview] = useState<Task[] | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const refresh = useCallback(() => router.invalidate(), [router])
+  const { status, revision } = useBoardConnection(projectId, refresh)
+  const canManageColumns = snapshot.can_manage_columns ?? snapshot.can_manage
+  const canDeleteTasks = snapshot.can_delete_tasks ?? snapshot.can_manage
+  const activeBoard = boards.find(
+    (board) => board.board_id === snapshot.board.board_id
+  )
+  const openTask = (taskId: string, boardId?: string) => {
+    const task = snapshot.tasks.find((item) => item.task_id === taskId)
+    if (task) {
+      setDetail({ type: "task", task })
+      return
+    }
+    void navigate({
+      to: "/workspaces/$workspaceId/projects/$projectId",
+      params: { workspaceId, projectId },
+      search: { task: taskId, ...(boardId ? { board: boardId } : {}) },
+    })
+  }
+  const switchBoard = (boardId?: string) =>
+    navigate({
+      to: "/workspaces/$workspaceId/projects/$projectId",
+      params: { workspaceId, projectId },
+      search: boardId ? { board: boardId } : {},
+    })
+  const closeDetail = () => {
+    setDetail(null)
+    if (linkedTaskId) {
+      void navigate({
+        to: "/workspaces/$workspaceId/projects/$projectId",
+        params: { workspaceId, projectId },
+        search: { board: snapshot.board.board_id },
+        replace: true,
+      })
+    }
+  }
+
+  const columns = [...snapshot.columns].sort(
+    (left, right) => left.position - right.position
+  )
+  const tasks = preview ?? snapshot.tasks
+  const memberNames = new Map(
+    members
+      .filter((member) => member.status === "active")
+      .map((member) => [member.user_id, member.name])
+  )
+  const finish = async (
+    action: Promise<unknown>,
+    message: string,
+    close = true
+  ) => {
+    await action
+    await refresh()
+    setNotice(message)
+    if (close) closeDetail()
+  }
+
+  const move = async (
+    task: Task,
+    columnId: string,
+    position: number,
+    fromSheet = false
+  ) => {
+    if (preview) return
+    setActionError(null)
+    setNotice(null)
+    setPreview(previewTaskMove(tasks, task, columnId, position))
+    try {
+      const updated = await moveTask(
+        task.task_id,
+        columnId,
+        position,
+        task.version
+      )
+      await refresh()
+      if (fromSheet) setDetail({ type: "task", task: updated })
+      setNotice(`Moved ${task.title}.`)
+    } catch (cause) {
+      await refresh()
+      throw cause
+    } finally {
+      setPreview(null)
+    }
+  }
+
+  const showMoveError = (cause: unknown) =>
+    setActionError(
+      cause instanceof ApiError && cause.status === 409
+        ? "The board changed elsewhere and was refreshed. Try the move again."
+        : cause instanceof Error
+          ? cause.message
+          : "Unable to move task"
+    )
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{project.name}</CardTitle>
-        <CardDescription>{project.description ?? "Project details"}</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-1 text-sm text-muted-foreground">
-        <p>Status: {project.status}</p>
-        <p>Teams: {project.team_ids.length}</p>
-      </CardContent>
-    </Card>
-  );
+    <section
+      className="flex min-w-0 flex-col gap-5"
+      aria-labelledby="project-title"
+    >
+      <Link
+        to="/workspaces/$workspaceId/projects"
+        params={{ workspaceId }}
+        className="inline-flex w-fit items-center gap-2 rounded-sm text-sm text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <ArrowLeft className="size-4" aria-hidden="true" /> Projects
+      </Link>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h2
+            id="project-title"
+            className="text-2xl font-semibold tracking-tight break-words"
+          >
+            {project.name}
+          </h2>
+          {project.description ? (
+            <p className="mt-1 max-w-prose text-sm break-words text-muted-foreground">
+              {project.description}
+            </p>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {snapshot.can_write ? (
+            <Button
+              type="button"
+              onClick={() => setDetail({ type: "new-task" })}
+            >
+              <Plus data-icon="inline-start" aria-hidden="true" /> New task
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setActionError(null)
+              setDetail({ type: "teams" })
+            }}
+          >
+            <Users data-icon="inline-start" aria-hidden="true" /> Teams
+          </Button>
+          {snapshot.can_manage ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDetail({ type: "project" })}
+            >
+              <Settings2 data-icon="inline-start" aria-hidden="true" /> Project
+              settings
+            </Button>
+          ) : null}
+        </div>
+      </div>
+      {linkedTaskId && !linkedTask ? (
+        <Alert variant="destructive">
+          <AlertDescription>This task is no longer available.</AlertDescription>
+        </Alert>
+      ) : null}
+      <Tabs defaultValue="board">
+        <TabsList aria-label="Project views">
+          <TabsTrigger value="board">Board</TabsTrigger>
+          <TabsTrigger value="activity">Activity</TabsTrigger>
+          <TabsTrigger value="productivity">Planning</TabsTrigger>
+          {snapshot.can_manage ? (
+            <TabsTrigger value="integrations">Integrations</TabsTrigger>
+          ) : null}
+        </TabsList>
+        <TabsContent value="board" className="flex min-w-0 flex-col gap-4">
+          <ProjectBoardPanel
+            boardId={snapshot.board.board_id}
+            boards={boards}
+            columns={columns}
+            teams={snapshot.teams}
+            tasks={tasks}
+            memberNames={memberNames}
+            status={status}
+            canWrite={snapshot.can_write}
+            canManage={snapshot.can_manage}
+            canManageColumns={canManageColumns}
+            isMoving={preview !== null}
+            notice={notice}
+            actionError={detail?.type === "teams" ? null : actionError}
+            onSwitchBoard={(boardId) => {
+              void switchBoard(boardId)
+            }}
+            onBoardSettings={(creating) =>
+              setDetail({ type: "board", creating })
+            }
+            onOpenTask={(task) => setDetail({ type: "task", task })}
+            onAddTask={(columnId) => setDetail({ type: "new-task", columnId })}
+            onColumnSettings={(columnId) =>
+              setDetail({ type: "column", columnId })
+            }
+            onMove={(task, columnId, position) => {
+              void move(task, columnId, position).catch(showMoveError)
+            }}
+          />
+        </TabsContent>
+        <TabsContent value="activity">
+          <ProjectActivity projectId={projectId} revision={revision} />
+        </TabsContent>
+        <TabsContent value="productivity">
+          <ProductivityPanel
+            projectId={projectId}
+            tasks={snapshot.tasks}
+            columns={columns}
+            teams={snapshot.teams}
+            onChange={refresh}
+            onOpenTask={openTask}
+            canManage={snapshot.can_manage}
+          />
+        </TabsContent>
+        {snapshot.can_manage ? (
+          <TabsContent value="integrations">
+            <ProjectIntegrations
+              projectId={projectId}
+              workspaceId={workspaceId}
+              columns={columns}
+              isPrimaryBoard={activeBoard?.is_primary ?? false}
+              teams={snapshot.teams}
+              canAudit={canAudit}
+              onChange={refresh}
+            />
+          </TabsContent>
+        ) : null}
+      </Tabs>
+      {detail?.type === "task" || detail?.type === "new-task" ? (
+        <ProjectTaskSheet
+          detail={detail}
+          projectId={projectId}
+          revision={revision}
+          snapshot={snapshot}
+          columns={columns}
+          tasks={tasks}
+          memberNames={memberNames}
+          canDeleteTasks={canDeleteTasks}
+          finish={finish}
+          closeDetail={closeDetail}
+          refresh={refresh}
+          move={move}
+          openTask={openTask}
+          reloadTask={async (taskId) => {
+            const task = await getTask(taskId).catch((error) => {
+              if (error instanceof ApiError && error.status === 404) return null
+              throw error
+            })
+            setDetail(task ? { type: "task", task } : null)
+          }}
+        />
+      ) : null}
+      {detail && detail.type !== "task" && detail.type !== "new-task" ? (
+        <ProjectSettingsDialog
+          detail={detail}
+          workspaceId={workspaceId}
+          project={project}
+          snapshot={snapshot}
+          columns={columns}
+          activeBoard={activeBoard}
+          workspaceTeams={workspaceTeams}
+          members={members}
+          grants={grants}
+          roles={roles}
+          refresh={refresh}
+          finish={finish}
+          switchBoard={switchBoard}
+          closeDetail={closeDetail}
+          onArchiveProject={() =>
+            navigate({
+              to: "/workspaces/$workspaceId/projects",
+              params: { workspaceId },
+            })
+          }
+        />
+      ) : null}
+    </section>
+  )
 }

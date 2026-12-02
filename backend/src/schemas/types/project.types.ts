@@ -1,6 +1,28 @@
 import type { TaskRecord } from "./task.types.ts";
 import type { TeamRecord } from "./team.types.ts";
 
+export interface ProjectColumn {
+  column_id: string;
+  name: string;
+  position: number;
+  is_done: boolean;
+}
+
+export interface ProjectBoard {
+  board_id: string;
+  name: string;
+  columns: ProjectColumn[];
+  archived?: boolean;
+}
+
+export const projectPermissions = ["write_tasks", "delete_tasks", "manage_columns"] as const;
+
+export interface ProjectRole {
+  role_id: string;
+  name: string;
+  permissions: Array<(typeof projectPermissions)[number]>;
+}
+
 export interface IProject {
   project_id: string;
   app_name: string;
@@ -14,6 +36,10 @@ export interface IProject {
   owner_user_id: string;
   team_ids: string[];
   primary_board_id?: string;
+  primary_columns?: ProjectColumn[];
+  additional_boards?: ProjectBoard[];
+  custom_roles?: ProjectRole[];
+  board_revision?: number;
 }
 
 export interface ProjectRecord {

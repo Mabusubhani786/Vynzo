@@ -1,4 +1,5 @@
 import RestController from "@/helper/rest.controller.ts";
+import type { ClientSession } from "mongoose";
 import { ProjectMembership } from "@/schemas/collections/project_membership.schema.ts";
 import type { IProjectMembership } from "@/schemas/types/project_membership.types.ts";
 import identityController from "./identity.controller.ts";
@@ -20,7 +21,7 @@ class ProjectMembershipController extends RestController<IProjectMembership> {
     workspace_id: string;
     project_id: string;
     project_name: string;
-  }): Promise<void> {
+  }, session?: ClientSession): Promise<void> {
     const memberships = await workspaceMembershipController.listMembers(
       input.workspace_id,
     );
@@ -32,7 +33,7 @@ class ProjectMembershipController extends RestController<IProjectMembership> {
     if (!workspace) return;
     const members = await identityController.resolveMembers(
       memberships.map((membership) => membership.user_id),
-      undefined,
+      session,
     );
     for (const membership of memberships) {
       const member = members.get(membership.user_id);
@@ -52,11 +53,13 @@ class ProjectMembershipController extends RestController<IProjectMembership> {
             project_name: input.project_name,
             member_id: member.id,
             member_name: member.name,
+          },
+          $setOnInsert: {
             role_code: membership.role_code,
             status: "active",
           },
         },
-        { upsert: true },
+        { upsert: true, ...(session ? { session } : {}) },
       ).exec();
     }
   }
