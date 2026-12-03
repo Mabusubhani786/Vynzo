@@ -2,6 +2,8 @@
 
 **Stack.** MongoDB replica set, Mongoose models at runtime, Prisma 6 schema mirror, and Vitest integration tests. Use disposable databases for transactions and fixtures. Compare the runtime and Prisma targets before running schema operations. Measure lookup and queue queries on representative fixtures before adding performance indexes.
 
+- [x] Document connection setup, the purpose of all 24 collections, and the end-to-end data flows in the [database reference](../../docs/DATABASE.md). Verify the inventory against the Prisma schema.
+
 ## Setup and rollout
 
 1. Use Node 24 and point `MONGODB_URI` at a MongoDB replica set. If you set a separate `DATABASE_URL`, confirm both URLs name the same database. Run `npm run prisma:setup` from `backend/` to validate and generate Prisma and create the Mongoose-owned indexes. On a fresh database, run `npm run db:seed:roles` before registering accounts. API startup also initializes the inbox, outbox, receipt, and recurrence models before worker startup.

@@ -4,7 +4,7 @@
 
 The [flow map](../docs/FLOW_SPRINT_IMPLEMENTATION_PLAN.md) and [E2E specification](../docs/E2E_FLOWS.md) define the product scope. Rechecked against `0b44063` on 2026-12-03. The React frontend and Fastify API cover the core board journey and expose collaboration, productivity, planning, and integration features. Mongoose runs the API. Prisma 6 maintains the MongoDB schema mirror.
 
-E01–E04 are closed. DB-01 through DB-04 are implemented and verified locally, and the invitation resend OpenAPI contract is current. The [database module](modules/database.md) records setup, rollback and retry checks, and the legacy-data rehearsal. The parent E2E flows retain their remaining acceptance work in the [to-do list](todo.md).
+E01–E04 are closed. DB-01 through DB-04 are implemented and verified locally, and the invitation resend OpenAPI contract is current. The latest local verification passed all 25 backend tests and all four browser journeys on a fresh MongoDB replica set. The [database reference](../docs/DATABASE.md) documents all 24 collections, connection setup, and end-to-end data flows. The [database module](modules/database.md) records completed checks and pending deployment work. E05–E12 retain their remaining acceptance work in the [to-do list](todo.md).
 
 ## Module guides
 

@@ -112,6 +112,7 @@ Planning, design, and implementation docs grounded in `PRD/Vynzo_PRD.md` and `PR
 |---|---|
 | [API_CONTRACT.md](./docs/API_CONTRACT.md) | Draft REST v1 + Socket.IO event contract |
 | [DATA_MODEL.md](./docs/DATA_MODEL.md) | MongoDB entities, relationships, indexes, integrity rules |
+| [DATABASE.md](./docs/DATABASE.md) | Database setup, runtime collections, and end-to-end data flows |
 | [FRONTEND_PLAN.md](./docs/FRONTEND_PLAN.md) | Frontend architecture, routes, state, components, milestones |
 | [BACKEND_PLAN.md](./docs/BACKEND_PLAN.md) | Modular monolith modules, authZ, realtime, integrity, phases |
 | [SECURITY_PERMISSIONS.md](./docs/SECURITY_PERMISSIONS.md) | Auth/session, RBAC policy, security baseline, threat mitigations |

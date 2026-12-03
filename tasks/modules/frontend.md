@@ -9,7 +9,8 @@
 **Depends on.** BE-01 for notice variants and BE-02 for activity summaries. **Scope.** Medium.
 
 - [x] Extend the inbox API types in [collaboration/api.ts](../../frontend/src/features/collaboration/api.ts). Render task and workspace-invitation notices in [notifications.tsx](../../frontend/src/routes/__mainLayout/notifications.tsx). Use only destinations defined by the API contract and resolve access again when opened.
-- [ ] Preserve unread feedback, loading, empty, and error states. Keep mark-as-read usable by keyboard. Present expired or revoked invitation actions as unavailable.
+- [x] Verify that an invited user sees one unread notice, can mark it read, retains the read state after reload, and sees the pending notice disappear after accepting. [Browser coverage](../../frontend/tests/e2e/core.spec.ts)
+- [ ] Verify keyboard access to mark-as-read, loading and error feedback, and the browser state for expired or revoked invitations.
 - [ ] Show actor and resource text in [project-activity.tsx](../../frontend/src/features/collaboration/project-activity.tsx). Use the API’s generic fallback when a name or target is unavailable.
 
 **Acceptance and verification.** Browser fixtures show an invitation without a task ID and a task notice in one inbox. Reading one item leaves the other unread. Activity retains readable context when its resource is gone. Run the focused browser spec and frontend build.

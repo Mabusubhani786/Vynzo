@@ -21,7 +21,8 @@
 **Depends on.** Existing project and activity authorization. **Scope.** Small.
 
 - [ ] Extend the activity read in [collaboration.controller.ts](../../backend/src/controllers/collaboration.controller.ts) to return safe display summaries for actor and resource where current access permits them. Resolve labels in batches where needed and keep pagination stable. Define a generic fallback for unavailable targets.
-- [ ] Verify comment author permissions, notification read scope, and duplicate event handling alongside the activity flow. Bulk lookup failures must leave an understandable UI state.
+- [x] Verify notification read scope and resend deduplication. The intended recipient can mark the notice read, another account receives 404, and resend keeps a single notice. [API integration coverage](../../backend/src/controllers/database.integration.test.ts)
+- [ ] Verify comment author permissions and duplicate activity event handling alongside the activity flow. Bulk lookup failures must leave an understandable UI state.
 
 **Acceptance and verification.** A scoped activity response has readable actor and resource context. Member removal or resource deletion never exposes inaccessible details. Add a focused read-contract and authorization test.
 
@@ -86,7 +87,8 @@
 
 **Depends on.** SO-02 for live access scenarios. Coordinate browser coverage with FE-03. **Scope.** Medium. Run productivity and planning as separate focused test groups.
 
-- [ ] Extend the existing [productivity integration tests](../../backend/src/controllers/productivity.integration.test.ts). Check attachment access after membership removal, mention recipient scope, and reminder deduplication after reassignment. Inspect persisted notices after running the reminder pass twice.
-- [ ] Use the [planning controller](../../backend/src/controllers/planning.controller.ts) and existing planning tests for sprint ordering, stale revisions, dependency-cycle rejection, milestone and timeline dates, and workload/capacity totals. Compare the scoped CSV with the authorized report for a known fixture.
+- [x] Verify one-level subtask limits, checklist persistence, wrong-task attachment denial, personal saved-view isolation, and stale planning revision rejection in the [productivity integration tests](../../backend/src/controllers/productivity.integration.test.ts). The [planning rule tests](../../backend/src/controllers/planning.rules.test.ts) cover dependency-cycle rejection and ordering during sprint moves.
+- [ ] Verify attachment access after membership removal, mention recipient scope, and reminder deduplication after reassignment. Inspect persisted notices after running the reminder pass twice.
+- [ ] Verify persisted sprint ordering, milestone and timeline dates, and workload and capacity totals. Compare the scoped CSV with the authorized report for a known fixture.
 
 **Acceptance and verification.** Revoked actors cannot access files or receive new notices. An eligible assignee receives one reminder per due occurrence. Two planning writes from the same revision cannot silently overwrite each other. The report and CSV match the fixture totals. Run the focused suites with `VYNZO_TEST_MONGODB_URI`.
