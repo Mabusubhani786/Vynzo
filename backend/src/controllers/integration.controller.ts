@@ -1,15 +1,15 @@
+import mongoose from "mongoose";
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import domainController from "./domain.controller.ts";
 import workspaceController from "./workspace.controller.ts";
 import { recurrenceTaskId, validateWebhookUrl, webhookOrigins } from "./integration.rules.ts";
 import { getEnv } from "@/config/env.ts";
-import { ProjectKey, ProjectWebhook, TaskRecurrence, WebhookDelivery } from "@/schemas/collections/integration.schema.ts";
+import { ProjectEventOutbox, ProjectKey, ProjectWebhook, TaskRecurrence, WebhookDelivery } from "@/schemas/collections/integration.schema.ts";
 import { ProjectActivity } from "@/schemas/collections/collaboration.schema.ts";
 import { User } from "@/schemas/collections/user.schema.ts";
 import type { Actor } from "@/schemas/types/user.types.ts";
 import { hashToken } from "@/shared/auth/token.ts";
 import { AppError } from "@/shared/errors/index.ts";
-import { onProjectChange } from "@/shared/realtime/project-events.ts";
 import { logger } from "@/shared/utils/logger.ts";
 
 interface ImportTask {
@@ -71,7 +71,7 @@ export const integrations = {
     const [keys, hooks, recurrences] = await Promise.all([
       ProjectKey.find({ project_id: projectId }).select("key_id name -_id").lean().exec(),
       ProjectWebhook.find({ project_id: projectId }).select("hook_id url -_id").lean().exec(),
-      TaskRecurrence.find({ project_id: projectId }).select("recurrence_id title interval_days next_run_at -_id").lean().exec(),
+      TaskRecurrence.find({ project_id: projectId }).select("recurrence_id title interval_days next_run_at halted_at halt_reason -_id").lean().exec(),
     ]);
     return { keys, hooks, recurrences, webhookOrigins: webhookOrigins(configuredOrigins()) };
   },
@@ -175,40 +175,86 @@ async function deliverWebhooks() {
         await response.body?.cancel();
         if (!response.ok) throw new Error("Webhook receiver rejected delivery");
       }
-      await WebhookDelivery.updateOne({ _id: receipt._id }, { $set: { finished_at: now, purge_at: new Date(now.getTime() + 7 * day) } }).exec();
+      await WebhookDelivery.updateOne({ _id: receipt._id, attempts: receipt.attempts, finished_at: null }, {
+        $set: { outcome: hook ? "delivered" : "hook_removed", finished_at: now, purge_at: new Date(now.getTime() + 7 * day) },
+      }).exec();
     } catch {
       const patch = receipt.attempts >= 6
-        ? { finished_at: now, purge_at: new Date(now.getTime() + 7 * day) }
+        ? { outcome: "failed", finished_at: now, purge_at: new Date(now.getTime() + 7 * day) }
         : { next_at: new Date(Date.now() + 60_000 * 2 ** receipt.attempts) };
-      await WebhookDelivery.updateOne({ _id: receipt._id }, { $set: patch }).exec();
+      await WebhookDelivery.updateOne({ _id: receipt._id, attempts: receipt.attempts, finished_at: null }, { $set: patch }).exec();
     }
   }
 }
 
-async function generateRecurrences() {
-  const now = new Date();
+export async function queueWebhookDeliveries(now = new Date()) {
   for (let index = 0; index < 10; index++) {
+    const claimId = randomUUID();
+    const item = await ProjectEventOutbox.findOneAndUpdate(
+      { finished_at: null, next_at: { $lte: now } },
+      { $set: { claim_id: claimId, next_at: new Date(now.getTime() + 120_000) } },
+      { sort: { next_at: 1 }, new: true },
+    ).lean().exec();
+    if (!item) return;
+
+    await mongoose.connection.transaction(async (session) => {
+      const claimed = await ProjectEventOutbox.updateOne(
+        { _id: item._id, claim_id: claimId, finished_at: null },
+        { $set: { finished_at: now, purge_at: new Date(now.getTime() + 7 * day) }, $unset: { claim_id: 1 } },
+        { session },
+      ).exec();
+      if (!claimed.matchedCount) return;
+      const hooks = await ProjectWebhook.find({
+        project_id: item.project_id,
+        $or: [{ created_date: { $lte: item.occurred_at } }, { created_date: null }],
+      }).select("hook_id").session(session).lean().exec();
+      if (hooks.length) {
+        await WebhookDelivery.bulkWrite(hooks.map((hook) => ({ updateOne: {
+          filter: { hook_id: hook.hook_id, event_id: item.event_id },
+          update: { $setOnInsert: { payload: item.payload, next_at: now } },
+          upsert: true,
+        } })), { session });
+      }
+    });
+  }
+}
+
+class RecurrenceClaimLost extends Error {}
+
+export async function generateRecurrences(now = new Date(), afterClaim?: (id: string) => Promise<void>) {
+  for (let index = 0; index < 10; index++) {
+    const claimId = randomUUID();
     const recurrence = await TaskRecurrence.findOneAndUpdate(
-      { next_run_at: { $lte: now }, $or: [{ lease_until: null }, { lease_until: { $lte: now } }] },
-      { $set: { lease_until: new Date(now.getTime() + 120_000) } },
+      { next_run_at: { $lte: now }, halted_at: null, $or: [{ lease_until: null }, { lease_until: { $lte: now } }] },
+      { $set: { claim_id: claimId, lease_until: new Date(now.getTime() + 120_000) } },
       { sort: { next_run_at: 1 }, new: true },
     ).lean().exec();
     if (!recurrence) return;
+
+    const claim = { _id: recurrence._id, claim_id: claimId, next_run_at: recurrence.next_run_at, halted_at: null };
     try {
-      const activeCreator = await User.exists({ user_id: recurrence.created_by, is_active: { $ne: false } });
-      if (!activeCreator) throw new AppError(403, "forbidden", "Inactive user");
-      await domainController.requireProjectManager(recurrence.project_id, recurrence.created_by);
-      await getOrCreateTask({ user_id: recurrence.created_by, email: "" }, recurrence.project_id, {
+      await afterClaim?.(recurrence.recurrence_id);
+      if (!Number.isInteger(recurrence.interval_days) || recurrence.interval_days < 1 || recurrence.interval_days > 365) {
+        throw new AppError(422, "validation_error", "Invalid recurrence interval");
+      }
+      await domainController.createTask({ user_id: recurrence.created_by, email: "" }, recurrence.project_id, {
         title: recurrence.title, team_id: recurrence.team_id, column_id: recurrence.column_id,
-      }, recurrenceTaskId(recurrence.recurrence_id, recurrence.next_run_at));
-      await TaskRecurrence.updateOne({ _id: recurrence._id, next_run_at: recurrence.next_run_at }, {
-        $set: { next_run_at: new Date(recurrence.next_run_at.getTime() + recurrence.interval_days * day) },
-        $unset: { lease_until: 1 },
-      }).exec();
+      }, recurrenceTaskId(recurrence.recurrence_id, recurrence.next_run_at), async (session) => {
+        const activeCreator = await User.exists({ user_id: recurrence.created_by, is_active: { $ne: false } }).session(session);
+        if (!activeCreator) throw new AppError(403, "forbidden", "Inactive user");
+        await domainController.requireProjectManager(recurrence.project_id, recurrence.created_by, session);
+        const advanced = await TaskRecurrence.updateOne(claim, {
+          $set: { next_run_at: new Date(recurrence.next_run_at.getTime() + recurrence.interval_days * day) },
+          $unset: { lease_until: 1, claim_id: 1 },
+        }, { session }).exec();
+        if (!advanced.matchedCount) throw new RecurrenceClaimLost();
+      });
     } catch (error) {
-      const permanent = error instanceof AppError && [403, 404, 422].includes(error.statusCode);
-      if (permanent) {
-        await TaskRecurrence.updateOne({ _id: recurrence._id }, { $set: { lease_until: new Date(now.getTime() + day) } }).exec();
+      if (error instanceof RecurrenceClaimLost) continue;
+      if (error instanceof AppError && [403, 404, 422].includes(error.statusCode)) {
+        await TaskRecurrence.updateOne(claim, {
+          $set: { halted_at: now, halt_reason: error.message }, $unset: { lease_until: 1, claim_id: 1 },
+        }).exec();
       }
       logger.warn({ recurrenceId: recurrence.recurrence_id }, "Could not generate recurring task");
     }
@@ -216,21 +262,12 @@ async function generateRecurrences() {
 }
 
 export function startIntegrationWorkers() {
-  const unsubscribe = onProjectChange((event) => {
-    void ProjectWebhook.find({ project_id: event.projectId }).select("hook_id").lean().exec().then(async (hooks) => {
-      if (!hooks.length) return;
-      await WebhookDelivery.bulkWrite(hooks.map((hook) => ({ updateOne: {
-        filter: { hook_id: hook.hook_id, event_id: event.eventId },
-        update: { $setOnInsert: { payload: JSON.stringify(event), next_at: new Date() } }, upsert: true,
-      } })));
-    }).catch(() => logger.error({ eventId: event.eventId }, "Could not queue webhook"));
-  });
   let running = false;
   const tick = async () => {
     if (running) return;
     running = true;
     try {
-      await Promise.all([deliverWebhooks(), generateRecurrences()]);
+      await Promise.all([queueWebhookDeliveries().then(deliverWebhooks), generateRecurrences()]);
     } catch {
       logger.error("Integration worker failed");
     } finally {
@@ -239,5 +276,5 @@ export function startIntegrationWorkers() {
   };
   const interval = setInterval(() => void tick(), 15_000);
   interval.unref();
-  return () => { clearInterval(interval); unsubscribe(); };
+  return () => clearInterval(interval);
 }

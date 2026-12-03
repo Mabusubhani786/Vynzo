@@ -243,8 +243,6 @@ model UserAuthToken {
   app_name     String    @default("vynzo")
   user_id      String    @db.ObjectId
   token_hash   String    @unique
-  access_token String?
-  refresh_token String?
   expire_date  DateTime?
   limit        Int       @default(10)
   rotated_from String?
@@ -424,9 +422,11 @@ model UserNotification {
   notification_id String    @unique
   event_id        String
   user_id         String
-  project_id      String
+  kind            String?   @default("task")
+  project_id      String?
   workspace_id    String
-  task_id         String
+  task_id         String?
+  invitation_id   String?
   title           String
   read_at         DateTime?
   created_date    DateTime?
@@ -472,6 +472,7 @@ model WebhookDelivery {
   attempts     Int       @default(0)
   next_at      DateTime
   finished_at  DateTime?
+  outcome      String?
   purge_at     DateTime?
   created_date DateTime?
   updated_date DateTime?
@@ -479,6 +480,24 @@ model WebhookDelivery {
   @@unique([hook_id, event_id])
   @@index([next_at])
   @@map("webhook_delivery")
+}
+
+model ProjectEventOutbox {
+  id           String    @id @default(auto()) @map("_id") @db.ObjectId
+  event_id     String    @unique
+  project_id   String
+  workspace_id String
+  payload      String
+  occurred_at  DateTime
+  next_at      DateTime
+  claim_id     String?
+  finished_at  DateTime?
+  purge_at     DateTime?
+  created_date DateTime?
+  updated_date DateTime?
+
+  @@index([finished_at, next_at])
+  @@map("project_event_outbox")
 }
 
 model TaskRecurrence {
@@ -492,6 +511,9 @@ model TaskRecurrence {
   interval_days  Int
   next_run_at    DateTime
   lease_until    DateTime?
+  claim_id       String?
+  halted_at      DateTime?
+  halt_reason    String?
   created_date   DateTime?
   updated_date   DateTime?
 

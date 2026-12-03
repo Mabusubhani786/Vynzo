@@ -13,6 +13,8 @@ interface Recurrence {
   title: string
   interval_days: number
   next_run_at: string
+  halted_at?: string
+  halt_reason?: string
 }
 export interface Integrations {
   keys: IntegrationKey[]

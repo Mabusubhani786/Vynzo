@@ -29,11 +29,15 @@ const notificationSchema = new mongoose.Schema({
   notification_id: { type: String, required: true, unique: true },
   event_id: { type: String, required: true },
   user_id: { type: String, required: true },
-  project_id: { type: String, required: true },
+  kind: { type: String, enum: ["task", "workspace_invitation"], default: "task", required: true },
+  project_id: { type: String, required(this: { kind?: string }) { return this.kind !== "workspace_invitation"; } },
   workspace_id: { type: String, required: true },
-  task_id: { type: String, required: true },
+  task_id: { type: String, required(this: { kind?: string }) { return this.kind !== "workspace_invitation"; } },
+  invitation_id: { type: String, required(this: { kind?: string }) { return this.kind === "workspace_invitation"; } },
   title: { type: String, required: true },
   read_at: { type: Date, default: null },
+  created_date: Date,
+  updated_date: Date,
 }, { ...collectionOptions, collection: "user_notification" });
 notificationSchema.index({ user_id: 1, event_id: 1 }, { unique: true });
 notificationSchema.index({ user_id: 1, created_date: -1 });

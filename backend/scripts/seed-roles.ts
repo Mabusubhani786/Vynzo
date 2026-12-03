@@ -21,8 +21,8 @@ const main = async (): Promise<void> => {
   const seed = parseSeedFile(raw, getArg("app"));
   await connectDB();
   try {
+    await Role.init();
     await dropLegacyRoleIndex(Role.collection as never);
-    await Role.createIndexes();
     const counts = await seedRoles(Role, seed);
     logger.info({ app_name: seed.app_name, ...counts }, "Role seed complete");
   } finally {

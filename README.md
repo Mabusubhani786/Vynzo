@@ -66,9 +66,9 @@ cd frontend && npm install
 cd ../backend && npm install
 ```
 
-Prisma is schema-only for now — the running API still uses Mongoose. `backend/prisma/schema.prisma` mirrors the 12 collections in `backend/src/schemas/collections/`, and `backend/prisma.config.ts` supplies Prisma's `DATABASE_URL` from `MONGODB_URI` or the `DB_*` values you already set. From `backend/`, **`npm run prisma:setup`** is the one command to run: it checks collection coverage, validates the schema, syncs indexes into MongoDB (without changing existing documents), regenerates the client, and creates the sparse unique `user_name` index that Prisma cannot express.
+Vynzo uses Mongoose with a MongoDB replica set. Prisma 6 mirrors the runtime collections. From `backend/`, run **`npm run prisma:setup`** to check collection coverage, validate the schema, generate the client, and initialize the runtime indexes for users, notifications, the webhook outbox and delivery receipts, and recurrences.
 
-When adding a collection, add its `*.schema.ts` with `collection: "<name>"` and a matching Prisma model with `@@map("<name>")`. `npm run db:check` fails if the two drift. Partial unique filters are managed directly in MongoDB.
+Set `MONGODB_URI` for the API and use the same target for Prisma if you set `DATABASE_URL` explicitly. Mongoose owns runtime indexes, including sparse, partial, and TTL options. Reserve `npm run db:push` for isolated schema experiments. See the [database setup and rollout notes](tasks/modules/database.md#setup-and-rollout).
 
 ### 3. Run development servers
 
@@ -122,7 +122,7 @@ Planning, design, and implementation docs grounded in `PRD/Vynzo_PRD.md` and `PR
 P0 core journey first: sign in -> workspace -> invite -> project -> initial team -> board -> task (team required) -> assign/move -> realtime. **Every project must have at least one Team, and every task must belong to a Team.** One-level subtasks are Release 2. Deployment infrastructure remains on hold until explicitly approved.
 ### Role seed
 
-Pre-set roles live in `backend/src/modules/identity/seeds/roles.json` and are inserted with one command from `backend/`:
+Pre-set roles live in `backend/src/seeds/roles.json`. Seed them from `backend/` before registering accounts on a fresh database.
 
 ```bash
 npm run db:seed:roles                 # seeds app "vynzo" from the checked-in JSON
@@ -130,7 +130,7 @@ npm run db:seed:roles -- --app team2  # seed a different app name
 npm run db:seed:roles -- --file ./my-roles.json
 ```
 
-The command upserts by `(app_name, role_code)` and never deletes existing roles, so it is safe to re-run. It never writes raw credentials; the MongoDB connection comes from `backend/.env`.
+The command upserts by `(app_name, code)` and can be rerun. It uses the configured Mongoose connection.
 
 ### Generic JSON seed
 

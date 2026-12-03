@@ -1,8 +1,10 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import mongoose from "mongoose";
+import mongoose, { type ClientSession } from "mongoose";
 import { getEnv } from "@/config/env.ts";
 import RestController from "@/helper/rest.controller.ts";
 import { Workspace } from "@/schemas/collections/workspace.schema.ts";
+import { User } from "@/schemas/collections/user.schema.ts";
+import { UserNotification } from "@/schemas/collections/collaboration.schema.ts";
 import { WorkspaceMembership } from "@/schemas/collections/workspace_membership.schema.ts";
 import type { InvitationRecord } from "@/schemas/types/invitation.types.ts";
 import type { Actor } from "@/schemas/types/user.types.ts";
@@ -23,6 +25,23 @@ import workspaceMembershipController from "./workspace_membership.controller.ts"
 const APP_NAME = "vynzo";
 const INVITABLE_ROLES = ["ADMIN", "EMPLOYEE"];
 const MANAGER_ROLES = ["OWNER", "ADMIN"];
+
+async function notifyInvitee(
+  invitation: Pick<InvitationRecord, "email" | "invitation_id" | "workspace_id">,
+  workspaceName: string,
+  session: ClientSession,
+) {
+  const recipient = await User.findOne({ email: invitation.email, is_active: { $ne: false } })
+    .select("user_id").session(session).lean().exec();
+  if (!recipient) return;
+  await UserNotification.updateOne(
+    { user_id: recipient.user_id, event_id: `invitation:${invitation.invitation_id}` },
+    { $setOnInsert: { kind: "workspace_invitation", notification_id: randomUUID(),
+      workspace_id: invitation.workspace_id, invitation_id: invitation.invitation_id,
+      title: `You're invited to ${workspaceName}` } },
+    { upsert: true, session },
+  ).exec();
+}
 
 interface RawWorkspace {
   workspace_id: string;
@@ -309,6 +328,7 @@ class WorkspaceController extends RestController<
         throw new AppError(409, "conflict", "An active invitation already exists");
       }
       await invitationController.createInvitation(invitationInput, session);
+      await notifyInvitee(invitationInput, workspace.name, session);
     });
 
     const delivery = await sendInvitationEmail({
@@ -454,16 +474,21 @@ class WorkspaceController extends RestController<
 
     const token = randomBytes(32).toString("base64url");
     const temporaryPassword = randomBytes(12).toString("base64url");
-    const updated = await invitationController.resendInvitation({
+    const workspace = await this.findWorkspaceOr404(workspaceId);
+    const patch = {
       invitation_id: invitation.invitation_id,
       token_hash: hashToken(token),
       temp_password_hash: await hashPassword(temporaryPassword),
       expires_at: new Date(Date.now() + getEnv().INVITATION_TTL_SECONDS * 1000),
+    };
+    let updated!: InvitationRecord;
+    await mongoose.connection.transaction(async (session) => {
+      const renewed = await invitationController.resendInvitation(patch, session);
+      if (!renewed) throw new AppError(409, "conflict", "Invitation is no longer available");
+      await notifyInvitee(renewed, workspace.name, session);
+      updated = renewed;
     });
-    if (!updated)
-      throw new AppError(409, "conflict", "Invitation is no longer available");
 
-    const workspace = await this.findWorkspaceOr404(workspaceId);
     const delivery = await sendInvitationEmail({
       to: updated.email,
       workspaceName: workspace.name,

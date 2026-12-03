@@ -22,6 +22,8 @@ import { registerMemberAccessRoutes } from "../routes/member_access.routes.ts";
 import { registerCollaborationRoutes } from "../routes/collaboration.routes.ts";
 import { registerProductivityRoutes } from "../routes/productivity.routes.ts";
 import { installCollaborationEvents, notifyUser } from "../controllers/collaboration.controller.ts";
+import { UserNotification } from "../schemas/collections/collaboration.schema.ts";
+import { ProjectEventOutbox, TaskRecurrence, WebhookDelivery } from "../schemas/collections/integration.schema.ts";
 import { startDueReminders } from "../controllers/productivity.notifications.ts";
 import { registerIntegrationRoutes } from "../routes/integration.routes.ts";
 import { startIntegrationWorkers } from "../controllers/integration.controller.ts";
@@ -132,6 +134,7 @@ export const buildApp = async (options: BuildAppOptions = {}) => {
   const unsubscribeCollaboration = installCollaborationEvents();
   app.addHook("onClose", async () => { unsubscribeCollaboration(); });
   if (options.startWorkers) {
+    await Promise.all([UserNotification.init(), ProjectEventOutbox.init(), TaskRecurrence.init(), WebhookDelivery.init()]);
     const stopReminders = startDueReminders(notifyUser);
     const stopIntegrations = startIntegrationWorkers();
     app.addHook("onClose", async () => { stopReminders(); stopIntegrations(); });

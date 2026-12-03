@@ -17,15 +17,16 @@ export interface Activity {
   project_id?: string;
 }
 
-export interface Notification {
+export type Notification = {
   notification_id: string;
   workspace_id: string;
-  project_id: string;
-  task_id: string;
   title: string;
   read_at: string | null;
   created_date: string;
-}
+} & (
+  | { kind: "task"; project_id: string; task_id: string }
+  | { kind: "workspace_invitation"; invitation_id: string }
+);
 
 interface SummaryTask {
   task_id: string;

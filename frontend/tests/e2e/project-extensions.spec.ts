@@ -42,16 +42,36 @@ test("a manager configures boards, roles, and project integrations", async ({
   await taskSheet
     .getByLabel("Destination column")
     .selectOption({ label: "Review" })
-  await taskSheet.getByRole("button", { name: "Move to column" }).click()
-  await expect(
-    taskSheet.getByRole("button", { name: "Move to column" })
-  ).toBeDisabled()
-  await taskSheet.getByRole("button", { name: "Close" }).click()
-  await expect(
-    page
-      .getByRole("region", { name: "Review", exact: true })
-      .getByRole("button", { name: /Verify release checklist/ })
-  ).toBeVisible()
+  let releaseMove = () => {}
+  const moveResponseGate = new Promise<void>((resolve) => {
+    releaseMove = resolve
+  })
+  await page.route("**/api/v1/tasks/*/move", async (route) => {
+    if (route.request().method() !== "PATCH") {
+      await route.continue()
+      return
+    }
+    const response = await route.fetch()
+    await moveResponseGate
+    await route.fulfill({ response })
+  })
+  try {
+    await taskSheet.getByRole("button", { name: "Move to column" }).click()
+    await expect(
+      taskSheet.getByRole("button", { name: "Move to column" })
+    ).toBeDisabled()
+    await taskSheet.getByRole("button", { name: "Close" }).click()
+  } finally {
+    releaseMove()
+  }
+  await expect(page.getByText("Moved Verify release checklist.")).toBeVisible()
+  await expect(taskSheet).toBeHidden()
+  const movedTask = page
+    .getByRole("region", { name: "Review", exact: true })
+    .getByRole("button", { name: /Verify release checklist/ })
+  await expect(movedTask).toBeVisible()
+  await page.reload()
+  await expect(movedTask).toBeVisible()
 
   await page.getByRole("button", { name: "Project settings" }).click()
   const settings = page.getByRole("dialog", { name: "Project settings" })

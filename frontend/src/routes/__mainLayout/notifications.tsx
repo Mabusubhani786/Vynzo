@@ -36,8 +36,15 @@ function NotificationsPage() {
     {items.map((item) => (
       <Card key={item.notification_id} className="flex-row flex-wrap items-center justify-between gap-3 p-4">
         <div className="min-w-0">
-          <Link className="break-words text-sm font-medium hover:underline" to="/workspaces/$workspaceId/projects/$projectId"
-            params={{ workspaceId: item.workspace_id, projectId: item.project_id }} search={{ task: item.task_id }}>{item.title}</Link>
+          {item.kind === "workspace_invitation" ? (
+            <>
+              <p className="break-words text-sm font-medium">{item.title}</p>
+              <p className="text-xs text-muted-foreground">Open your invitation link to accept.</p>
+            </>
+          ) : (
+            <Link className="break-words text-sm font-medium hover:underline" to="/workspaces/$workspaceId/projects/$projectId"
+              params={{ workspaceId: item.workspace_id, projectId: item.project_id }} search={{ task: item.task_id }}>{item.title}</Link>
+          )}
           <div className="mt-1 flex items-center gap-2">
             <time className="text-xs text-muted-foreground" dateTime={item.created_date}>{new Date(item.created_date).toLocaleString()}</time>
             {!item.read_at && <Badge variant="secondary">Unread</Badge>}

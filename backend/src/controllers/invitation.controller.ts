@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import mongoose, { type ClientSession } from "mongoose";
 import RestController from "@/helper/rest.controller.ts";
 import { Invitation } from "@/schemas/collections/invitation.schema.ts";
 import { User } from "@/schemas/collections/user.schema.ts";
@@ -139,11 +139,11 @@ class InvitationController extends RestController<IInvitation> {
     token_hash: string;
     temp_password_hash: string;
     expires_at: Date;
-  }): Promise<InvitationRecord | null> {
+  }, session?: ClientSession): Promise<InvitationRecord | null> {
     const doc = await Invitation.findOneAndUpdate(
       { invitation_id: input.invitation_id, accepted_at: null, revoked_at: null },
       { $set: { token_hash: input.token_hash, temp_password_hash: input.temp_password_hash, expires_at: input.expires_at } },
-      { new: true, lean: true },
+      { new: true, lean: true, session: session ?? null },
     ).exec();
     return doc ? this.toInvitation(doc as RawInvitation) : null;
   }

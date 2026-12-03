@@ -11,8 +11,6 @@ interface RawSession {
   _id: mongoose.Types.ObjectId;
   user_id: mongoose.Types.ObjectId;
   token_hash: string;
-  access_token?: string;
-  refresh_token?: string;
   expire_date?: Date;
   limit?: number;
   rotated_from?: string | null;
@@ -37,8 +35,6 @@ class UserAuthTokenController extends RestController<IUserAuthToken> {
       id: String(doc._id),
       userId: String(doc.user_id),
       tokenHash: doc.token_hash,
-      accessToken: doc.access_token,
-      refreshToken: doc.refresh_token,
       expireDate: doc.expire_date,
       limit: doc.limit,
       rotatedFrom: doc.rotated_from ?? null,
@@ -61,7 +57,8 @@ class UserAuthTokenController extends RestController<IUserAuthToken> {
   };
 
   findSessionByTokenHash = async (tokenHash: string): Promise<SessionRecord | null> => {
-    const doc = await UserAuthToken.findOne({ token_hash: tokenHash }).lean().exec();
+    const doc = await UserAuthToken.findOne({ token_hash: tokenHash })
+      .select("user_id token_hash expire_date limit rotated_from family_id expires_at revoked_at").lean().exec();
     return doc ? this.toSessionRecord(doc as unknown as RawSession) : null;
   };
 

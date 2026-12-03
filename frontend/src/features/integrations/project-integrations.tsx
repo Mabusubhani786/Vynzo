@@ -307,7 +307,9 @@ export function ProjectIntegrations({
                   <IntegrationRow
                     key={item.recurrence_id}
                     label={item.title}
-                    description={`Every ${item.interval_days} ${item.interval_days === 1 ? "day" : "days"} · Next: ${dateTime.format(new Date(item.next_run_at))}`}
+                    description={item.halted_at
+                      ? `Halted · ${item.halt_reason || "The schedule is no longer eligible."}`
+                      : `Every ${item.interval_days} ${item.interval_days === 1 ? "day" : "days"} · Next: ${dateTime.format(new Date(item.next_run_at))}`}
                   >
                     <ConfirmAction
                       label="Stop recurrence"

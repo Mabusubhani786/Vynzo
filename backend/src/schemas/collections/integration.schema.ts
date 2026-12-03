@@ -25,10 +25,25 @@ const deliverySchema = new mongoose.Schema({
   attempts: { type: Number, default: 0 },
   next_at: { type: Date, required: true, index: true },
   finished_at: Date,
+  outcome: { type: String, enum: ["delivered", "failed", "hook_removed"] },
   purge_at: { type: Date, expires: 0 },
 }, { ...collectionOptions, collection: "webhook_delivery" });
 deliverySchema.index({ hook_id: 1, event_id: 1 }, { unique: true });
 export const WebhookDelivery = mongoose.model("WebhookDelivery", deliverySchema);
+
+const outboxSchema = new mongoose.Schema({
+  event_id: { type: String, required: true, unique: true },
+  project_id: { type: String, required: true },
+  workspace_id: { type: String, required: true },
+  payload: { type: String, required: true },
+  occurred_at: { type: Date, required: true },
+  next_at: { type: Date, required: true },
+  claim_id: String,
+  finished_at: Date,
+  purge_at: { type: Date, expires: 0 },
+}, { ...collectionOptions, collection: "project_event_outbox" });
+outboxSchema.index({ finished_at: 1, next_at: 1 });
+export const ProjectEventOutbox = mongoose.model("ProjectEventOutbox", outboxSchema);
 
 const recurrenceSchema = new mongoose.Schema({
   recurrence_id: { type: String, required: true, unique: true },
@@ -37,8 +52,11 @@ const recurrenceSchema = new mongoose.Schema({
   title: { type: String, required: true },
   team_id: { type: String, required: true },
   column_id: { type: String, required: true },
-  interval_days: { type: Number, required: true },
+  interval_days: { type: Number, required: true, min: 1, max: 365, validate: Number.isInteger },
   next_run_at: { type: Date, required: true, index: true },
   lease_until: Date,
+  claim_id: String,
+  halted_at: Date,
+  halt_reason: String,
 }, { ...collectionOptions, collection: "task_recurrence" });
 export const TaskRecurrence = mongoose.model("TaskRecurrence", recurrenceSchema);

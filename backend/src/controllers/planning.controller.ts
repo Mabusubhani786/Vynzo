@@ -4,7 +4,7 @@ import { ProjectPlanning } from "@/schemas/collections/project_planning.schema.t
 import type { Actor } from "@/schemas/types/user.types.ts";
 import type { TaskRecord } from "@/schemas/types/task.types.ts";
 import { AppError } from "@/shared/errors/index.ts";
-import { publishProjectChange } from "@/shared/realtime/project-events.ts";
+import { projectTransaction } from "@/shared/realtime/project-events.ts";
 import { planSchema, type PlanningChange, type ProjectPlan } from "./planning.contract.ts";
 import { addDependency, assignPlannedTask } from "./planning.rules.ts";
 
@@ -121,41 +121,41 @@ export async function getProjectPlanning(actor: Actor, projectId: string) {
 }
 
 export async function updateProjectPlanning(actor: Actor, projectId: string, expected: number, change: PlanningChange) {
-  const project = await domainController.requireProjectManager(projectId, actor.user_id);
-  const [stored, tasks] = await Promise.all([
-    ProjectPlanning.findOne({ project_id: projectId }).lean().exec(),
-    domainController.listTasks(actor, projectId),
-  ]);
-  const plan = filterPlanning(stored ? planSchema.parse(stored) : emptyPlan(), tasks, project.team_ids);
-  if (plan.revision !== expected) throw stale();
-  applyChange(plan, change, project.team_ids);
-  // shortcut: keep planning in one bounded document, split storage for projects over this limit.
-  if (plan.assignments.length > 5000 || plan.dependencies.length > 5000 ||
-      plan.sprints.length > 200 || plan.milestones.length > 200) {
-    throw new AppError(422, "validation_error", "This project has reached its planning limit");
-  }
-  plan.revision += 1;
-  if (stored) {
-    const result = await ProjectPlanning.updateOne(
-      { project_id: projectId, revision: expected }, { $set: plan }, { runValidators: true },
-    ).exec();
-    if (!result.matchedCount) throw stale();
-  } else {
-    try {
-      await ProjectPlanning.create({ project_id: projectId, ...plan });
-    } catch (cause) {
-      if (cause instanceof Error && "code" in cause && cause.code === 11000) throw stale();
-      throw cause;
+  const tasks = await domainController.listTasks(actor, projectId);
+  return projectTransaction(async (session, record) => {
+    const project = await domainController.requireProjectManager(projectId, actor.user_id, session);
+    const stored = await ProjectPlanning.findOne({ project_id: projectId }).session(session).lean().exec();
+    const plan = filterPlanning(stored ? planSchema.parse(stored) : emptyPlan(), tasks, project.team_ids);
+    if (plan.revision !== expected) throw stale();
+    applyChange(plan, change, project.team_ids);
+    // shortcut: keep planning in one bounded document, split storage for projects over this limit.
+    if (plan.assignments.length > 5000 || plan.dependencies.length > 5000 ||
+        plan.sprints.length > 200 || plan.milestones.length > 200) {
+      throw new AppError(422, "validation_error", "This project has reached its planning limit");
     }
-  }
-  const resourceId = change.action === "save_sprint" ? change.sprint.sprint_id
-    : change.action === "delete_sprint" ? change.sprint_id
-    : change.action === "save_milestone" ? change.milestone.milestone_id
-    : change.action === "delete_milestone" ? change.milestone_id
-    : projectId;
-  publishProjectChange({
-    projectId, type: `planning.${change.action}`, resourceId, actorId: actor.user_id,
-    version: plan.revision,
+    plan.revision += 1;
+    if (stored) {
+      const result = await ProjectPlanning.updateOne(
+        { project_id: projectId, revision: expected }, { $set: plan }, { runValidators: true, session },
+      ).exec();
+      if (!result.matchedCount) throw stale();
+    } else {
+      try {
+        await ProjectPlanning.create([{ project_id: projectId, ...plan }], { session });
+      } catch (cause) {
+        if (cause instanceof Error && "code" in cause && cause.code === 11000) throw stale();
+        throw cause;
+      }
+    }
+    const resourceId = change.action === "save_sprint" ? change.sprint.sprint_id
+      : change.action === "delete_sprint" ? change.sprint_id
+      : change.action === "save_milestone" ? change.milestone.milestone_id
+      : change.action === "delete_milestone" ? change.milestone_id
+      : projectId;
+    record(project.workspace_id, {
+      projectId, type: `planning.${change.action}`, resourceId, actorId: actor.user_id,
+      version: plan.revision,
+    });
+    return plan;
   });
-  return plan;
 }

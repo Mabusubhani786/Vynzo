@@ -2,19 +2,36 @@
 
 ## Scope and current state
 
-The [flow map](../docs/FLOW_SPRINT_IMPLEMENTATION_PLAN.md) and [E2E specification](../docs/E2E_FLOWS.md) define the product scope. This plan tracks the working tree on top of `d284b13`. The code now connects the React frontend, Fastify API, and MongoDB persistence for the core board journey. It also contains the collaboration, productivity, planning, and integration features from later sprints. Mongoose runs the API. Prisma 6 maintains the schema mirror.
+The [flow map](../docs/FLOW_SPRINT_IMPLEMENTATION_PLAN.md) and [E2E specification](../docs/E2E_FLOWS.md) define the product scope. Rechecked against `0b44063` on 2026-12-03. The React frontend and Fastify API cover the core board journey and expose collaboration, productivity, planning, and integration features. Mongoose runs the API. Prisma 6 maintains the MongoDB schema mirror.
 
-The last live Chromium run against the isolated MongoDB replica set passed **one of three browser journeys**. The owner registered, invited a member, created a board, and saw a persisted task appear in the member’s session. The productivity journey stopped at a checklist toggle. The extensions journey stopped at a task-move button assertion. Those failures establish where to resume. First reproduce each with the current code and check persisted state before deciding whether to fix product behavior or update a timing-sensitive assertion.
+E01–E04 are closed. DB-01 through DB-04 are implemented and verified locally, and the invitation resend OpenAPI contract is current. The [database module](modules/database.md) records setup, rollback and retry checks, and the legacy-data rehearsal. The parent E2E flows retain their remaining acceptance work in the [to-do list](todo.md).
+
+## Module guides
+
+| Module | Sub-stack | Owns |
+|---|---|---|
+| [Frontend](modules/frontend.md) | React 19, Vite, TanStack Router, Tailwind, shadcn/Base UI | Screens, API clients, view refresh, permission-aware controls, and browser behavior |
+| [Backend](modules/backend.md) | Node 24, Fastify, Zod, Mongoose, OpenAPI, Vitest | HTTP contracts, authorization, alerts and activity, dashboard calculations, integrations, and workers |
+| [Database](modules/database.md) | MongoDB replica set, Mongoose, Prisma 6 | Persistent models, atomic writes, indexes, backward compatibility, and legacy-data rehearsal |
+| [Socket.IO](modules/socket.md) | Socket.IO on Fastify, socket.io-client in React | Connection lifecycle, project rooms, event delivery, and realtime refresh |
+
+Keep E05–E12 in the [end-to-end checklist](todo.md). Check off implementation subtasks in their module guide, then check off the parent flow when its frontend, API, persistence, and realtime checks pass.
 
 ## Delivery order
 
 | Gate | Flow | Required evidence | Tasks |
 |---|---|---|---|
-| P0 browser baseline | Reproduce the failing productivity and extensions journeys | Checklist state and the task’s destination survive refresh. All three current browser journeys pass in a single run. | E01–E02 |
-| Core release | Sign in and resume → invite → project and team → task → move → realtime → revoke | Verify existing-account invitations, session expiry, team and project authorization, and two-session reconnect and revocation. | E03–E05 |
+| Browser baseline | Signup, invite, inbox, board, productivity, and extensions | Preserve the four passing browser journeys and the completed account and task lifecycle checks. | E01–E04 closed |
+| Core release | Sign in and resume → invite → project and team → task → move → realtime → revoke | Verify two-session reconnect, token expiry, failed writes, role changes, and revocation. | E05 |
 | Collaboration and productivity | Discuss work → receive notifications → find work → complete subtasks and checklist items | Verify scoped notifications and search, leaf-task progress, attachment access, signed-in navigation, and stable state on reload. | E06–E08 |
 | Planning and extensions | Plan sprints → schedule work → use custom boards, roles, and external integrations | Reconcile persisted planning and reporting. Verify custom roles, the API key lifecycle, import retry behavior, signed webhooks, recurring occurrences, and audit scope. | E09–E11 |
 | Final release | Run the whole suite on a clean test database, then rehearse with legacy fixtures | Capture passing build, lint, test, browser, and schema checks, plus evidence of a safe retry for legacy board repair. | E12 |
+
+1. Database first is complete. DB-01 added the typed inbox, DB-02 added the transactional outbox, DB-03 made recurrence generation and cancellation atomic, and DB-04 rehearsed legacy repairs and session cleanup.
+2. Finish SO-01 and SO-02 for E05. Verify token expiry, reconnect, failed writes, and role revocation in two sessions.
+3. Finish BE-02 and the contextual activity work in FE-01. Verify dashboard and search totals through BE-03 and FE-02.
+4. Connect SO-03 and FE-03, then verify productivity and planning with BE-08. Complete the audit and transfer work in BE-04, BE-05, and FE-04.
+5. Confirm the deployment topology in SO-04 and run the remaining release checks. Record evidence in E12.
 
 ## Implementation decisions
 

@@ -243,7 +243,13 @@ function ProjectBoard() {
         task.version
       )
       await refresh()
-      if (fromSheet) setDetail({ type: "task", task: updated })
+      if (fromSheet) {
+        setDetail((current) =>
+          current?.type === "task" && current.task.task_id === updated.task_id
+            ? { type: "task", task: updated }
+            : current
+        )
+      }
       setNotice(`Moved ${task.title}.`)
     } catch (cause) {
       await refresh()

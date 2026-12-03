@@ -1,0 +1,229 @@
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import mongoose from "mongoose";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildApp } from "@/app/build_app.ts";
+import { cleanLegacySessionFields } from "@/infrastructure/db/legacy-session-cleanup.ts";
+import { UserNotification } from "@/schemas/collections/collaboration.schema.ts";
+import { ProjectEventOutbox, ProjectWebhook, TaskRecurrence, WebhookDelivery } from "@/schemas/collections/integration.schema.ts";
+import { Invitation } from "@/schemas/collections/invitation.schema.ts";
+import { Role } from "@/schemas/collections/role.schema.ts";
+import { Task } from "@/schemas/collections/task.schema.ts";
+import { User } from "@/schemas/collections/user.schema.ts";
+import { UserAuthToken } from "@/schemas/collections/user_auth_token.schema.ts";
+import { parseSeedFile, seedRoles } from "@/seeds/roles.seed.ts";
+import { hashToken } from "@/shared/auth/token.ts";
+import { onProjectChange, projectTransaction } from "@/shared/realtime/project-events.ts";
+import domain from "./domain.controller.ts";
+import identity from "./identity.controller.ts";
+import { generateRecurrences, integrations, queueWebhookDeliveries } from "./integration.controller.ts";
+import { recurrenceTaskId } from "./integration.rules.ts";
+
+const uri = process.env.VYNZO_TEST_MONGODB_URI;
+const register = (name: string) => identity.register({
+  name, email: `${randomUUID()}@example.test`, password: "vynzo-fixture-password",
+});
+
+describe.runIf(Boolean(uri))("database delivery and legacy safety", () => {
+  beforeAll(async () => {
+    process.env.JWT_SECRET = "disposable-test-secret-for-database";
+    process.env.INVITATION_DELIVERY = "link";
+    process.env.BCRYPT_SALT_ROUNDS = "4";
+    await mongoose.connect(uri!, {
+      dbName: `vynzo_database_test_${randomUUID().replaceAll("-", "")}`,
+      serverSelectionTimeoutMS: 5_000,
+    });
+    await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
+    await seedRoles(Role, parseSeedFile(JSON.parse(readFileSync(new URL("../seeds/roles.json", import.meta.url), "utf8"))));
+  }, 15_000);
+
+  afterAll(async () => {
+    if (mongoose.connection.readyState !== 1) return;
+    await mongoose.connection.dropDatabase();
+    await mongoose.disconnect();
+  });
+
+  async function projectFixture() {
+    const { user: owner } = await register("Owner");
+    const project = await domain.createProject(owner, {
+      workspace_id: owner.workspace_id, name: "Database fixture", initial_team_name: "Engineering",
+    });
+    const board = await domain.getBoard(owner, project.project_id);
+    return { owner, project, taskInput: {
+      title: "Database task", team_id: board.teams[0]!.team_id, column_id: board.columns[0]!.column_id,
+    } };
+  }
+
+  it("keeps legacy notices readable and stores and deduplicates invitation notices through HTTP", async () => {
+    const [sender, recipient, stranger] = await Promise.all([register("Sender"), register("Recipient"), register("Stranger")]);
+    const app = await buildApp();
+    try {
+      const auth = (accessToken: string) => ({ authorization: `Bearer ${accessToken}` });
+      const project = await domain.createProject(recipient.user, {
+        workspace_id: recipient.user.workspace_id, name: "Legacy notices", initial_team_name: "Engineering",
+      });
+      const board = await domain.getBoard(recipient.user, project.project_id);
+      const task = await domain.createTask(recipient.user, project.project_id, {
+        title: "Legacy", team_id: board.teams[0]!.team_id, column_id: board.columns[0]!.column_id,
+      });
+      const legacy = { user_id: recipient.user.user_id, event_id: "legacy", notification_id: randomUUID(),
+        project_id: project.project_id, workspace_id: project.workspace_id, task_id: task.task_id, title: "Old notice" };
+      await UserNotification.collection.insertOne({ ...legacy });
+      const url = `/api/v1/workspaces/${sender.user.workspace_id}/invitations`;
+      const created = await app.inject({ method: "POST", url, headers: auth(sender.accessToken),
+        payload: { email: recipient.user.email, role_code: "EMPLOYEE" } });
+      expect(created.statusCode).toBe(201);
+      const invitationId = created.json().data.invitation.invitation_id as string;
+      const getNotices = (accessToken: string) => app.inject({ url: "/api/v1/notifications", headers: auth(accessToken) });
+      const notices = (await getNotices(recipient.accessToken)).json().data;
+      expect(notices).toHaveLength(2);
+      expect(notices.find((row: { kind: string }) => row.kind === "task")).toMatchObject(legacy);
+      const invitation = notices.find((row: { kind: string }) => row.kind === "workspace_invitation");
+      expect(invitation).toMatchObject({ invitation_id: invitationId, workspace_id: sender.user.workspace_id });
+      for (const field of ["task_id", "project_id", "token", "token_hash", "temp_password_hash"]) {
+        expect(invitation).not.toHaveProperty(field);
+      }
+      await expect(UserNotification.create({
+        kind: "workspace_invitation", notification_id: randomUUID(), event_id: randomUUID(),
+        user_id: recipient.user.user_id, workspace_id: sender.user.workspace_id, title: "Invalid",
+      })).rejects.toThrow(/invitation_id/);
+      await expect(UserNotification.create({ ...legacy, notification_id: randomUUID() })).rejects.toMatchObject({ code: 11000 });
+      expect((await getNotices(stranger.accessToken)).json().data).toEqual([]);
+      const readUrl = `/api/v1/notifications/${invitation.notification_id}/read`;
+      expect((await app.inject({ method: "PATCH", url: readUrl, headers: auth(stranger.accessToken) })).statusCode).toBe(404);
+      expect((await app.inject({ method: "PATCH", url: readUrl, headers: auth(recipient.accessToken) })).statusCode).toBe(200);
+      await Invitation.updateOne({ invitation_id: invitationId }, { $set: { expires_at: new Date(0) } });
+      expect((await getNotices(recipient.accessToken)).json().data).toHaveLength(1);
+      const resend = await app.inject({
+        method: "POST", url: `${url}/${invitationId}/resend`, headers: auth(sender.accessToken),
+      });
+      expect(resend.statusCode).toBe(200);
+      expect(await UserNotification.countDocuments({ invitation_id: invitationId })).toBe(1);
+      expect((await getNotices(recipient.accessToken)).json().data).toHaveLength(2);
+      const accept = await app.inject({ method: "POST",
+        url: `/api/v1/invitations/${resend.json().data.token}/accept`, headers: auth(recipient.accessToken) });
+      expect(accept.statusCode).toBe(200);
+      expect((await getNotices(recipient.accessToken)).json().data.map((row: { kind: string }) => row.kind)).toEqual(["task"]);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("rolls back on an outbox write failure and recovers an expired claim without duplicate receipts", async () => {
+    const { owner, project, taskInput } = await projectFixture();
+    await ProjectWebhook.create({ hook_id: randomUUID(), project_id: project.project_id, url: "https://hooks.example.test", secret: "fixture" });
+    const events: string[] = [];
+    const stop = onProjectChange((event) => events.push(event.eventId));
+    const abortedId = randomUUID();
+    try {
+      await expect(projectTransaction(async (session, record) => {
+        await Task.create([{ task_id: abortedId, project_id: project.project_id,
+          board_id: project.primary_board_id!, reporter_id: owner.user_id, ...taskInput }], { session });
+        record("", { projectId: project.project_id, type: "task.created", resourceId: abortedId, actorId: owner.user_id });
+      })).rejects.toThrow(/workspace_id/);
+      expect(await Task.exists({ task_id: abortedId })).toBeNull();
+      expect(await ProjectEventOutbox.countDocuments({ project_id: project.project_id })).toBe(0);
+      expect(events).toEqual([]);
+
+      const task = await domain.createTask(owner, project.project_id, taskInput);
+      const outbox = (await ProjectEventOutbox.findOne({ project_id: project.project_id }).lean().exec())!;
+      expect(JSON.parse(outbox.payload)).toMatchObject({ eventId: outbox.event_id, resourceId: task.task_id, type: "task.created" });
+      expect(outbox.workspace_id).toBe(project.workspace_id);
+      expect(events).toEqual([outbox.event_id]);
+      await ProjectEventOutbox.updateOne({ _id: outbox._id }, { $set: { next_at: new Date(0), claim_id: "abandoned-worker" } });
+      await WebhookDelivery.create({ event_id: outbox.event_id, hook_id: (await ProjectWebhook.findOne({ project_id: project.project_id }))!.hook_id,
+        payload: outbox.payload, next_at: new Date(0) });
+      // Reconnect before processing to exercise recovery from persisted state.
+      const dbName = mongoose.connection.name;
+      await mongoose.disconnect();
+      await mongoose.connect(uri!, { dbName, serverSelectionTimeoutMS: 5_000 });
+      await Promise.all([queueWebhookDeliveries(), queueWebhookDeliveries()]);
+      expect(await WebhookDelivery.countDocuments({ event_id: outbox.event_id })).toBe(1);
+      expect((await ProjectEventOutbox.findById(outbox._id))?.finished_at).toBeInstanceOf(Date);
+
+      const another = await domain.createTask(owner, project.project_id, { ...taskInput, title: "Next event" });
+      await queueWebhookDeliveries();
+      const receipts = await WebhookDelivery.find().lean().exec();
+      expect(receipts.some((receipt) => JSON.parse(receipt.payload).resourceId === another.task_id)).toBe(true);
+    } finally {
+      stop();
+    }
+  });
+
+  it("serializes cancellation, competing generation, and the recurring occurrence across retries", async () => {
+    const { owner, project, taskInput } = await projectFixture();
+    const now = new Date();
+    const due = new Date(now.getTime() - 1_000);
+    const create = async (extra = {}) => TaskRecurrence.create({
+      recurrence_id: randomUUID(), project_id: project.project_id, created_by: owner.user_id,
+      interval_days: 1, next_run_at: due, ...taskInput, ...extra,
+    });
+    const cancelled = await create();
+    await generateRecurrences(now, async (id) => {
+      expect(id).toBe(cancelled.recurrence_id);
+      await integrations.remove(owner, project.project_id, "recurrences", id);
+    });
+    expect(await Task.exists({ task_id: recurrenceTaskId(cancelled.recurrence_id, due) })).toBeNull();
+    expect(await ProjectEventOutbox.countDocuments({ project_id: project.project_id })).toBe(0);
+
+    const active = await create();
+    const occurrenceId = recurrenceTaskId(active.recurrence_id, due);
+    await Promise.all([generateRecurrences(now), generateRecurrences(now)]);
+    await generateRecurrences(now);
+    expect(await Task.countDocuments({ task_id: occurrenceId })).toBe(1);
+    expect((await TaskRecurrence.findById(active._id))?.next_run_at.getTime()).toBe(due.getTime() + 86_400_000);
+    expect(await ProjectEventOutbox.countDocuments({ project_id: project.project_id })).toBe(1);
+
+    const legacy = await create();
+    const existingId = recurrenceTaskId(legacy.recurrence_id, due);
+    await domain.createTask(owner, project.project_id, taskInput, existingId);
+    await generateRecurrences(now);
+    expect(await Task.countDocuments({ task_id: existingId })).toBe(1);
+    expect((await TaskRecurrence.findById(legacy._id))?.next_run_at.getTime()).toBe(due.getTime() + 86_400_000);
+    const invalid = await create({ column_id: "deleted-column" });
+    await generateRecurrences(now);
+    expect((await TaskRecurrence.findById(invalid._id))?.halted_at).toBeInstanceOf(Date);
+    expect((await TaskRecurrence.findById(invalid._id))?.next_run_at).toEqual(due);
+    expect(await Task.exists({ task_id: recurrenceTaskId(invalid.recurrence_id, due) })).toBeNull();
+
+    const inactive = await create();
+    await User.updateOne({ user_id: owner.user_id }, { $set: { is_active: false } });
+    await generateRecurrences(now);
+    expect(await TaskRecurrence.findById(inactive._id)).toMatchObject({ halt_reason: "Inactive user", next_run_at: due });
+    expect(await Task.exists({ task_id: recurrenceTaskId(inactive.recurrence_id, due) })).toBeNull();
+  });
+
+  it("cleans raw credential fields idempotently while existing refresh tokens rotate and users can sign in again", async () => {
+    const auth = await register("Session owner");
+    const filter = { token_hash: hashToken(auth.refreshToken) };
+    await UserAuthToken.collection.updateOne(filter, { $set: { access_token: "fixture-only", refresh_token: "fixture-only" } });
+    expect(await cleanLegacySessionFields()).toEqual({ accessTokens: 1, refreshTokens: 1, withoutHash: 0, changed: 0 });
+    expect(await cleanLegacySessionFields(true)).toEqual({ accessTokens: 1, refreshTokens: 1, withoutHash: 0, changed: 1 });
+    expect(await cleanLegacySessionFields(true)).toEqual({ accessTokens: 0, refreshTokens: 0, withoutHash: 0, changed: 0 });
+    const rotated = await identity.refresh(auth.refreshToken);
+    expect(rotated.refreshToken).not.toBe(auth.refreshToken);
+    await identity.logout(rotated.refreshToken);
+    await expect(identity.refresh(rotated.refreshToken)).rejects.toMatchObject({ statusCode: 401 });
+    expect((await identity.login({ email: auth.user.email, password: "vynzo-fixture-password" })).user.user_id).toBe(auth.user.user_id);
+  });
+
+  it("installs the live unique, claim, and TTL indexes", async () => {
+    const [notices, outbox, receipts, recurrences] = await Promise.all(
+      [UserNotification, ProjectEventOutbox, WebhookDelivery, TaskRecurrence].map((model) => model.collection.indexes()),
+    );
+    expect(notices).toEqual(expect.arrayContaining([expect.objectContaining({ key: { user_id: 1, event_id: 1 }, unique: true })]));
+    expect(outbox).toEqual(expect.arrayContaining([
+      expect.objectContaining({ key: { event_id: 1 }, unique: true }),
+      expect.objectContaining({ key: { finished_at: 1, next_at: 1 } }),
+      expect.objectContaining({ key: { purge_at: 1 }, expireAfterSeconds: 0 }),
+    ]));
+    expect(receipts).toEqual(expect.arrayContaining([
+      expect.objectContaining({ key: { hook_id: 1, event_id: 1 }, unique: true }),
+      expect.objectContaining({ key: { purge_at: 1 }, expireAfterSeconds: 0 }),
+    ]));
+    expect(recurrences).toEqual(expect.arrayContaining([
+      expect.objectContaining({ key: { recurrence_id: 1 }, unique: true }),
+      expect.objectContaining({ key: { next_run_at: 1 } }),
+    ]));
+  });
+});

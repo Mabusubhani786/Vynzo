@@ -10,6 +10,48 @@ async function signUp(page: Page, name: string, email: string) {
   await expect(page).toHaveURL(/\/workspaces\/?$/);
 }
 
+test("an existing account sees one invitation notice and can mark it read", async ({ page, browser }) => {
+  const suffix = randomUUID();
+  const email = `invitee-${suffix}@example.test`;
+  const inviteeContext = await browser.newContext();
+  try {
+    const invitee = await inviteeContext.newPage();
+    await signUp(invitee, "Inbox Invitee", email);
+    await signUp(page, "Inbox Owner", `owner-${suffix}@example.test`);
+    await page.getByText("Inbox Owner's Workspace", { exact: true }).click();
+    await expect(page).toHaveURL(/\/workspaces\/[^/]+$/);
+    const workspaceUrl = page.url();
+    await page.goto(`${workspaceUrl}/members`);
+    await page.getByLabel("First name").fill("Inbox");
+    await page.getByLabel("Last name").fill("Invitee");
+    await page.getByLabel("Email").fill(email);
+    const created = page.waitForResponse((response) =>
+      response.request().method() === "POST" && response.url().endsWith("/invitations"));
+    await page.getByRole("button", { name: "Invite", exact: true }).click();
+    const response = await created;
+    expect(response.status()).toBe(201);
+    const { link } = (await response.json()).data as { link: string };
+
+    await invitee.goto("/notifications");
+    const notice = invitee.getByText("You're invited to Inbox Owner's Workspace", { exact: true });
+    await expect(notice).toHaveCount(1);
+    await expect(invitee.getByText("Unread", { exact: true })).toBeVisible();
+    await invitee.getByRole("button", { name: "Mark read" }).click();
+    await expect(invitee.getByRole("button", { name: "Mark read" })).toHaveCount(0);
+    await invitee.reload();
+    await expect(notice).toBeVisible();
+    await expect(invitee.getByText("Unread", { exact: true })).toHaveCount(0);
+
+    await invitee.goto(link);
+    await invitee.getByRole("button", { name: "Accept invitation" }).click();
+    await expect(invitee).toHaveURL(workspaceUrl);
+    await invitee.goto("/notifications");
+    await expect(invitee.getByText("You’re all caught up.")).toBeVisible();
+  } finally {
+    await inviteeContext.close();
+  }
+});
+
 test("owner onboards, invites a member, and shares a live persisted project board", async ({ page, browser }) => {
   const suffix = randomUUID();
   await signUp(page, "Board Owner", `owner-${suffix}@example.test`);

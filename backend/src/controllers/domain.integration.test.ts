@@ -72,16 +72,26 @@ describe.runIf(Boolean(uri))("project, board, and team-owned tasks", () => {
     const project = await domain.createProject(owner, {
       workspace_id: workspaceId, name: "Imported", initial_team_name: "Operations",
     });
+    const secondary = (await domain.saveBoard(owner, project.project_id, undefined, "Secondary"))!;
+    const secondaryColumn = (await domain.getBoard(owner, project.project_id, secondary.board_id)).columns[0]!.column_id;
     await Project.updateOne({ project_id: project.project_id }, { $unset: { primary_board_id: "", primary_columns: "" } });
-    await Task.create({
-      project_id: project.project_id, task_id: "imported-task", board_id: "imported-board",
-      column_id: "imported-column", title: "Imported task", reporter_id: owner.user_id, team_id: project.team_ids[0],
-    });
+    const base = { project_id: project.project_id, title: "Imported task", reporter_id: owner.user_id, team_id: project.team_ids[0] };
+    await Task.create([
+      { ...base, task_id: "side-task", board_id: secondary.board_id, column_id: secondaryColumn, position: 0 },
+      { ...base, task_id: "imported-task", board_id: "imported-board", column_id: "imported-column", position: 1 },
+      { ...base, task_id: "another-task", board_id: "older-board", column_id: "other-column", position: 2 },
+    ]);
+    const snapshot = () => Task.find({ project_id: project.project_id })
+      .select("task_id board_id column_id position -_id").sort({ position: 1 }).lean().exec();
+    const before = await snapshot();
     const board = await domain.getBoard(owner, project.project_id);
     expect(board.board.board_id).toBe("imported-board");
-    expect(board.columns[0]?.column_id).toBe("imported-column");
-    expect(board.tasks[0]?.task_id).toBe("imported-task");
-    expect((await domain.getBoard(owner, project.project_id)).columns).toEqual(board.columns);
+    expect(board.columns.slice(0, 2).map((column) => column.column_id)).toEqual(["imported-column", "other-column"]);
+    expect(board.tasks.map((task) => task.task_id)).toEqual(["imported-task", "another-task"]);
+    const after = await snapshot();
+    expect(after).toEqual(before.map((row) => row.task_id === "another-task" ? { ...row, board_id: "imported-board" } : row));
+    expect(await domain.getBoard(owner, project.project_id)).toEqual(board);
+    expect(await snapshot()).toEqual(after);
   });
 
   it("scopes additional boards and custom permissions to a private project", async () => {

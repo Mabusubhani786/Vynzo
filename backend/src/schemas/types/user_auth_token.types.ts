@@ -4,8 +4,6 @@ export interface IUserAuthToken {
   app_name: string;
   user_id: mongoose.Types.ObjectId;
   token_hash: string;
-  access_token?: string;
-  refresh_token?: string;
   expire_date?: Date;
   limit?: number;
   rotated_from?: string | null;
@@ -22,8 +20,6 @@ export interface SessionRecord {
   id: string;
   userId: string;
   tokenHash: string;
-  accessToken: string | undefined;
-  refreshToken: string | undefined;
   expireDate: Date | undefined;
   limit: number | undefined;
   rotatedFrom: string | null;

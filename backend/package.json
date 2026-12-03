@@ -21,7 +21,8 @@
     "db:push": "prisma db push --schema prisma/schema.prisma",
     "db:indexes": "tsx scripts/ensure-user-indexes.ts",
     "db:check": "tsx scripts/check-prisma-collections.ts",
-    "prisma:setup": "npm run db:check && npm run prisma:validate && npm run db:push && npm run db:indexes"
+    "db:sessions:clean": "tsx scripts/clean-legacy-sessions.ts",
+    "prisma:setup": "npm run db:check && npm run prisma:validate && npm run prisma:generate && npm run db:indexes"
   },
   "keywords": [],
   "author": "",

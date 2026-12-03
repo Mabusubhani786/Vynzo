@@ -6,9 +6,12 @@ import { notifyProjectMentions } from "./productivity.notifications.ts";
 import { TaskComment, ProjectActivity, UserNotification } from "@/schemas/collections/collaboration.schema.ts";
 import { Task } from "@/schemas/collections/task.schema.ts";
 import { Project } from "@/schemas/collections/project.schema.ts";
+import { Invitation } from "@/schemas/collections/invitation.schema.ts";
+import { User } from "@/schemas/collections/user.schema.ts";
+import { Workspace } from "@/schemas/collections/workspace.schema.ts";
 import type { Actor } from "@/schemas/types/user.types.ts";
 import { AppError } from "@/shared/errors/index.ts";
-import { onProjectChange, publishProjectChange } from "@/shared/realtime/project-events.ts";
+import { onProjectChange, projectTransaction } from "@/shared/realtime/project-events.ts";
 import { logger } from "@/shared/utils/logger.ts";
 
 interface Notice {
@@ -27,8 +30,8 @@ async function activeTask(taskId: string) {
 
 async function taskFor(actor: Actor, taskId: string) {
   const task = await activeTask(taskId);
-  await domainController.getProject(actor, task.project_id);
-  return task;
+  const project = await domainController.getProject(actor, task.project_id);
+  return { task, project };
 }
 
 export async function notifyUser(input: Notice): Promise<void> {
@@ -40,7 +43,7 @@ export async function notifyUser(input: Notice): Promise<void> {
   if (!project) return;
   await UserNotification.updateOne(
     { user_id: input.userId, event_id: input.eventId },
-    { $setOnInsert: { notification_id: randomUUID(), project_id: input.projectId, workspace_id: project.workspace_id,
+    { $setOnInsert: { kind: "task", notification_id: randomUUID(), project_id: input.projectId, workspace_id: project.workspace_id,
       task_id: input.taskId, title: input.title } },
     { upsert: true },
   ).exec();
@@ -80,10 +83,14 @@ export const collaboration = {
   },
 
   async addComment(actor: Actor, taskId: string, content: string) {
-    const task = await taskFor(actor, taskId);
-    const comment = await TaskComment.create({ comment_id: randomUUID(), task_id: taskId, project_id: task.project_id,
-      author_id: actor.user_id, author_name: actor.name || "Member", content });
-    publishProjectChange({ projectId: task.project_id, type: "comment.created", resourceId: taskId, actorId: actor.user_id });
+    const { task, project } = await taskFor(actor, taskId);
+    const commentId = randomUUID();
+    const comment = await projectTransaction(async (session, record) => {
+      const [created] = await TaskComment.create([{ comment_id: commentId, task_id: taskId, project_id: task.project_id,
+        author_id: actor.user_id, author_name: actor.name || "Member", content }], { session });
+      record(project.workspace_id, { projectId: task.project_id, type: "comment.created", resourceId: taskId, actorId: actor.user_id });
+      return created!;
+    });
     const participants = new Set([task.reporter_id, task.assignee_id]);
     participants.delete(actor.user_id);
     const notices = [...participants].flatMap((userId) => userId ? [notifyUser({
@@ -97,14 +104,17 @@ export const collaboration = {
   },
 
   async changeComment(actor: Actor, taskId: string, commentId: string, content?: string) {
-    const task = await taskFor(actor, taskId);
+    const { task, project } = await taskFor(actor, taskId);
     const filter = { task_id: taskId, comment_id: commentId, author_id: actor.user_id };
-    const result = content === undefined
-      ? await TaskComment.findOneAndDelete(filter).lean().exec()
-      : await TaskComment.findOneAndUpdate(filter, { $set: { content } }, { new: true }).lean().exec();
-    if (!result) throw new AppError(404, "not_found", "Comment not found");
-    publishProjectChange({ projectId: task.project_id, type: content === undefined ? "comment.deleted" : "comment.updated",
-      resourceId: taskId, actorId: actor.user_id });
+    const result = await projectTransaction(async (session, record) => {
+      const changed = content === undefined
+        ? await TaskComment.findOneAndDelete(filter, { session }).lean().exec()
+        : await TaskComment.findOneAndUpdate(filter, { $set: { content } }, { new: true, session }).lean().exec();
+      if (!changed) throw new AppError(404, "not_found", "Comment not found");
+      record(project.workspace_id, { projectId: task.project_id, type: content === undefined ? "comment.deleted" : "comment.updated",
+        resourceId: taskId, actorId: actor.user_id });
+      return changed;
+    });
     if (content !== undefined) {
       await notifyProjectMentions({
         actorId: actor.user_id, projectId: task.project_id, taskId, content, eventId: commentId,
@@ -121,7 +131,9 @@ export const collaboration = {
 
   async notifications(actor: Actor) {
     const rows = await UserNotification.find({ user_id: actor.user_id }).sort({ _id: -1 }).limit(100).lean().exec();
-    const projects = [...new Set(rows.map((row) => row.project_id))];
+    const taskNotices = rows.filter((row) => row.kind === "task" || row.kind == null);
+    const invitationNotices = rows.filter((row) => row.kind === "workspace_invitation");
+    const projects = [...new Set(taskNotices.flatMap((row) => row.project_id ? [row.project_id] : []))];
     const visible = await Promise.all(projects.map(async (id) => {
       try {
         await domainController.getProject(actor, id);
@@ -131,10 +143,44 @@ export const collaboration = {
         throw error;
       }
     }));
-    const active = await Task.find({ task_id: { $in: rows.map((row) => row.task_id) }, deleted_at: null })
-      .select("task_id").lean().exec();
-    const taskIds = new Set(active.map((task) => task.task_id));
-    return rows.filter((row) => visible.includes(row.project_id) && taskIds.has(row.task_id));
+    const active = await Task.find({
+      task_id: { $in: taskNotices.map((row) => row.task_id) }, deleted_at: null,
+    }).select("task_id project_id").lean().exec();
+    const tasks = new Map(active.map((task) => [task.task_id, task.project_id]));
+    const invites = new Map<string, string>();
+    if (invitationNotices.length) {
+      const recipient = await User.findOne({ user_id: actor.user_id, is_active: { $ne: false } }).select("email").lean().exec();
+      if (recipient?.email) {
+        const workspaces = await Workspace.find({
+          workspace_id: { $in: invitationNotices.map((row) => row.workspace_id) }, app_name: "vynzo", status: "active",
+        }).select("workspace_id").lean().exec();
+        const pending = await Invitation.find({
+          invitation_id: { $in: invitationNotices.map((row) => row.invitation_id) }, email: recipient.email,
+          workspace_id: { $in: workspaces.map((workspace) => workspace.workspace_id) }, app_name: "vynzo",
+          revoked_at: null, accepted_at: null, expires_at: { $gt: new Date() },
+        }).select("invitation_id workspace_id").lean().exec();
+        for (const invitation of pending) invites.set(invitation.invitation_id, invitation.workspace_id);
+      }
+    }
+    const notices = [];
+    for (const row of rows) {
+      const base = {
+        _id: String(row._id), notification_id: row.notification_id, user_id: row.user_id,
+        event_id: row.event_id, workspace_id: row.workspace_id, title: row.title,
+        read_at: row.read_at?.toISOString() ?? null,
+        created_date: (row.created_date ?? row._id.getTimestamp()).toISOString(),
+        updated_date: row.updated_date?.toISOString(),
+      };
+      if (row.kind === "workspace_invitation") {
+        if (row.invitation_id && invites.get(row.invitation_id) === row.workspace_id) {
+          notices.push({ ...base, kind: "workspace_invitation" as const, invitation_id: row.invitation_id });
+        }
+      } else if ((row.kind === "task" || row.kind == null) && row.project_id && row.task_id
+        && visible.includes(row.project_id) && tasks.get(row.task_id) === row.project_id) {
+        notices.push({ ...base, kind: "task" as const, project_id: row.project_id, task_id: row.task_id });
+      }
+    }
+    return notices;
   },
 
   async readNotification(actor: Actor, notificationId: string) {
