@@ -17,27 +17,32 @@ export interface ProjectEvent extends ProjectChange {
   occurredAt: string;
 }
 
+export type NoticeIntent = { userId: string; title: string; dedupeKey?: string };
+type RecordChange = (workspaceId: string, change: ProjectChange, notices?: NoticeIntent[]) => void;
+
 const events = new EventEmitter();
 
 export async function projectTransaction<T>(
-  work: (session: ClientSession, record: (workspaceId: string, change: ProjectChange) => void) => Promise<T>,
+  work: (session: ClientSession, record: RecordChange) => Promise<T>,
 ): Promise<T> {
   const session = await mongoose.startSession();
   const eventIds: string[] = [];
   const occurredAt = new Date().toISOString();
-  let changes: { workspaceId: string; event: ProjectEvent }[] = [];
+  let changes: { workspaceId: string; event: ProjectEvent; notices: NoticeIntent[] }[] = [];
   let result!: T;
   try {
     await session.withTransaction(async () => {
       changes = [];
-      result = await work(session, (workspaceId, change) => {
+      result = await work(session, (workspaceId, change, notices = []) => {
         const eventId = eventIds[changes.length] ??= randomUUID();
-        changes.push({ workspaceId, event: { ...change, eventId, occurredAt } });
+        changes.push({ workspaceId, notices, event: { ...change, eventId, occurredAt } });
       });
       if (changes.length) {
-        await ProjectEventOutbox.insertMany(changes.map(({ workspaceId, event }) => ({
+        await ProjectEventOutbox.insertMany(changes.map(({ workspaceId, event, notices }) => ({
           event_id: event.eventId, project_id: event.projectId, workspace_id: workspaceId,
-          payload: JSON.stringify(event), occurred_at: new Date(occurredAt), next_at: new Date(occurredAt),
+          payload: JSON.stringify(event),
+          ...(notices.length ? { notice_payload: JSON.stringify(notices), notice_next_at: new Date(occurredAt) } : {}),
+          occurred_at: new Date(occurredAt), next_at: new Date(occurredAt),
         })), { session });
         await ProjectActivity.insertMany(changes.map(({ workspaceId, event }) => ({
           event_id: event.eventId, workspace_id: workspaceId, project_id: event.projectId,

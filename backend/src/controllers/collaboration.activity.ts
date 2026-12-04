@@ -22,7 +22,7 @@ function resourceKind(type: string) {
   if (type.startsWith("column.")) return "column";
   if (type.startsWith("team.") || type === "project.teams.changed") return "team";
   if (type === "project.membership.changed") return "member";
-  if (type === "project.updated" || type === "project.archived") return "project";
+  if (type === "project.created" || type === "project.updated" || type === "project.archived") return "project";
   if (type === "planning.save_sprint" || type === "planning.delete_sprint") return "sprint";
   if (type === "planning.save_milestone" || type === "planning.delete_milestone") return "milestone";
   if (type.startsWith("planning.")) return "planning";

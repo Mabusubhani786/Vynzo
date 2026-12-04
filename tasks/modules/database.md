@@ -85,3 +85,27 @@ The extensions journey previously timed out after MongoDB persisted a move to Re
 An earlier full browser run passed three of four journeys. The invited member’s board timed out and passed on an isolated retry. MongoDB held the accepted invitation, both active memberships, and all four primary board columns from the timed-out run. The broader reconnect and revocation checks remain in [E05](../todo.md#release-1--core-and-collaboration).
 
 The final local check ran Prisma 6.19.3 setup, role seeding, backend verification, and Playwright in order against a fresh replica set. Setup verified all 24 collection mappings and initialized the runtime indexes. Prisma read back all five seeded roles. All 25 backend tests and all four browser journeys passed in the full run.
+
+## PRD follow-up tasks
+
+### DB-05 — Preserve existing task labels
+
+- [x] Compare `backend/src/schemas/collections/task.schema.ts` with `backend/prisma/schema.prisma`. Verify the existing array and normalize missing legacy values at read time. Add a backfill only if fixture results require it.
+- [x] Run `npm run db:check` and `npm run prisma:validate`. Verify missing values, empty arrays, and existing labels through the BE-11 CRUD fixture on a replica set.
+
+### DB-06 — Make notice retry durable when needed
+
+- [x] Determine which project notice consumers rely on process-local callbacks. Reuse the committed outbox with an independent notice completion checkpoint if retry is missing. Preserve webhook progress, existing invitation writes and the recipient/event unique index.
+- [x] Rehearse rollback, worker restart before/after notice write, lease expiry and concurrent workers. One committed matching event produces one notice, and a disabled recipient gets none.
+
+### DB-07 — Measure project overview and team work queries
+
+- [x] Seed cross-team subtasks, archived tasks, multiple boards and hidden projects at representative volume. Capture MongoDB query plans for BE-10 and BE-13 before choosing indexes. Prefer existing project/team/date keys when they meet measured bounds.
+- [x] Verify deterministic pagination and status/leaf counts. Run `npm run db:check` when schemas or mappings change. Repeat queries after any index change and record examined versus returned rows.
+
+### DB-08 — Plan optional workspace image persistence
+
+- [x] After BE-14 confirms image scope, document the stored reference, access boundary, replace/remove behavior and cleanup. Rehearse with a legacy workspace that has no image and a failed replacement that must preserve the old one.
+
+
+**PRD local evidence.** The 115-task scoped query examined and returned 115 records using the current indexes. A cross-team fixture excluded parent and archived-board counts, distinguished matching column names, and traversed 114 team rows in three cursor pages. A legacy task without labels read as an empty array. No staging workload measurements have been recorded.

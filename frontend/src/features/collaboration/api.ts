@@ -16,6 +16,7 @@ export interface Activity {
   occurred_at: string;
   project_id?: string;
   actor_name?: string;
+  resource_id?: string;
   resource?: { kind: string; label: string; available: boolean };
 }
 

@@ -154,3 +154,12 @@ export const createTeam = (workspaceId: string, name: string) =>
     method: "POST",
     body: JSON.stringify({ name }),
   });
+
+
+export const getWorkspaceImage = (workspaceId: string) =>
+  request<{ image: string | null }>(`/api/v1/workspaces/${encodeURIComponent(workspaceId)}/image`);
+
+export const updateWorkspaceImage = (workspaceId: string, image: string | null) =>
+  request<{ image: string | null }>(`/api/v1/workspaces/${encodeURIComponent(workspaceId)}/image`, {
+    method: "PUT", body: JSON.stringify({ image }),
+  });

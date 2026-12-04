@@ -1,3 +1,4 @@
+import { ConfirmAction } from "@/features/project/components/confirm-action.tsx";
 import { useState } from "react";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -98,18 +99,27 @@ function MembersPage() {
           ))}
         </div>
       ) : null}
-      <MemberList members={members} {...(isOwner && { actions: (member) => member.role_code === "OWNER" ? null : (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" disabled={busy} onClick={() => void act(() =>
-            changeMemberRole(workspaceId, member.user_id, member.role_code === "ADMIN" ? "EMPLOYEE" : "ADMIN")
-          )}>{member.role_code === "ADMIN" ? "Make member" : "Make admin"}</Button>
-          <Button variant="destructive" size="sm" disabled={busy} onClick={() => {
-            if (window.confirm(`Remove ${member.name || "this member"} from the workspace?`)) {
-              void act(() => removeMember(workspaceId, member.user_id));
-            }
-          }}>Remove</Button>
-        </div>
-      ) })} />
+      <MemberList members={members} {...(canInvite && { actions: (member) => {
+        if (member.role_code === "OWNER" || member.status !== "active" || (!isOwner && member.role_code === "ADMIN")) return null;
+        return (
+          <div className="flex flex-wrap items-center gap-2">
+            {isOwner ? (
+              <ConfirmAction
+                label={member.role_code === "ADMIN" ? "Make member" : "Make admin"}
+                detail={`Change workspace access for ${member.name || "this member"}?`}
+                onConfirm={() => act(() => changeMemberRole(workspaceId, member.user_id, member.role_code === "ADMIN" ? "EMPLOYEE" : "ADMIN"))}
+                disabled={busy}
+              />
+            ) : null}
+            <ConfirmAction
+              label="Remove member"
+              detail={`Remove ${member.name || "this member"} from the workspace?`}
+              onConfirm={() => act(() => removeMember(workspaceId, member.user_id))}
+              disabled={busy}
+            />
+          </div>
+        );
+      } })} />
     </div>
   );
 }

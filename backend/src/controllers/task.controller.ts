@@ -13,7 +13,7 @@ class TaskController extends RestController<ITask> {
   }
 
   private task(doc: Record<string, unknown>): TaskRecord {
-    return doc as unknown as TaskRecord;
+    return { ...doc, labels: Array.isArray(doc.labels) ? doc.labels : [] } as TaskRecord;
   }
 
   async createTask(

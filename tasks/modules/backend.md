@@ -98,3 +98,41 @@
 The backend build, 25 existing tests, generated OpenAPI check, and mapping check for 24 collections passed on a disposable replica set. Inline HTTP and Socket.IO checks covered the new contracts and authorization scenarios. All four existing browser specs passed twice after the listener fix.
 
 The final backend recheck passed `npm run verify` with all 25 tests across 9 files, `npm run db:check` with 24 mappings, and `npm run prisma:validate`. The MongoDB integration suites ran against a fresh replica set. BE-01–BE-08 are complete locally. Release verification still depends on the [Socket.IO deployment check](socket.md#so-04--keep-live-events-consistent-with-durable-delivery) and [staging database checks](database.md).
+
+## PRD follow-up tasks
+
+See [PRD coverage](../prd-coverage.md). Use existing Fastify prehandlers, Zod inputs and response envelopes. Verify each route with a disposable replica set and run `npm run verify` from `backend/`.
+
+### BE-09 — Resolve workspace and project role policy
+
+- [x] Compare PRD §3.3 with `createProject` in `backend/src/controllers/domain.controller.ts` and frontend `workspace-permissions.ts`. Record the approved behavior for project managers, owner-only actions, self-promotion and the last owner.
+- [x] Apply the same approved capability rules to API and frontend controls via FE-05. Verify direct requests for owner, admin, project manager, member, viewer and outsider, plus live demotion via SO-05. Retain deny-by-default pending a decision.
+
+### BE-10 — Provide scoped project and team work summaries
+
+- [x] Add read routes in `backend/src/routes/domain.routes.ts` for `GET /api/v1/projects/:projectId/overview` and `GET /api/v1/workspaces/:workspaceId/teams/:teamId/work`. The overview returns project metadata, counts per board/column, leaf completion, bounded overdue/recent task lists and an activity preview. Team work returns authorized task rows, parent context and completed/total leaf counts, with status, assignee and due-state filters.
+- [x] Reuse project access checks and dashboard/workload counting rules in the domain and collaboration controllers. Include board IDs for deep links. Query the actor’s accessible projects before aggregating team tasks or returning identifiers. Paginate the team list with a stable cursor.
+- [x] Verify empty data, due-today exclusion from overdue, equally named columns, cross-team subtasks, archived work and hidden projects. Regenerate OpenAPI. Consumers are FE-06 and FE-07. Query/index evidence is DB-07.
+
+### BE-11 — Expose task labels
+
+- [x] Extend create/patch Task input and returned task shape in `backend/src/routes/domain.routes.ts`. Use the existing string-array field. Omitted patch keeps existing labels; an explicit empty array clears them. Normalize trim and duplicate values, agree bounded lengths/counts before exposing the contract, and leave ordering and ownership untouched.
+- [x] Write through the existing versioned mutation and activity/outbox transaction in `domain.controller.ts`. Verify label persistence, stale-write conflict, viewer denial and one committed event. Regenerate OpenAPI. Coordinate DB-05 and FE-08.
+
+### BE-12 — Complete activity and notice delivery
+
+- [x] Build the event matrix for PRD §§5.12–5.13 from workspace, domain and collaboration controllers. Trace project creation, invitation lifecycle, membership changes, comment activity, assignment and relevant changes to assigned tasks. Add missing records through existing transaction boundaries. Never include raw invitation/session credentials in activity.
+- [x] Keep the stable event ID and per-recipient uniqueness. Coordinate DB-06 to retry notice creation after commit without blocking a successful task action. Recheck recipient access at delivery and linked-resource open. Preserve existing inbox item types and same-user mark-read scope.
+- [ ] Verify each added event, no record after rollback, retry without duplicate, delivery after restart, and revoked-user denial. Update OpenAPI if the response changes.
+
+### BE-13 — Verify bounded and observable read paths
+
+- [ ] Inventory project, task, activity, inbox and planning reads. Document defaults and caps for list reads, stable cursors where users need history, and the request IDs exposed by error envelopes. Coordinate DB-07 before adding indexes. Keep large-board writes and reads bounded without breaking full-board reconciliation.
+- [ ] Record representative staging request counts, response sizes and latency. Confirm health, authorization and validation failures can be distinguished without logging credentials or private content. Use the release gate in QA-03.
+
+### BE-14 — Close optional workspace and team metadata gaps
+
+- [x] Verify team description on create and edit through `domain.routes.ts` and `workspace-team-settings.tsx`. Use the existing description field where available and return it in the scoped team response.
+- [x] Confirm the workspace image storage and access policy before adding an image contract. Record that decision in the plan. If included, verify types, size limits, update/remove, and cross-workspace read denial with DB-08 and FE-05.
+
+**PRD local read bounds.** Overview returns ten overdue tasks, ten recent tasks and five activity entries. Team Work returns 50 task rows per cursor page. Activity returns 50 entries, inbox 100 and workspace audit up to 1,000 per page. Board and planning reads remain scoped snapshots for reconciliation. Their production volume, payload size and latency still need staging measurements. The error logs carry Fastify request IDs and redact session credentials.

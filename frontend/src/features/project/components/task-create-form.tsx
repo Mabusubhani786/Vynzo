@@ -73,6 +73,11 @@ export function TaskForm({
     const title = String(form.get("title") ?? "").trim()
     const start = String(form.get("start") ?? "")
     const due = String(form.get("due") ?? "")
+    const labels = [...new Set(String(form.get("labels") ?? "").split(/\r?\n/).map((label) => label.trim()).filter(Boolean))]
+    if (labels.length > 12 || labels.some((label) => label.length > 40)) {
+      setError("Use up to 12 labels, with no more than 40 characters per label.")
+      return
+    }
     const columnId = task?.column_id ?? String(form.get("column") ?? "")
     if (!title || !columnId || !teamId || busy) return
     if (start && due && due < start) {
@@ -89,6 +94,7 @@ export function TaskForm({
         team_id: teamId,
         description: String(form.get("description") ?? "").trim(),
         priority: String(form.get("priority") ?? "medium") as Priority,
+        labels,
         ...(task
           ? (task.assignee_id ?? "") !== assignee || task.team_id !== teamId
             ? { assignee_id: assignee || null }
@@ -263,6 +269,19 @@ export function TaskForm({
                 />
               </Field>
             </FieldGroup>
+            <Field>
+              <FieldLabel htmlFor={id + "-labels"}>Labels</FieldLabel>
+              <Textarea
+                id={id + "-labels"}
+                name="labels"
+                rows={2}
+                aria-describedby={id + "-labels-help"}
+                defaultValue={task?.labels?.join("\n")}
+              />
+              <p id={id + "-labels-help"} className="text-xs text-muted-foreground">
+                One label per line, up to 12 labels.
+              </p>
+            </Field>
             <Field>
               <FieldLabel htmlFor={id + "-description"}>Description</FieldLabel>
               <Textarea

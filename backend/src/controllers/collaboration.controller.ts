@@ -3,7 +3,8 @@ import mongoose from "mongoose";
 import domainController from "./domain.controller.ts";
 import workspaceController from "./workspace.controller.ts";
 import { describeActivity, fallbackActivity, findActivity } from "./collaboration.activity.ts";
-import { notifyProjectMentions } from "./productivity.notifications.ts";
+import { findMentionIds } from "./productivity.rules.ts";
+import { ProjectEventOutbox } from "@/schemas/collections/integration.schema.ts";
 import { TaskComment, ProjectActivity, UserNotification } from "@/schemas/collections/collaboration.schema.ts";
 import { Task } from "@/schemas/collections/task.schema.ts";
 import { Project } from "@/schemas/collections/project.schema.ts";
@@ -12,7 +13,7 @@ import { User } from "@/schemas/collections/user.schema.ts";
 import { Workspace } from "@/schemas/collections/workspace.schema.ts";
 import type { Actor } from "@/schemas/types/user.types.ts";
 import { AppError } from "@/shared/errors/index.ts";
-import { onProjectChange, projectTransaction } from "@/shared/realtime/project-events.ts";
+import { onProjectChange, projectTransaction, type NoticeIntent } from "@/shared/realtime/project-events.ts";
 import { logger } from "@/shared/utils/logger.ts";
 
 interface Notice {
@@ -41,7 +42,7 @@ export async function notifyUser(input: Notice): Promise<void> {
       if (error instanceof AppError && [403, 404].includes(error.statusCode)) return null;
       throw error;
     });
-  if (!project) return;
+  if (!project || !await User.exists({ user_id: input.userId, is_active: { $ne: false } })) return;
   await UserNotification.updateOne(
     { user_id: input.userId, event_id: input.eventId },
     { $setOnInsert: { kind: "task", notification_id: randomUUID(), project_id: input.projectId, workspace_id: project.workspace_id,
@@ -50,26 +51,42 @@ export async function notifyUser(input: Notice): Promise<void> {
   ).exec();
 }
 
+export async function dispatchNotices(now = new Date(), eventId?: string) {
+  for (let i = 0; i < (eventId ? 1 : 20); i++) {
+    const claim = randomUUID();
+    const row = await ProjectEventOutbox.findOneAndUpdate(
+      { notice_next_at: { $lte: now }, ...(eventId ? { event_id: eventId } : {}) },
+      { $set: { notice_claim_id: claim, notice_next_at: new Date(now.getTime() + 120_000) } },
+      { sort: { notice_next_at: 1 }, new: true },
+    ).lean().exec();
+    if (!row) return;
+    const { resourceId } = JSON.parse(row.payload) as { resourceId: string };
+    const task = await Task.exists({ task_id: resourceId, project_id: row.project_id, status: "active", deleted_at: null });
+    if (task) {
+      for (const notice of JSON.parse(row.notice_payload ?? "[]") as NoticeIntent[]) {
+        await notifyUser({ ...notice, projectId: row.project_id, taskId: resourceId, eventId: notice.dedupeKey ?? row.event_id });
+      }
+    }
+    await ProjectEventOutbox.updateOne({ _id: row._id, notice_claim_id: claim },
+      { $unset: { notice_payload: "", notice_next_at: "", notice_claim_id: "" } }).exec();
+  }
+}
+
 export function installCollaborationEvents() {
-  return onProjectChange((event) => {
-    void (async () => {
-      if (event.type !== "task.created" && event.type !== "task.updated" && event.type !== "task.moved") return;
-      const task = await activeTask(event.resourceId);
-      if (task.description && (event.type === "task.created" || event.type === "task.updated")) {
-        await notifyProjectMentions({
-          actorId: event.actorId, projectId: event.projectId, taskId: task.task_id,
-          content: task.description, eventId: `description:${task.task_id}`,
-        }, notifyUser);
-      }
-      if (task.assignee_id && task.assignee_id !== event.actorId) {
-        await notifyUser({
-          userId: task.assignee_id, projectId: event.projectId, taskId: event.resourceId,
-          title: event.type === "task.created" ? `Task assigned: ${task.title}` : `Task updated: ${task.title}`,
-          eventId: event.eventId,
-        });
-      }
-    })().catch((error: unknown) => logger.error({ err: error, eventId: event.eventId }, "Unable to notify project members"));
+  const run = (eventId?: string) => {
+    void dispatchNotices(new Date(), eventId).catch(() => logger.error({ eventId }, "Unable to notify project members"));
+  };
+  const unsubscribe = onProjectChange((event) => {
+    if (/^(task\.(created|updated|moved)|comment\.(created|updated))$/.test(event.type)) run(event.eventId);
   });
+  const timer = setInterval(() => run(), 15_000);
+  timer.unref();
+  return () => { unsubscribe(); clearInterval(timer); };
+}
+
+function commentMentions(content: string, actorId: string, commentId: string): NoticeIntent[] {
+  return findMentionIds(content).filter((userId) => userId !== actorId)
+    .map((userId) => ({ userId, title: "You were mentioned on a task", dedupeKey: `${commentId}:mention` }));
 }
 
 export const collaboration = {
@@ -85,18 +102,14 @@ export const collaboration = {
     const comment = await projectTransaction(async (session, record) => {
       const [created] = await TaskComment.create([{ comment_id: commentId, task_id: taskId, project_id: task.project_id,
         author_id: actor.user_id, author_name: actor.name || "Member", content }], { session });
-      record(project.workspace_id, { projectId: task.project_id, type: "comment.created", resourceId: taskId, actorId: actor.user_id });
+      const participants = [...new Set([task.reporter_id, task.assignee_id])].filter(
+        (userId): userId is string => Boolean(userId && userId !== actor.user_id),
+      );
+      const notices = participants.map((userId) => ({ userId, title: `New comment on ${task.title}` }));
+      record(project.workspace_id, { projectId: task.project_id, type: "comment.created", resourceId: taskId, actorId: actor.user_id },
+        [...notices, ...commentMentions(content, actor.user_id, commentId)]);
       return created!;
     });
-    const participants = new Set([task.reporter_id, task.assignee_id]);
-    participants.delete(actor.user_id);
-    const notices = [...participants].flatMap((userId) => userId ? [notifyUser({
-      userId, projectId: task.project_id, taskId, title: `New comment on ${task.title}`, eventId: comment.comment_id,
-    })] : []);
-    notices.push(notifyProjectMentions({
-      actorId: actor.user_id, projectId: task.project_id, taskId, content, eventId: comment.comment_id,
-    }, notifyUser).then(() => undefined));
-    await Promise.allSettled(notices);
     return comment.toObject();
   },
 
@@ -109,14 +122,9 @@ export const collaboration = {
         : await TaskComment.findOneAndUpdate(filter, { $set: { content } }, { new: true, session }).lean().exec();
       if (!changed) throw new AppError(404, "not_found", "Comment not found");
       record(project.workspace_id, { projectId: task.project_id, type: content === undefined ? "comment.deleted" : "comment.updated",
-        resourceId: taskId, actorId: actor.user_id });
+        resourceId: taskId, actorId: actor.user_id }, content === undefined ? [] : commentMentions(content, actor.user_id, commentId));
       return changed;
     });
-    if (content !== undefined) {
-      await notifyProjectMentions({
-        actorId: actor.user_id, projectId: task.project_id, taskId, content, eventId: commentId,
-      }, notifyUser).catch((error: unknown) => logger.error({ err: error }, "Unable to deliver mention"));
-    }
     return content === undefined ? null : result;
   },
 

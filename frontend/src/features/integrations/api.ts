@@ -1,4 +1,4 @@
-import { request } from "@/lib/api.ts"
+import { request, requestWithHeaders } from "@/lib/api.ts"
 
 interface IntegrationKey {
   key_id: string
@@ -79,10 +79,29 @@ export const exportProject = (projectId: string) =>
   request<unknown>(`${projectPath(projectId)}/export`)
 export const importProject = (projectId: string, tasks: ImportTask[]) =>
   request<unknown>(`${projectPath(projectId)}/import`, json({ tasks }))
-export const exportAudit = (workspaceId: string) =>
-  request<unknown>(
-    `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/audit`
-  )
+export async function exportAudit(workspaceId: string) {
+  const auditPath = `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/audit`
+  const events: unknown[] = []
+  const visited = new Set<string>()
+  let path: string | undefined = auditPath
+
+  while (path) {
+    if (visited.has(path)) {
+      throw new Error("Unable to download the complete workspace audit.")
+    }
+    visited.add(path)
+    const { data, headers }: { data: unknown[]; headers: Headers } =
+      await requestWithHeaders<unknown[]>(path)
+    for (const event of data) events.push(event)
+    const link: string | null = headers.get("Link")
+    path = link?.match(/<([^>]+)>;\s*rel="next"/)?.[1]
+    if (link && !path?.startsWith(`${auditPath}?`)) {
+      throw new Error("Unable to download the complete workspace audit.")
+    }
+  }
+
+  return events
+}
 
 export function readImportTasks(document: unknown): ImportTask[] {
   const tasks =

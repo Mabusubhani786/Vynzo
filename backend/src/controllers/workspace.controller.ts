@@ -18,6 +18,7 @@ import { sendInvitationEmail } from "@/shared/email/invitation.email.ts";
 import { AppError } from "@/shared/errors/index.ts";
 import { recordWorkspaceActivity } from "@/shared/utils/workspace-activity.ts";
 import { publishWorkspaceAccessChange } from "@/shared/realtime/project-events.ts";
+import { decodeAttachment } from "./productivity.rules.ts";
 import identityController from "./identity.controller.ts";
 import invitationController from "./invitation.controller.ts";
 import roleController from "./role.controller.ts";
@@ -262,6 +263,30 @@ class WorkspaceController extends RestController<
     return updated;
   }
 
+  public async getImage(actor: Actor, workspaceId: string) {
+    await this.requireRole(workspaceId, actor.user_id);
+    const workspace = await Workspace.findOne({ app_name: APP_NAME, workspace_id: workspaceId, status: "active" })
+      .select("+image_data").lean().exec();
+    return { image: workspace?.image_data ?? null };
+  }
+
+  public async updateImage(actor: Actor, workspaceId: string, image: string | null) {
+    await this.requireManager(workspaceId, actor.user_id);
+    if (image !== null) {
+      const match = /^data:(image\/(png|jpeg));base64,([a-zA-Z0-9+/=]+)$/.exec(image);
+      if (!match) throw new AppError(422, "validation_error", "Choose a PNG or JPEG image");
+      const { bytes } = decodeAttachment({ name: `workspace.${match[2]}`, content_type: match[1]!, data: match[3]! });
+      if (bytes.length > 256 * 1024) throw new AppError(422, "validation_error", "Choose an image up to 256 KB");
+    }
+    const result = await Workspace.updateOne(
+      { app_name: APP_NAME, workspace_id: workspaceId, status: "active" },
+      image === null ? { $unset: { image_data: "" } } : { $set: { image_data: image } },
+    ).exec();
+    if (!result.matchedCount) throw new AppError(404, "not_found", "Workspace not found");
+    recordWorkspaceActivity(workspaceId, actor.user_id, "workspace.image_updated", workspaceId);
+    return { image };
+  }
+
   public async listMembers(actor: Actor, workspaceId: string) {
     await this.requireRole(workspaceId, actor.user_id);
     const workspace = await this.findWorkspaceOr404(workspaceId);
@@ -275,12 +300,15 @@ class WorkspaceController extends RestController<
 
   public async changeMember(actor: Actor, workspaceId: string, userId: string, role?: "ADMIN" | "EMPLOYEE") {
     const actorRole = await this.requireRole(workspaceId, actor.user_id);
-    if (actorRole !== "OWNER") throw new AppError(403, "forbidden", "Only the workspace owner can change membership");
+    if (actorRole !== "OWNER" && (actorRole !== "ADMIN" || role || actor.user_id === userId)) {
+      throw new AppError(403, "forbidden", "Insufficient permissions to change membership");
+    }
     const workspace = await this.findWorkspaceOr404(workspaceId);
     if (workspace.owner_user_id === userId) throw new AppError(422, "validation_error", "The workspace owner cannot be changed here");
     await mongoose.connection.transaction(async (session) => {
       const result = await WorkspaceMembership.updateOne(
-        { workspace_id: workspaceId, user_id: userId, status: "active" },
+        { workspace_id: workspaceId, user_id: userId, status: "active",
+          ...(actorRole === "ADMIN" ? { role_code: { $nin: ["OWNER", "ADMIN"] } } : {}) },
         { $set: role ? { role_code: role } : { status: "removed" } },
         { session },
       );
@@ -288,9 +316,9 @@ class WorkspaceController extends RestController<
       if (!role) {
         await Workspace.updateOne({ workspace_id: workspaceId, total_members: { $gt: 0 } }, { $inc: { total_members: -1 } }, { session });
       }
+      await recordWorkspaceActivity(workspaceId, actor.user_id, role ? "member.role_changed" : "member.removed", userId, session);
     });
     publishWorkspaceAccessChange({ workspaceId, userId, removed: !role });
-    recordWorkspaceActivity(workspaceId, actor.user_id, role ? "member.role_changed" : "member.removed", userId);
   }
 
   public async createInvitation(

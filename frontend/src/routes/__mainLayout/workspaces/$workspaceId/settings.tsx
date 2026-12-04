@@ -7,27 +7,29 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { listMembers, updateWorkspace, type Workspace } from "@/features/workspace/api.ts";
+import { WorkspaceImage } from "@/features/workspace/workspace-image.tsx";
+import { getWorkspaceImage, listMembers, updateWorkspace, type Workspace } from "@/features/workspace/api.ts";
 import { downloadJson, exportAudit } from "@/features/integrations/api.ts";
 import { useWorkspaces } from "@/features/workspace/context.tsx";
 import { readSession } from "@/lib/session-token.ts";
 
 export const Route = createFileRoute("/__mainLayout/workspaces/$workspaceId/settings")({
   loader: async ({ params: { workspaceId } }) => {
-    const members = await listMembers(workspaceId);
+    const [members, { image }] = await Promise.all([listMembers(workspaceId), getWorkspaceImage(workspaceId)]);
     const role = members.find((member) => member.user_id === readSession()?.user_id)?.role_code;
-    return role === "OWNER" || role === "ADMIN";
+    return { canEdit: role === "OWNER" || role === "ADMIN", image };
   },
   component: WorkspaceSettingsPage,
 });
 
 function WorkspaceSettingsPage() {
   const workspace = workspaceRouteApi.useLoaderData();
-  const canEdit = Route.useLoaderData();
-  if (canEdit) return <EditWorkspace key={workspace.workspace_id} workspace={workspace} />;
+  const { canEdit, image } = Route.useLoaderData();
+  if (canEdit) return <EditWorkspace key={workspace.workspace_id} workspace={workspace} image={image} />;
   return (
     <Card className="flex flex-col gap-3 p-4 sm:p-5">
       <h2 className="font-semibold tracking-tight">Workspace settings</h2>
+      <WorkspaceImage workspaceId={workspace.workspace_id} image={image} editable={false} onSaved={async () => {}} />
       <FieldGroup>
         <Field>
           <FieldTitle>Name</FieldTitle>
@@ -50,7 +52,7 @@ function WorkspaceSettingsPage() {
   );
 }
 
-function EditWorkspace({ workspace }: { workspace: Workspace }) {
+function EditWorkspace({ workspace, image }: { workspace: Workspace; image: string | null }) {
   const router = useRouter();
   const { refresh } = useWorkspaces();
   const [busy, setBusy] = useState(false);
@@ -67,7 +69,7 @@ function EditWorkspace({ workspace }: { workspace: Workspace }) {
       const data = await exportAudit(workspace.workspace_id);
       downloadJson(data, "vynzo-workspace-audit.json");
       setExportNotice(
-        Array.isArray(data) && data.length === 0
+        data.length === 0
           ? "This workspace has no audit entries yet. An empty audit export was downloaded."
           : "Workspace audit downloaded."
       );
@@ -99,6 +101,7 @@ function EditWorkspace({ workspace }: { workspace: Workspace }) {
   return (
     <Card className="max-w-xl p-5">
       <h2 className="font-semibold tracking-tight">Workspace settings</h2>
+      <WorkspaceImage workspaceId={workspace.workspace_id} image={image} editable onSaved={() => router.invalidate()} />
       <form onSubmit={submit} className="flex flex-col items-start gap-4">
         <FieldGroup>
           <Field><label htmlFor="workspace-name">Name</label><Input id="workspace-name" name="name" defaultValue={workspace.name} required maxLength={100} /></Field>

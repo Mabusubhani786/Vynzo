@@ -2,6 +2,8 @@
 
 ## Scope and current state
 
+The [PRD coverage map](prd-coverage.md) compares the current working tree with the product requirements. It is the starting point for new implementation work. The E01–E12 checklist remains the record of previously defined journeys and release evidence.
+
 The [flow map](../docs/FLOW_SPRINT_IMPLEMENTATION_PLAN.md) and [E2E specification](../docs/E2E_FLOWS.md) define the product scope. Rechecked against `0b44063` on 2026-12-03. The React frontend and Fastify API cover the core board journey and expose collaboration, productivity, planning, and integration features. Mongoose runs the API. Prisma 6 maintains the MongoDB schema mirror.
 
 E01–E11 and the local portion of E12 are complete. DB-01 through DB-04 and BE-01 through BE-08 are verified locally. The December 4 backend rehearsal passed 25 tests, OpenAPI and Prisma checks, and local proxy routing for REST and Socket.IO. The earlier browser verification remains recorded in the [to-do list](todo.md). E12 release sign-off remains open for [staging database checks](modules/database.md#deployment-checks-still-open) and [deployed ingress verification](modules/socket.md#so-04--keep-live-events-consistent-with-durable-delivery).
@@ -14,8 +16,25 @@ E01–E11 and the local portion of E12 are complete. DB-01 through DB-04 and BE-
 | [Backend](modules/backend.md) | Node 24, Fastify, Zod, Mongoose, OpenAPI, Vitest | HTTP contracts, authorization, alerts and activity, dashboard calculations, integrations, and workers |
 | [Database](modules/database.md) | MongoDB replica set, Mongoose, Prisma 6 | Persistent models, atomic writes, indexes, backward compatibility, and legacy-data rehearsal |
 | [Socket.IO](modules/socket.md) | Socket.IO on Fastify, socket.io-client in React | Connection lifecycle, project rooms, event delivery, and realtime refresh |
+| [UI design](modules/ui-design.md) | Existing shadcn Base UI, Tailwind and Vynzo tokens | Page inventory, information hierarchy, responsive layouts, component patterns and states |
+| [Quality and release](modules/quality-release.md) | Playwright, Vitest, MongoDB replica set and staging ingress | Acceptance evidence, permissions, performance, demo setup and release gates |
 
 Keep E06–E12 in the [end-to-end checklist](todo.md). Check off implementation subtasks in their module guide, then check off the parent flow when its frontend, API, persistence, and realtime checks pass.
+
+## PRD implementation status
+
+Project Overview, Team Work, task labels, workspace images, team descriptions, project-manager creation capability and durable task/comment notices now run in the local application. The updated [to-do list](todo.md) records verified implementation and remaining staging, accessibility, and roadmap checks.
+
+## PRD follow-up order
+
+| Slice | Primary tasks | Evidence needed to close |
+|---|---|---|
+| Access and release | BE-09, FE-05, SO-05, QA-01–QA-03 | Approved permission policy, protected routes, role-change checks and staging gate evidence |
+| Project and team progress | BE-10, DB-07, FE-06, FE-07, UI-03 | Scoped Overview and Team work, due-date boundaries, cross-team leaf counts and private-project exclusion |
+| Board and collaboration | BE-11, BE-12, DB-05, DB-06, FE-08, FE-09, UI-04, UI-05 | Legacy-safe labels, conflict/reconnect recovery, complete activity coverage and retry-safe notices |
+| Remaining metadata and roadmap | BE-13, BE-14, DB-08, FE-10, UI-06, QA-04 | Bounded reads, confirmed optional metadata scope and verified Release 2–4 capability inventory |
+
+Use UI-01 as the visual baseline for the changed pages, then UI-07 for full navigation and state coverage. The [PRD backlog](todo.md#prd-follow-up-backlog) tracks these work packages.
 
 ## Delivery order
 

@@ -45,6 +45,7 @@ model Workspace {
   owner_user_id  String
   status         String    @default("active")
   description    String?
+  image_data     String?
   total_projects Int       @default(0)
   total_members  Int       @default(0)
   created_by     String    @default("System")
@@ -491,6 +492,9 @@ model ProjectEventOutbox {
   occurred_at  DateTime
   next_at      DateTime
   claim_id     String?
+  notice_payload String?
+  notice_next_at DateTime?
+  notice_claim_id String?
   finished_at  DateTime?
   purge_at     DateTime?
   created_date DateTime?

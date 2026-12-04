@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { ClientSession } from "mongoose";
+import { ProjectActivity } from "@/schemas/collections/collaboration.schema.ts";
 import { Project } from "@/schemas/collections/project.schema.ts";
 import { ProjectMembership } from "@/schemas/collections/project_membership.schema.ts";
 import { Task } from "@/schemas/collections/task.schema.ts";
@@ -11,9 +12,10 @@ import type { TaskRecord } from "@/schemas/types/task.types.ts";
 import type { TeamRecord } from "@/schemas/types/team.types.ts";
 import type { Actor } from "@/schemas/types/user.types.ts";
 import { AppError } from "@/shared/errors/index.ts";
-import { projectTransaction as transaction } from "@/shared/realtime/project-events.ts";
+import { projectTransaction as transaction, type NoticeIntent } from "@/shared/realtime/project-events.ts";
 import identityController from "./identity.controller.ts";
 import projectController from "./project.controller.ts";
+import { findMentionIds } from "./productivity.rules.ts";
 import taskController from "./task.controller.ts";
 import teamController from "./team.controller.ts";
 
@@ -28,7 +30,7 @@ type ProjectDates = Pick<ProjectRecord, "start_date" | "target_date">;
 type ProjectDetails = Partial<Pick<ProjectRecord, "name" | "description" | "visibility">>;
 type ProjectPatch = ProjectDetails & { start_date?: Date | null; target_date?: Date | null };
 type ColumnPatch = Partial<Pick<ProjectColumn, "name" | "is_done">>;
-type TaskDetails = Pick<TaskRecord, "title" | "description" | "priority" | "team_id" | "assignee_id" | "start_date" | "due_date">;
+type TaskDetails = Pick<TaskRecord, "title" | "description" | "priority" | "team_id" | "assignee_id" | "start_date" | "due_date" | "labels">;
 type TaskPatch = Partial<Omit<TaskDetails, "assignee_id" | "start_date" | "due_date">> & {
   assignee_id?: string | null;
   start_date?: Date | null;
@@ -74,6 +76,19 @@ const publicProject = ({ project_id, workspace_id, name, description, status, vi
   ...(target_date ? { target_date } : {}),
   ...(primary_board_id ? { primary_board_id } : {}),
 });
+
+function taskNotices(task: TaskRecord, actorId: string, mode: "created" | "updated" | "moved"): NoticeIntent[] {
+  const notices: NoticeIntent[] = [];
+  if (task.assignee_id && task.assignee_id !== actorId) {
+    notices.push({ userId: task.assignee_id, title: mode === "created" ? `Task assigned: ${task.title}` : `Task updated: ${task.title}` });
+  }
+  if (mode !== "moved" && task.description) {
+    for (const userId of findMentionIds(task.description)) {
+      if (userId !== actorId) notices.push({ userId, title: "You were mentioned on a task", dedupeKey: `description:${task.task_id}:mention` });
+    }
+  }
+  return notices;
+}
 
 function assertDateOrder(start?: Date | null, end?: Date | null) {
   if (start && end && start > end) throw invalid("Start date must be on or before the end date");
@@ -238,6 +253,17 @@ class DomainController {
     return task;
   }
 
+  async canCreateProject(actor: Actor, workspaceId: string, session?: ClientSession) {
+    const { role } = await this.workspaceAccess(workspaceId, actor.user_id, session);
+    if (managerRoles.includes(role)) return true;
+    if (!writerRoles.includes(role)) return false;
+    const grants = await ProjectMembership.distinct("project_id", {
+      workspace_id: workspaceId, member_id: actor.user_id, role_code: "PROJECT_MANAGER", status: "active", explicit_access: true,
+    }).session(session ?? null).exec();
+    return Boolean(await Project.exists({ app_name, workspace_id: workspaceId, status: "active", project_id: { $in: grants } })
+      .session(session ?? null));
+  }
+
   async createProject(actor: Actor, input: ProjectDetails & ProjectDates & {
     workspace_id: string;
     name: string;
@@ -250,8 +276,7 @@ class DomainController {
     const projectId = randomUUID();
     const boardId = randomUUID();
     const project = await transaction(async (session) => {
-      const { role } = await this.workspaceAccess(workspace_id, actor.user_id, session);
-      if (!managerRoles.includes(role)) throw forbidden();
+      if (!await this.canCreateProject(actor, workspace_id, session)) throw forbidden();
       const team = initial_team_id
         ? await this.activeTeam({ workspace_id }, initial_team_id, session)
         : await teamController.createTeam({
@@ -259,7 +284,7 @@ class DomainController {
             member_ids: [{ user_id: actor.user_id, role: "TEAM_LEAD" }],
           }, session);
 
-      return projectController.createProject({
+      const created = await projectController.createProject({
         ...details,
         project_id: projectId,
         app_name,
@@ -270,6 +295,11 @@ class DomainController {
         primary_board_id: boardId,
         primary_columns: defaultColumns(boardId),
       }, session);
+      await ProjectActivity.create([{
+        event_id: randomUUID(), workspace_id, project_id: projectId, type: "project.created",
+        resource_id: projectId, actor_id: actor.user_id, occurred_at: new Date(),
+      }], { session });
+      return created;
     });
     return publicProject(project);
   }
@@ -283,6 +313,92 @@ class DomainController {
     const privateIds = new Set(grants.map((grant) => grant.project_id));
     return projects.filter((project) => project.visibility !== "private" || project.owner_user_id === actor.user_id || privateIds.has(project.project_id))
       .map(publicProject);
+  }
+
+  private async workSnapshot(actor: Actor, projects: IProject[]) {
+    const workflow = await Promise.all(projects.map(async (project) => {
+      const repaired = project.primary_board_id && project.primary_columns?.length
+        ? null
+        : await this.getBoard(actor, project.project_id);
+      return {
+        project,
+        boards: [
+          { board_id: repaired?.board.board_id ?? project.primary_board_id,
+            name: project.name, columns: repaired?.columns ?? project.primary_columns ?? [] },
+          ...(project.additional_boards ?? []).filter((board) => !board.archived),
+        ],
+      };
+    }));
+    const buckets = workflow.flatMap(({ project, boards }) => boards.flatMap((board) =>
+      board.columns.map((column) => ({
+        project_id: project.project_id, board_id: board.board_id, board_name: board.name,
+        column_id: column.column_id, name: column.name, completed: Boolean(column.is_done), count: 0,
+      }))));
+    const bucketKey = ({ project_id, board_id, column_id }: { project_id: string; board_id?: string | undefined; column_id: string }) =>
+      JSON.stringify([project_id, board_id, column_id]);
+    const byColumn = new Map(buckets.map((bucket) => [bucketKey(bucket), bucket]));
+    const rows = await Task.find({ app_name, project_id: { $in: projects.map((project) => project.project_id) }, ...activeTasks })
+      .select("task_id project_id board_id column_id team_id title assignee_id due_date updated_date parent_task_id -_id")
+      .sort({ updated_date: -1, task_id: 1 }).lean().exec();
+    const visible = rows.flatMap((task) => {
+      const bucket = byColumn.get(bucketKey(task));
+      return bucket ? [{ task, bucket }] : [];
+    });
+    const parents = new Set(visible.flatMap(({ task }) => task.parent_task_id ? [task.parent_task_id] : []));
+    const names = new Map(visible.map(({ task }) => [task.task_id, task.title]));
+    const projectNames = new Map(projects.map((project) => [project.project_id, project.name]));
+    const today = new Date().toISOString().slice(0, 10);
+    const tasks = visible.map(({ task, bucket }) => {
+      const leaf = !parents.has(task.task_id);
+      if (leaf) bucket.count += 1;
+      return {
+        ...task, project_name: projectNames.get(task.project_id), column_name: bucket.name,
+        completed: bucket.completed, leaf, parent_title: task.parent_task_id ? names.get(task.parent_task_id) : undefined,
+        overdue: !bucket.completed && Boolean(task.due_date && task.due_date.toISOString().slice(0, 10) < today),
+      };
+    });
+    return { buckets, tasks };
+  }
+
+  async projectOverview(actor: Actor, projectId: string) {
+    const { project } = await this.projectAccess(projectId, actor.user_id);
+    const { buckets, tasks } = await this.workSnapshot(actor, [project]);
+    const leaves = tasks.filter((task) => task.leaf);
+    const overdue = leaves.filter((task) => task.overdue);
+    return {
+      project: publicProject(project), statusBuckets: buckets,
+      total: leaves.length, completed: leaves.filter((task) => task.completed).length,
+      overdueCount: overdue.length, overdue: overdue.slice(0, 10), recent: tasks.slice(0, 10),
+    };
+  }
+
+  async teamWork(actor: Actor, workspaceId: string, teamId: string, filters: {
+    after?: string | undefined;
+    status?: "open" | "done" | undefined;
+    assignee?: string | undefined;
+    due?: "overdue" | "scheduled" | "unscheduled" | undefined;
+  }) {
+    const accessible = await this.listProjects(actor, workspaceId);
+    const team = await Team.exists({ app_name, workspace_id: workspaceId, team_id: teamId, status: "active" });
+    if (!team) throw missing("Team");
+    const projects = await Project.find({
+      app_name, workspace_id: workspaceId, status: "active", team_ids: teamId,
+      project_id: { $in: accessible.map((project) => project.project_id) },
+    }).lean().exec();
+    const { tasks } = await this.workSnapshot(actor, projects);
+    const work = tasks.filter((task) => task.team_id === teamId);
+    const leaves = work.filter((task) => task.leaf);
+    const limit = 50;
+    const matched = work.filter((task) =>
+      (!filters.after || task.task_id > filters.after) &&
+      (!filters.status || task.completed === (filters.status === "done")) &&
+      (!filters.assignee || (filters.assignee === "unassigned" ? !task.assignee_id : task.assignee_id === filters.assignee)) &&
+      (!filters.due || (filters.due === "overdue" ? task.overdue : Boolean(task.due_date) === (filters.due === "scheduled"))),
+    ).sort((left, right) => left.task_id < right.task_id ? -1 : left.task_id > right.task_id ? 1 : 0);
+    return {
+      total: leaves.length, completed: leaves.filter((task) => task.completed).length,
+      tasks: matched.slice(0, limit), next: matched.length > limit ? matched[limit - 1]!.task_id : null,
+    };
   }
 
   async getProject(actor: Actor, projectId: string) {
@@ -532,7 +648,7 @@ class DomainController {
     return result.column ? { ...result.column, board_id: result.boardId, project_id: result.projectId } : null;
   }
 
-  async createTeam(actor: Actor, workspaceId: string, name: string) {
+  async createTeam(actor: Actor, workspaceId: string, name: string, description?: string) {
     return transaction(async (session) => {
       const { role } = await this.workspaceAccess(workspaceId, actor.user_id, session);
       if (!managerRoles.includes(role)) throw forbidden();
@@ -541,6 +657,7 @@ class DomainController {
         app_name,
         workspace_id: workspaceId,
         name,
+        ...(description !== undefined ? { description } : {}),
         member_ids: [{ user_id: actor.user_id, role: "TEAM_LEAD" }],
       }, session);
     });
@@ -690,7 +807,7 @@ class DomainController {
         reporter_id: actor.user_id,
         position: (last?.position ?? -1) + 1,
       }, session);
-      record(project.workspace_id, { projectId, type: "task.created", resourceId: task.task_id, actorId: actor.user_id, version: task.version });
+      record(project.workspace_id, { projectId, type: "task.created", resourceId: task.task_id, actorId: actor.user_id, version: task.version }, taskNotices(task, actor.user_id, "created"));
       return task;
     });
     return result;
@@ -732,7 +849,7 @@ class DomainController {
         ...(due_date === null ? { due_date: "" } : {}),
       }, session);
       if (!updated) throw conflict("Stale task version");
-      record(project.workspace_id, { projectId: project.project_id, type: "task.updated", resourceId: taskId, actorId: actor.user_id, version: updated.version });
+      record(project.workspace_id, { projectId: project.project_id, type: "task.updated", resourceId: taskId, actorId: actor.user_id, version: updated.version }, taskNotices(updated, actor.user_id, "updated"));
       return updated;
     });
     return result;
@@ -759,7 +876,7 @@ class DomainController {
         column_id: input.column_id, position: input.position, board_id: board.board_id,
       }, {}, session);
       if (!updated) throw conflict("Stale task version");
-      record(project.workspace_id, { projectId: project.project_id, type: "task.moved", resourceId: taskId, actorId: actor.user_id, version: updated.version });
+      record(project.workspace_id, { projectId: project.project_id, type: "task.moved", resourceId: taskId, actorId: actor.user_id, version: updated.version }, taskNotices(updated, actor.user_id, "moved"));
       return updated;
     });
     return result;

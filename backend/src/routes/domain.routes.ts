@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
+import { collaboration } from "@/controllers/collaboration.controller.ts";
 import domainController from "@/controllers/domain.controller.ts";
 import identityController from "@/controllers/identity.controller.ts";
 import { projectPermissions } from "@/schemas/types/project.types.ts";
@@ -32,12 +33,15 @@ const projectBody = z.object({
   start_date: date.optional(),
   target_date: date.optional(),
 });
+const labelsSchema = z.array(z.string().trim().min(1).max(40).regex(/^[^\r\n]+$/)).max(12)
+  .transform((labels) => [...new Set(labels)]);
 const taskBody = z.object({
   title: z.string().trim().min(1).max(250),
   column_id: id,
   team_id: id,
   description: description.optional(),
   priority: priority.optional(),
+  labels: labelsSchema.optional(),
   assignee_id: id.optional(),
   start_date: date.optional(),
   due_date: date.optional(),
@@ -84,6 +88,14 @@ export const registerDomainRoutes = (app: FastifyInstance): void => {
     return reply.code(201).send(ok(project));
   });
 
+  server.get("/api/v1/workspaces/:workspaceId/project-capabilities", {
+    preHandler,
+    schema: {
+      tags: ["Project"], summary: "Get workspace project creation capability", params: workspaceParams,
+      response: { 200: successSchema(z.object({ can_create: z.boolean() })), ...errors },
+    },
+  }, async (request) => ok({ can_create: await domainController.canCreateProject(actorOf(request), request.params.workspaceId) }));
+
   server.get("/api/v1/workspaces/:workspaceId/projects", {
     preHandler, schema: { tags: ["Project"], summary: "List workspace projects", params: workspaceParams, response: list },
   }, async (request) => ok(await domainController.listProjects(actorOf(request), request.params.workspaceId)));
@@ -91,6 +103,29 @@ export const registerDomainRoutes = (app: FastifyInstance): void => {
   server.get("/api/v1/projects/:projectId", {
     preHandler, schema: { tags: ["Project"], summary: "Get project detail", params: projectParams, response: data },
   }, async (request) => ok(await domainController.getProject(actorOf(request), request.params.projectId)));
+
+  server.get("/api/v1/projects/:projectId/overview", {
+    preHandler,
+    schema: { tags: ["Project"], summary: "Get project status, deadlines and recent activity", params: projectParams, response: data },
+  }, async (request) => {
+    const actor = actorOf(request);
+    const { projectId } = request.params;
+    const [overview, activity] = await Promise.all([domainController.projectOverview(actor, projectId), collaboration.activity(actor, projectId)]);
+    return ok({ ...overview, activity: activity.slice(0, 5) });
+  });
+
+  server.get("/api/v1/workspaces/:workspaceId/teams/:teamId/work", {
+    preHandler,
+    schema: {
+      tags: ["Team"], summary: "List permitted work and progress for a team", params: workspaceParams.extend({ teamId: id }),
+      querystring: z.object({
+        after: id.optional(), status: z.enum(["open", "done"]).optional(), assignee: id.optional(),
+        due: z.enum(["overdue", "scheduled", "unscheduled"]).optional(),
+      }), response: data,
+    },
+  }, async (request) => ok(await domainController.teamWork(
+    actorOf(request), request.params.workspaceId, request.params.teamId, request.query,
+  )));
 
   server.patch("/api/v1/projects/:projectId", {
     preHandler,
@@ -260,10 +295,10 @@ export const registerDomainRoutes = (app: FastifyInstance): void => {
   server.post("/api/v1/workspaces/:workspaceId/teams", {
     preHandler,
     schema: {
-      tags: ["Team"], summary: "Create a team", params: workspaceParams, body: z.object({ name }).strict(), response: created,
+      tags: ["Team"], summary: "Create a team", params: workspaceParams, body: z.object({ name, description: description.optional() }).strict(), response: created,
     },
   }, async (request, reply) => {
-    const team = await domainController.createTeam(actorOf(request), request.params.workspaceId, request.body.name);
+    const team = await domainController.createTeam(actorOf(request), request.params.workspaceId, request.body.name, request.body.description);
     return reply.code(201).send(ok(team));
   });
 
@@ -324,11 +359,12 @@ export const registerDomainRoutes = (app: FastifyInstance): void => {
       tags: ["Task"], summary: "Create a team-owned task", params: projectParams, body: taskBody.strict(), response: created,
     },
   }, async (request, reply) => {
-    const { title, column_id, team_id, description, priority, assignee_id, start_date, due_date } = request.body;
+    const { title, column_id, team_id, description, priority, labels, assignee_id, start_date, due_date } = request.body;
     const task = await domainController.createTask(actorOf(request), request.params.projectId, {
       title, column_id, team_id,
       ...(description !== undefined ? { description } : {}),
       ...(priority !== undefined ? { priority } : {}),
+      ...(labels !== undefined ? { labels } : {}),
       ...(assignee_id !== undefined ? { assignee_id } : {}),
       ...(start_date ? { start_date: new Date(start_date) } : {}),
       ...(due_date ? { due_date: new Date(due_date) } : {}),
@@ -357,13 +393,14 @@ export const registerDomainRoutes = (app: FastifyInstance): void => {
       response: data,
     },
   }, async (request) => {
-    const { title, description, priority, team_id, assignee_id, ...schedule } = request.body;
+    const { title, description, priority, team_id, assignee_id, labels, ...schedule } = request.body;
     return ok(await domainController.updateTask(actorOf(request), request.params.taskId, {
       ...dates(schedule),
       ...(title !== undefined ? { title } : {}),
       ...(description !== undefined ? { description } : {}),
       ...(priority !== undefined ? { priority } : {}),
       ...(team_id !== undefined ? { team_id } : {}),
+      ...(labels !== undefined ? { labels } : {}),
       ...(assignee_id !== undefined ? { assignee_id } : {}),
     }));
   });

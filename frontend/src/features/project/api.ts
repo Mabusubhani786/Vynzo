@@ -1,3 +1,4 @@
+import type { Activity } from "@/features/collaboration/api.ts"
 import { request } from "@/lib/api.ts"
 
 export interface Project {
@@ -70,6 +71,7 @@ export interface Task {
   title: string
   description?: string
   priority: Priority
+  labels?: string[]
   assignee_id?: string | null
   due_date?: string | null
   start_date?: string | null
@@ -105,6 +107,7 @@ export type TaskInput = Pick<
   | "assignee_id"
   | "due_date"
   | "start_date"
+  | "labels"
 > & {
   priority?: Priority
 }
@@ -270,11 +273,11 @@ export const deleteTask = (taskId: string) =>
 export const listWorkspaceTeams = (workspaceId: string) =>
   request<Team[]>(`${workspacePath(workspaceId)}/teams`)
 
-export const createTeam = (workspaceId: string, name: string) =>
-  request<Team>(`${workspacePath(workspaceId)}/teams`, json("POST", { name }))
+export const createTeam = (workspaceId: string, name: string, description?: string) =>
+  request<Team>(`${workspacePath(workspaceId)}/teams`, json("POST", { name, description }))
 
-export const renameTeam = (teamId: string, name: string) =>
-  request<Team>(teamPath(teamId), json("PATCH", { name }))
+export const renameTeam = (teamId: string, name: string, description?: string) =>
+  request<Team>(teamPath(teamId), json("PATCH", { name, description }))
 
 export const archiveTeam = (teamId: string) =>
   request<null>(teamPath(teamId), remove)
@@ -297,3 +300,41 @@ export const addTeamMember = (
 
 export const removeTeamMember = (teamId: string, userId: string) =>
   request<null>(`${teamPath(teamId)}/members/${userId}`, remove)
+
+export interface WorkItem {
+  task_id: string
+  project_id: string
+  project_name: string
+  board_id: string
+  title: string
+  column_name: string
+  parent_title?: string
+  assignee_id?: string
+  due_date?: string
+  completed: boolean
+  leaf: boolean
+  overdue: boolean
+}
+
+export interface ProjectOverview {
+  project: Project
+  statusBuckets: { board_id: string; board_name: string; column_id: string; name: string; count: number }[]
+  total: number
+  completed: number
+  overdueCount: number
+  overdue: WorkItem[]
+  recent: WorkItem[]
+  activity: Activity[]
+}
+
+export const getProjectOverview = (projectId: string) =>
+  request<ProjectOverview>(`${projectPath(projectId)}/overview`)
+
+export const getTeamWork = (workspaceId: string, teamId: string, filters: URLSearchParams) =>
+  request<{ tasks: WorkItem[]; total: number; completed: number; next: string | null }>(
+    `${workspacePath(workspaceId)}/teams/${encodeURIComponent(teamId)}/work?${filters}`
+  )
+
+
+export const getProjectCapabilities = (workspaceId: string) =>
+  request<{ can_create: boolean }>(`${workspacePath(workspaceId)}/project-capabilities`)

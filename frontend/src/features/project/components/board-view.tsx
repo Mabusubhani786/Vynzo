@@ -224,6 +224,11 @@ export function BoardView({
                         >
                           {task.priority}
                         </Badge>
+                        {task.labels?.map((label) => (
+                          <Badge key={label} variant="outline" className="max-w-full truncate">
+                            {label}
+                          </Badge>
+                        ))}
                       </span>
                       {task.assignee_id || task.due_date ? (
                         <span className="flex flex-wrap justify-between gap-1 text-xs text-muted-foreground">

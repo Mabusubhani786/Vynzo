@@ -39,10 +39,14 @@ const outboxSchema = new mongoose.Schema({
   occurred_at: { type: Date, required: true },
   next_at: { type: Date, required: true },
   claim_id: String,
+  notice_payload: String,
+  notice_next_at: Date,
+  notice_claim_id: String,
   finished_at: Date,
   purge_at: { type: Date, expires: 0 },
 }, { ...collectionOptions, collection: "project_event_outbox" });
 outboxSchema.index({ finished_at: 1, next_at: 1 });
+outboxSchema.index({ notice_next_at: 1 }, { sparse: true });
 export const ProjectEventOutbox = mongoose.model("ProjectEventOutbox", outboxSchema);
 
 const recurrenceSchema = new mongoose.Schema({

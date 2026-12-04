@@ -56,3 +56,13 @@
 ## Local verification · 2026-12-04
 
 All four existing Playwright specs passed twice on a disposable MongoDB replica set. Inline browser checks verified network recovery, a scoped REST refetch for work committed offline, project switching, and delivery after socket token refresh. Separate Socket.IO clients verified join denial, role demotion, membership removal, project isolation, and silence after a rejected task move.
+
+## PRD follow-up tasks
+
+### SO-05 — Reconcile scoped UI after access changes and retries
+
+- [x] Reuse existing project change signals for BE-10 summaries and BE-11 labels. Overview refetches on the existing client revision and label edits use the versioned task update event.
+- [ ] Cover duplicate/out-of-order events, a committed comment, membership removal while viewing a task and a stale rejected write. After reconnect, reconcile with REST and retain board/team filters. A removed client receives no further private events and old deep links produce safe unavailable feedback.
+- [ ] Validate through the staging ingress under SO-04. Run multi-instance cases only if that is the chosen deployment topology.
+
+**Local verification.** Independent Socket.IO clients confirmed private-room denial, live comment and task changes, silence after a stale write, immediate disconnect on workspace removal, and denial of a removed actor's old task URL and next join.

@@ -502,6 +502,7 @@ export function ProjectIntegrations({
               name="file"
               type="file"
               accept=".json,application/json"
+              aria-describedby={id + "-import-hint"}
               required
             />
           </Field>
@@ -509,9 +510,10 @@ export function ProjectIntegrations({
             Import tasks
           </Button>
         </form>
-        <p className="text-sm text-muted-foreground">
-          Use a JSON file with task titles and team and column IDs from this
-          project.
+        <p id={id + "-import-hint"} className="text-sm text-muted-foreground">
+          Import up to 100 tasks from the JSON file’s top-level tasks list.
+          Each task needs a title, an active team ID, and a column ID from
+          this project’s primary board.
         </p>
       </IntegrationSection>
     </div>

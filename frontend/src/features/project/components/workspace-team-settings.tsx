@@ -4,6 +4,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import type { Team, TeamRole } from "../api.ts"
@@ -23,7 +24,7 @@ export function WorkspaceTeamSettings({
   memberNames: ReadonlyMap<string, string>
   canEdit: boolean
   canArchive: boolean
-  onSave(name: string): Promise<unknown>
+  onSave(name: string, description: string): Promise<unknown>
   onAdd(userId: string, role: TeamRole): Promise<unknown>
   onRemove(userId: string): Promise<unknown>
   onArchive(): Promise<unknown>
@@ -45,10 +46,10 @@ export function WorkspaceTeamSettings({
 
   const save = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const name = String(
-      new FormData(event.currentTarget).get("name") ?? ""
-    ).trim()
-    if (name) void run(() => onSave(name))
+    const form = new FormData(event.currentTarget)
+    const name = String(form.get("name") ?? "").trim()
+    const description = String(form.get("description") ?? "").trim()
+    if (name) void run(() => onSave(name, description))
     else setError("Enter a team name.")
   }
   const add = (event: FormEvent<HTMLFormElement>) => {
@@ -67,7 +68,7 @@ export function WorkspaceTeamSettings({
           onSubmit={save}
           className="flex flex-col gap-2"
         >
-          <FieldGroup className="flex flex-row items-end gap-2">
+          <FieldGroup>
             <Field>
               <FieldLabel htmlFor={id + "-name"}>Team name</FieldLabel>
               <Input
@@ -78,8 +79,12 @@ export function WorkspaceTeamSettings({
                 defaultValue={team?.name}
               />
             </Field>
-            <Button type="submit" disabled={busy}>
-              {team ? "Rename" : "Create team"}
+            <Field>
+              <FieldLabel htmlFor={id + "-description"}>Description</FieldLabel>
+              <Textarea id={id + "-description"} name="description" defaultValue={team?.description} maxLength={5000} />
+            </Field>
+            <Button type="submit" className="self-start" disabled={busy}>
+              {team ? "Save team" : "Create team"}
             </Button>
           </FieldGroup>
         </form>

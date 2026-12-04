@@ -45,6 +45,43 @@
 **Depends on.** BE-04 audit authorization and response. **Scope.** Small.
 
 - [x] Add the action to [workspace settings](../../frontend/src/routes/__mainLayout/workspaces/$workspaceId/settings.tsx) using the [existing audit API client](../../frontend/src/features/integrations/api.ts). Reuse the current download action and show an error if the server denies access. Done 2026-12-04: `Export workspace audit` button in `EditWorkspace`, `exportAudit` + `downloadJson`, error Alert on failure, status notice on success/empty.
-- [x] Use the workspace role for the affordance. Handle an empty workspace and an empty audit export. If BE-05 changes import scope, update the integrations UI labels and validation to match its contract. Done 2026-12-04: button only renders when the settings loader role is OWNER/ADMIN (regular member gets the read-only card); empty-array export shows an explicit notice; BE-05 import contract already matches UI labels and `readImportTasks` validation (non-empty `tasks`, ≤100 rows) — no change needed.
+- [x] Limit the Settings export to owners and admins. Show an explicit notice for an empty export. Follow the backend’s pagination links within the workspace audit endpoint and download a single JSON file after all pages load.
+- [x] Explain the BE-05 import contract next to the file input. Import accepts up to 100 rows from the top-level tasks list, with an active team ID and a primary-board column ID for each row.
 
 **Acceptance and verification.** Owner and admin can start export from an empty workspace. A regular member sees no export action and the API still denies direct access. Run the extensions browser flow and frontend lint and build.
+
+The December 4 Chrome recheck downloaded an empty audit and 1,001 unique audit entries in order across two pages. It also verified that the file input exposes the primary-board guidance and that importing the same rows twice leaves one task after reload.
+
+## PRD follow-up tasks
+
+Use the [UI design plan](ui-design.md) for layouts and states and the [coverage map](../prd-coverage.md) for PRD links. Commands from `frontend/` are `npm run lint`, `npm run build`, `node --test tests/board-order.test.ts` and `npm run test:e2e`.
+
+### FE-05 — Align account, workspace and permission states
+
+- [ ] Audit `src/routes/__authLayout/`, `src/routes/invitations/$token.tsx`, the signed-in shell, workspace members/settings and account settings against UI-02/UI-05. Use the existing auth redirect and refresh paths. Keep form errors tied to fields and give missing, stale and denied requests a safe way back.
+- [x] Apply approved BE-09 capabilities consistently in page actions and navigation. Verify invite/resend/revoke, workspace switch, direct links and last-owner/current-user safeguards. Add workspace image controls only after BE-14 and DB-08 define the contract.
+
+### FE-06 — Build the project Overview
+
+- [x] Add the Overview tab to `src/routes/__mainLayout/workspaces/$workspaceId/projects/$projectId.tsx`. Use `src/features/project/api.ts` to fetch BE-10 overview data on entry. Keep Board as the existing default and make Overview shareable via validated URL state.
+- [x] Render scoped status, progress, overdue/recent tasks and activity as specified in UI-03. Open task links using their board and task IDs. Refresh the summary on the existing scoped project change signal. Exercise zero totals, viewer access, deleted links and due-today boundaries.
+
+### FE-07 — Build Team work
+
+- [x] Add Work and Members views to the existing Teams detail surface at `src/routes/__mainLayout/workspaces/$workspaceId/teams.tsx`. Consume the BE-10 Team work response through `src/features/project/api.ts`. Keep filters and pagination within the selected team.
+- [x] Render status/assignee groups, unassigned individual and overdue filters, parent context, and leaf completion totals. Validate that switching teams clears stale data and a team member sees no private-project rows or counts.
+
+### FE-08 — Complete task labels and board acceptance
+
+- [x] Wire BE-11 labels through the existing project task API types and task detail forms under `src/features/project/`. Render text labels on cards without crowding long titles. Preserve all other fields during a labels-only update.
+- [ ] Use UI-04 for loading, empty, viewer, conflict, and disconnected states. Verify label clear, edit permissions, selected board/filters through reload, and move/reorder using keyboard and the accessible move control.
+
+### FE-09 — Complete collaboration states
+
+- [ ] Verify `src/routes/__mainLayout/notifications.tsx` and `src/features/collaboration/project-activity.tsx` against UI-05. Where BE-12 adds supported event types, reuse the existing notice and activity components and handle generic fallbacks.
+- [ ] Confirm independent mark-read state, safe unavailable links after access changes and readable activity for removed resources. Verify a new comment renders for a second authorized session.
+
+### FE-10 — Verify roadmap surfaces and close UI gaps
+
+- [ ] Audit `src/features/productivity/` and `src/features/integrations/` with UI-06. Preserve current settings audit export and paginated history. For each landed roadmap feature, record loading, empty, permission-denied, and write success/failure evidence.
+- [ ] Record confirmed gaps in QA-04 before expanding scope. Verify planning selections survive live refresh, personal views remain private, recurring controls reflect lifecycle state, and import retry retains a single persisted task.

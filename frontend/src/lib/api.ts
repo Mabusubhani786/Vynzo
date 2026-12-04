@@ -51,7 +51,9 @@ export const setAccessToken = (token: string | null): void => {
   if (token) updateAccessSession(token);
 };
 
-const execute = async <T>(path: string, options: RequestInit, binary = false): Promise<T> => {
+type ResponseMode = "json" | "blob" | "with-headers";
+
+const execute = async <T>(path: string, options: RequestInit, mode: ResponseMode = "json"): Promise<T> => {
   const headers = new Headers(options.headers);
   if (options.body !== undefined) headers.set("Content-Type", "application/json");
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
@@ -62,7 +64,7 @@ const execute = async <T>(path: string, options: RequestInit, binary = false): P
     credentials: "include",
   });
 
-  if (binary && response.ok) return await response.blob() as T;
+  if (mode === "blob" && response.ok) return await response.blob() as T;
   const payload = (await response.json().catch(() => null)) as
     | { data?: T; error?: ApiErrorBody }
     | null;
@@ -76,7 +78,8 @@ const execute = async <T>(path: string, options: RequestInit, binary = false): P
     );
   }
 
-  return (payload?.data ?? payload) as T;
+  const data = payload?.data ?? payload;
+  return (mode === "with-headers" ? { data, headers: response.headers } : data) as T;
 };
 
 // Identical in-flight GETs share one promise (StrictMode effects, sibling components).
@@ -127,23 +130,26 @@ export const request = async <T>(
   path: string,
   options: RequestInit = {},
   retry = true,
-  binary = false,
+  mode: ResponseMode = "json",
 ): Promise<T> => {
   if (retry && !isAuthPath(path) && accessToken && isAccessTokenExpiringSoon(accessToken)) {
     await refreshSession();
   }
   try {
-    return await (binary ? execute<T>(path, options, true) : requestOnce<T>(path, options));
+    return await (mode === "json" ? requestOnce<T>(path, options) : execute<T>(path, options, mode));
   } catch (error) {
     if (error instanceof ApiError && error.status === 401 && retry && !isAuthPath(path)) {
       await refreshSession();
-      return request<T>(path, options, false, binary);
+      return request<T>(path, options, false, mode);
     }
     throw error;
   }
 };
 
-export const requestBlob = (path: string): Promise<Blob> => request<Blob>(path, {}, true, true);
+export const requestBlob = (path: string): Promise<Blob> => request<Blob>(path, {}, true, "blob");
+
+export const requestWithHeaders = <T>(path: string): Promise<{ data: T; headers: Headers }> =>
+  request(path, {}, true, "with-headers");
 
 export const apiFetch = <T>(path: string, options: RequestInit = {}): Promise<T> =>
   request<T>(path, options);

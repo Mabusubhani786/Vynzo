@@ -11,6 +11,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Skeleton } from "@/components/ui/skeleton"
+import { ProjectOverview } from "@/features/project/components/project-overview.tsx"
 import { ProjectBoardPanel } from "@/features/project/components/project-board-panel.tsx"
 import { ProjectIntegrations } from "@/features/integrations/project-integrations.tsx"
 import { ProjectActivity } from "@/features/collaboration/project-activity.tsx"
@@ -37,10 +38,14 @@ import { ApiError } from "@/lib/api.ts"
 import { getAuthUser } from "@/lib/auth.ts"
 import { workspaceRouteApi } from "../route.tsx"
 
+const projectViews = ["board", "overview", "activity", "productivity", "integrations"] as const
+type ProjectView = (typeof projectViews)[number]
+
 export const Route = createFileRoute(
   "/__mainLayout/workspaces/$workspaceId/projects/$projectId"
 )({
-  validateSearch: (search): { board?: string; task?: string } => ({
+  validateSearch: (search): { board?: string; task?: string; view?: ProjectView } => ({
+    ...(projectViews.includes(search.view as ProjectView) ? { view: search.view as ProjectView } : {}),
     ...(typeof search.board === "string" ? { board: search.board } : {}),
     ...(typeof search.task === "string" ? { task: search.task } : {}),
   }),
@@ -164,7 +169,8 @@ function ProjectBoard() {
   const [detail, setDetail] = useState<Detail | null>(() =>
     linkedTask ? { type: "task", task: linkedTask } : null
   )
-  const { task: linkedTaskId } = Route.useSearch()
+  const { task: linkedTaskId, view } = Route.useSearch()
+  const activeView = view === "integrations" && !snapshot.can_manage ? "board" : view ?? "board"
   const [preview, setPreview] = useState<Task[] | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -184,7 +190,7 @@ function ProjectBoard() {
     void navigate({
       to: "/workspaces/$workspaceId/projects/$projectId",
       params: { workspaceId, projectId },
-      search: { task: taskId, ...(boardId ? { board: boardId } : {}) },
+      search: (current) => ({ ...current, task: taskId, ...(boardId ? { board: boardId } : {}) }),
     })
   }
   const switchBoard = (boardId?: string) =>
@@ -199,7 +205,7 @@ function ProjectBoard() {
       void navigate({
         to: "/workspaces/$workspaceId/projects/$projectId",
         params: { workspaceId, projectId },
-        search: { board: snapshot.board.board_id },
+        search: (current) => ({ ...current, board: snapshot.board.board_id, task: undefined }),
         replace: true,
       })
     }
@@ -330,15 +336,21 @@ function ProjectBoard() {
           <AlertDescription>This task is no longer available.</AlertDescription>
         </Alert>
       ) : null}
-      <Tabs defaultValue="board">
-        <TabsList aria-label="Project views">
+      <Tabs value={activeView} onValueChange={(next) => {
+        if (projectViews.includes(next as ProjectView)) {
+          void navigate({ from: Route.fullPath, search: (current) => ({ ...current, view: next as ProjectView }), replace: true })
+        }
+      }}>
+        <TabsList aria-label="Project views" className="h-auto max-w-full flex-wrap justify-start">
           <TabsTrigger value="board">Board</TabsTrigger>
+          <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="activity">Activity</TabsTrigger>
           <TabsTrigger value="productivity">Planning</TabsTrigger>
           {snapshot.can_manage ? (
             <TabsTrigger value="integrations">Integrations</TabsTrigger>
           ) : null}
         </TabsList>
+        <TabsContent value="overview"><ProjectOverview projectId={projectId} revision={revision} onOpenTask={openTask} /></TabsContent>
         <TabsContent value="board" className="flex min-w-0 flex-col gap-4">
           <ProjectBoardPanel
             boardId={snapshot.board.board_id}

@@ -165,6 +165,22 @@ export const registerWorkspaceRoutes = (server: FastifyInstance): void => {
       ),
   );
 
+  const imageResponse = { 200: successSchema(z.object({ image: z.string().nullable() })), ...errorResponses(401, 403, 404, 422, 500) };
+  const imageBody = z.strictObject({ image: z.string().max(4 * Math.ceil(256 * 1024 / 3) + 32).nullable() });
+  server.get("/api/v1/workspaces/:workspaceId/image", {
+    ...authenticate, schema: { tags: ["Workspace"], summary: "Get the workspace image", params: workspaceParams, response: imageResponse },
+  }, async (request, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return ok(await workspaceController.getImage(actorOf(request), workspaceParams.parse(request.params).workspaceId));
+  });
+  server.put("/api/v1/workspaces/:workspaceId/image", {
+    ...authenticate, bodyLimit: 360_000,
+    schema: { tags: ["Workspace"], summary: "Replace or remove the workspace image", params: workspaceParams, body: imageBody, response: imageResponse },
+  }, async (request, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    return ok(await workspaceController.updateImage(actorOf(request), workspaceParams.parse(request.params).workspaceId, imageBody.parse(request.body).image));
+  });
+
   server.patch(
     "/api/v1/workspaces/:workspaceId",
     {

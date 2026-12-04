@@ -8,6 +8,7 @@ export interface IWorkspace {
   owner_user_id: string;
   status: "active" | "archived";
   description?: string;
+  image_data?: string;
   total_projects: number;
   total_members: number;
   created_by: string;

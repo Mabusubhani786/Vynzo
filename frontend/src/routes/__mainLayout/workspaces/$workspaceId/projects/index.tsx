@@ -15,23 +15,21 @@ import { ProjectForm } from "@/features/project/components/project-create-form.t
 import { ProjectList } from "@/features/project/components/project-list.tsx"
 import {
   createProject,
+  getProjectCapabilities,
   listProjects,
   listWorkspaceTeams,
 } from "@/features/project/api.ts"
-import { listMembers } from "@/features/workspace/api.ts"
-import { canManageWorkspaceProjects } from "@/features/project/workspace-permissions.ts"
-import { workspaceRouteApi } from "../route.tsx"
 
 export const Route = createFileRoute(
   "/__mainLayout/workspaces/$workspaceId/projects/"
 )({
   loader: async ({ params: { workspaceId } }) => {
-    const [projects, teams, members] = await Promise.all([
+    const [projects, teams, capabilities] = await Promise.all([
       listProjects(workspaceId),
       listWorkspaceTeams(workspaceId),
-      listMembers(workspaceId),
+      getProjectCapabilities(workspaceId),
     ])
-    return { projects, teams, members }
+    return { projects, teams, capabilities }
   },
   pendingComponent: () => (
     <Skeleton aria-label="Loading projects" className="h-40 w-full" />
@@ -41,8 +39,7 @@ export const Route = createFileRoute(
 
 function WorkspaceProjectsPage() {
   const { workspaceId } = Route.useParams()
-  const { projects, teams, members } = Route.useLoaderData()
-  const workspace = workspaceRouteApi.useLoaderData()
+  const { projects, teams, capabilities } = Route.useLoaderData()
   const [creating, setCreating] = useState(false)
   const navigate = useNavigate()
 
@@ -55,7 +52,7 @@ function WorkspaceProjectsPage() {
         >
           Projects
         </h2>
-        {canManageWorkspaceProjects(workspace, members) ? (
+        {capabilities.can_create ? (
           <Dialog open={creating} onOpenChange={setCreating}>
             <DialogTrigger render={<Button />}>
               <Plus data-icon="inline-start" aria-hidden="true" /> New project

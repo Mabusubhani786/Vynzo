@@ -7,7 +7,6 @@ import { Workspace } from "@/schemas/collections/workspace.schema.ts";
 import type { Actor } from "@/schemas/types/user.types.ts";
 import { AppError } from "@/shared/errors/index.ts";
 import { logger } from "@/shared/utils/logger.ts";
-import { findMentionIds } from "./productivity.rules.ts";
 
 type NotifyUser = (input: {
   userId: string;
@@ -43,23 +42,6 @@ export async function listMentionableMembers(actor: Actor, projectId: string) {
       .filter((member) => member !== null)
     : users;
   return permitted.map(({ user_id, name, user_name }) => ({ user_id, name: name ?? user_name ?? "Member" }));
-}
-
-export async function notifyProjectMentions({ actorId, projectId, taskId, content, eventId }: {
-  actorId: string;
-  projectId: string;
-  taskId: string;
-  content: string;
-  eventId: string;
-}, notifyUser: NotifyUser) {
-  const ids = findMentionIds(content).filter((id) => id !== actorId);
-  if (ids.length === 0) return;
-  const users = await User.find({ user_id: { $in: ids }, is_active: { $ne: false } })
-    .select("user_id -_id").lean().exec();
-  for (const { user_id } of users) {
-    if (!await canReadProject(projectId, user_id)) continue;
-    await notifyUser({ userId: user_id, projectId, taskId, title: "You were mentioned on a task", eventId: `${eventId}:mention` });
-  }
 }
 
 export async function runDueReminders(notifyUser: NotifyUser, now = new Date()) {

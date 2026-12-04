@@ -160,3 +160,15 @@ Registered collections: `role`, `user`. The file envelope is:
 ```
 
 Documents are upserted on `key_fields` (`app_name` is injected from the envelope or `--app`) and the command is safe to re-run. Unknown keys and invalid values are rejected before any database write. Passwords must be **precomputed bcrypt hashes** — plaintext values fail validation. `user.json` contains the hash of a known development password; rotate it before using this seed anywhere shared or production-like.
+
+### PRD demonstration
+
+Use a disposable MongoDB replica set, seed roles, and set `INVITATION_DELIVERY=link` for a local demo. Register an owner, use the workspace created at signup or create a new one, and invite a second account. Keep fixture passwords in your local environment or browser session.
+
+1. Create a project with an initial team. Add a team-owned task, give it a label and an overdue date, and move it using the board or task sheet.
+2. Open Project Overview to see the task in the status totals and overdue list. Open Teams and choose the team to group or filter its work. Parent tasks provide context, while the denominator counts leaf tasks.
+3. Open the board in the second browser session. Add a comment and move a task. Verify the update appears live and retry after a connection interruption.
+4. Use Workspace Settings to change the workspace image and export audit history. Owners may change workspace roles. Admins may remove regular members. An explicit project manager on an active project can create another project in that workspace.
+5. Remove or demote the invited user and verify the next protected action and the live session reflect their new access.
+
+Run `npm run verify` in `backend/` and `npm run build`, `npm run lint` and `npm run test:e2e` in `frontend/`. Set `VYNZO_TEST_MONGODB_URI` to the disposable replica set. Release sign-off still requires the actual ingress, SMTP/webhook destination and staging MongoDB checks described in the [release checklist](tasks/todo.md).
