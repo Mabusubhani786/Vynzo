@@ -1,89 +1,80 @@
 {
   "role": "Owner",
+  "description": "Manage this workspace, its people, and projects.",
   "menus": [
     {
-      "id": "workspaces",
-      "title": "Workspace switcher and workspace dashboard",
-      "label": "Workspace",
-      "icon": "LayoutGrid",
-      "to": "/workspaces",
+      "id": "account",
+      "title": "Navigation",
       "items": [
         {
-          "id": "workspace-switcher",
-          "title": "Workspace switcher",
-          "kind": "screen",
+          "id": "home",
+          "title": "Home",
+          "icon": "House",
+          "to": "/home"
+        },
+        {
+          "id": "workspaces",
+          "title": "Workspaces",
           "icon": "LayoutGrid",
-          "label": "Switcher"
+          "to": "/workspaces"
         },
         {
-          "id": "workspace-dashboard",
-          "title": "Workspace dashboard / view workspaces",
-          "kind": "screen",
-          "icon": "LayoutDashboard",
-          "label": "Workspace"
-        },
-        {
-          "id": "create-workspace",
-          "title": "Create workspace",
-          "kind": "action",
-          "icon": "FolderPlus",
-          "label": "Create"
-        },
-        {
-          "id": "edit-workspace-settings",
-          "title": "Edit workspace settings",
-          "kind": "action",
-          "icon": "Settings2",
-          "label": "Setting",
-          "to": "/workspaces/$workspaceId/settings"
-        }
-      ]
-    },
-    {
-      "id": "notifications",
-      "title": "Notifications",
-      "label": "Notification",
-      "icon": "Bell",
-      "to": "/notifications",
-      "items": [
-        {
-          "id": "notification-center",
-          "title": "Notification center / mark as read",
-          "kind": "screen",
+          "id": "notifications",
+          "title": "Notifications",
           "icon": "Bell",
-          "label": "Notification"
+          "to": "/notifications"
+        },
+        {
+          "id": "about",
+          "title": "About",
+          "icon": "Info",
+          "to": "/about"
+        },
+        {
+          "id": "account-settings",
+          "title": "Account settings",
+          "icon": "Settings",
+          "to": "/settings"
         }
       ]
     },
     {
-      "id": "supporting-screens",
-      "title": "Supporting screens",
-      "label": "Support",
-      "icon": "Compass",
-      "to": "/invitations/$token",
+      "id": "workspace",
+      "title": "Workspace",
       "items": [
         {
-          "id": "invitation-acceptance",
-          "title": "Invitation acceptance",
-          "kind": "screen",
-          "icon": "TicketCheck",
-          "label": "Invitation"
+          "id": "overview",
+          "title": "Overview",
+          "icon": "LayoutDashboard",
+          "to": "/workspaces/$workspaceId"
         },
         {
-          "id": "access-denied",
-          "title": "Access denied / not found",
-          "kind": "screen",
-          "icon": "ShieldX",
-          "label": "Denied",
-          "to": "/access-denied"
+          "id": "members",
+          "title": "Members",
+          "icon": "Users",
+          "to": "/workspaces/$workspaceId/members",
+          "shortcut": "Manage members"
         },
         {
-          "id": "workspace-onboarding",
-          "title": "Workspace onboarding",
-          "kind": "screen",
-          "icon": "Compass",
-          "label": "Onboarding",
-          "to": "/onboarding"
+          "id": "projects",
+          "title": "Projects",
+          "icon": "SquareKanban",
+          "to": "/workspaces/$workspaceId/projects",
+          "shortcut": "Browse projects"
+        },
+        {
+          "id": "teams",
+          "title": "Teams",
+          "icon": "UsersRound",
+          "to": "/workspaces/$workspaceId/teams",
+          "shortcut": "View teams"
+        },
+        {
+          "id": "workspace-settings",
+          "title": "Workspace settings",
+          "icon": "Settings2",
+          "to": "/workspaces/$workspaceId/settings",
+          "shortcut": "Workspace settings"
         }
       ]
     }

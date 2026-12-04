@@ -1,0 +1,75 @@
+{
+  "role": "Viewer",
+  "description": "Browse the projects and people you can access.",
+  "menus": [
+    {
+      "id": "account",
+      "title": "Navigation",
+      "items": [
+        {
+          "id": "home",
+          "title": "Home",
+          "icon": "House",
+          "to": "/home"
+        },
+        {
+          "id": "workspaces",
+          "title": "Workspaces",
+          "icon": "LayoutGrid",
+          "to": "/workspaces"
+        },
+        {
+          "id": "notifications",
+          "title": "Notifications",
+          "icon": "Bell",
+          "to": "/notifications"
+        },
+        {
+          "id": "about",
+          "title": "About",
+          "icon": "Info",
+          "to": "/about"
+        },
+        {
+          "id": "account-settings",
+          "title": "Account settings",
+          "icon": "Settings",
+          "to": "/settings"
+        }
+      ]
+    },
+    {
+      "id": "workspace",
+      "title": "Workspace",
+      "items": [
+        {
+          "id": "overview",
+          "title": "Overview",
+          "icon": "LayoutDashboard",
+          "to": "/workspaces/$workspaceId"
+        },
+        {
+          "id": "projects",
+          "title": "Projects",
+          "icon": "SquareKanban",
+          "to": "/workspaces/$workspaceId/projects",
+          "shortcut": "Browse projects"
+        },
+        {
+          "id": "teams",
+          "title": "Teams",
+          "icon": "UsersRound",
+          "to": "/workspaces/$workspaceId/teams",
+          "shortcut": "View teams"
+        },
+        {
+          "id": "members",
+          "title": "Members",
+          "icon": "Users",
+          "to": "/workspaces/$workspaceId/members",
+          "shortcut": "View members"
+        }
+      ]
+    }
+  ]
+}

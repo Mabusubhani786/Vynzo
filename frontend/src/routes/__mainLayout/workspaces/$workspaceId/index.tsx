@@ -1,6 +1,7 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { menuLinkOptions, menuLinks, roleMenu } from "@/config/menu.ts";
 import { workspaceRouteApi } from "./route.tsx";
 
 export const Route = createFileRoute("/__mainLayout/workspaces/$workspaceId/")({
@@ -8,27 +9,40 @@ export const Route = createFileRoute("/__mainLayout/workspaces/$workspaceId/")({
 });
 
 function WorkspaceOverview() {
-  const { workspaceId } = Route.useParams();
   const workspace = workspaceRouteApi.useLoaderData();
+  const role = roleMenu(workspace.navigationRole);
+  const shortcuts = menuLinks(workspace.navigationRole, "workspace").filter((item) => item.shortcut);
+
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <Card className="flex flex-col gap-2 p-4 sm:p-5">
-        <h2 className="font-semibold tracking-tight">Details</h2>
-        <p className="text-sm text-muted-foreground">Owner: {workspace.owner_user_id}</p>
-        <p className="text-sm text-muted-foreground">Status: {workspace.status}</p>
+    <section aria-labelledby="workspace-title" className="grid gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 id="workspace-title" className="break-words text-2xl font-semibold tracking-tight">{workspace.name}</h2>
+          {workspace.description ? <p className="mt-1 break-words text-sm text-muted-foreground">{workspace.description}</p> : null}
+        </div>
+        <Badge variant="secondary">{role.role}</Badge>
+      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle>Workspace shortcuts</CardTitle>
+          <CardDescription>{role.description}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {shortcuts.map(({ id, to, shortcut, icon: Icon }) => (
+              <li key={id}>
+                <Link
+                  {...menuLinkOptions(to, workspace.workspace_id)!}
+                  className="flex min-h-11 items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  {shortcut}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
       </Card>
-      <Card className="flex flex-col gap-3 p-4 sm:p-5">
-        <h2 className="font-semibold tracking-tight">Next steps</h2>
-        <Button nativeButton={false} variant="link" size="sm" className="h-auto w-fit p-0" render={<Link to="/workspaces/$workspaceId/projects" params={{ workspaceId }} />}>
-          Browse projects
-        </Button>
-        <Button nativeButton={false} variant="link" size="sm" className="h-auto w-fit p-0" render={<Link to="/workspaces/$workspaceId/members" params={{ workspaceId }} />}>
-          Manage members
-        </Button>
-        <Button nativeButton={false} variant="link" size="sm" className="h-auto w-fit p-0" render={<Link to="/workspaces/$workspaceId/settings" params={{ workspaceId }} />}>
-          Workspace settings
-        </Button>
-      </Card>
-    </div>
+    </section>
   );
 }

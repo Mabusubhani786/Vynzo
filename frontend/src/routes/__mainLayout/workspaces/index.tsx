@@ -14,7 +14,7 @@ export const Route = createFileRoute("/__mainLayout/workspaces/")({ component: R
 
 function RouteComponent() {
   const { workspaces, create, loading } = useWorkspaces();
-  const canCreate = useAppStore((store) => Boolean(store.user && store.user.role_name !== "Admin"));
+  const canCreate = useAppStore((store) => Boolean(store.user && store.user.role_code !== "ADMIN"));
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
