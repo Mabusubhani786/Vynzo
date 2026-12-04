@@ -12,6 +12,32 @@ const projectParam = z.object({ projectId: z.string().min(1).max(100) });
 const notificationParam = z.object({ notificationId: z.string().uuid() });
 const cursor = z.object({ before: z.string().regex(/^[a-f\d]{24}$/i).optional() });
 const commentBody = z.object({ content: z.string().trim().min(1).max(5000) });
+const dashboardQuery = z.object({
+  today: z.iso.date().describe("Calendar date for overdue comparisons. Defaults to the current UTC date.").optional(),
+});
+const count = z.number().int().nonnegative();
+const activity = z.looseObject({
+  _id: z.string(),
+  event_id: z.string(),
+  project_id: z.string().optional(),
+  workspace_id: z.string().optional(),
+  type: z.string(),
+  actor_id: z.string(),
+  actor_name: z.string(),
+  resource_id: z.string(),
+  resource: z.object({ kind: z.string(), label: z.string(), available: z.boolean() }),
+  occurred_at: z.iso.datetime(),
+});
+const dashboard = z.looseObject({
+  taskCount: count,
+  completedCount: count,
+  overdueCount: count,
+  dueDateCutoff: z.iso.date(),
+  statusBuckets: z.array(z.object({
+    project_id: z.string(), board_id: z.string(), column_id: z.string(), name: z.string(),
+    completed: z.boolean(), count,
+  })),
+});
 const noticeBase = z.object({
   _id: z.string(),
   notification_id: z.string(),
@@ -54,7 +80,8 @@ export function registerCollaborationRoutes(app: FastifyInstance): void {
     return ok(await collaboration.changeComment(actor(request), taskId, commentId));
   });
   app.get("/api/v1/projects/:projectId/activity", {
-    preHandler, schema: { tags: ["Collaboration"], params: projectParam, querystring: cursor, response },
+    preHandler, schema: { tags: ["Collaboration"], params: projectParam, querystring: cursor,
+      response: { ...response, 200: successSchema(z.array(activity)) } },
   }, async (request) => ok(await collaboration.activity(actor(request), projectParam.parse(request.params).projectId, cursor.parse(request.query).before)));
   app.get("/api/v1/notifications", {
     preHandler, schema: { tags: ["Collaboration"], response: { ...response, 200: successSchema(z.array(notice)) } },
@@ -63,6 +90,10 @@ export function registerCollaborationRoutes(app: FastifyInstance): void {
     preHandler, schema: { tags: ["Collaboration"], params: notificationParam, response },
   }, async (request) => ok(await collaboration.readNotification(actor(request), notificationParam.parse(request.params).notificationId)));
   app.get("/api/v1/dashboard", {
-    preHandler, schema: { tags: ["Dashboard"], response },
-  }, async (request) => ok(await collaboration.dashboard(actor(request))));
+    preHandler, schema: { tags: ["Dashboard"], querystring: dashboardQuery,
+      response: { ...response, 200: successSchema(dashboard) } },
+  }, async (request) => {
+    const { today } = dashboardQuery.parse(request.query);
+    return ok(await collaboration.dashboard(actor(request), today ? new Date(`${today}T00:00:00.000Z`) : undefined));
+  });
 }

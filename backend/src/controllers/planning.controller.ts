@@ -120,6 +120,51 @@ export async function getProjectPlanning(actor: Actor, projectId: string) {
   };
 }
 
+export async function getProjectWorkload(actor: Actor, projectId: string, sprintId?: string) {
+  const { plan, columns, tasks } = await getProjectPlanning(actor, projectId);
+  if (sprintId && !plan.sprints.some((sprint) => sprint.sprint_id === sprintId)) throw missing("Sprint");
+
+  const teams = await domainController.projectTeams(actor, projectId);
+  const parentIds = new Set(tasks.flatMap(({ parent_task_id }) => parent_task_id ? [parent_task_id] : []));
+  const sprintTasks = new Set(plan.assignments.filter(({ sprint_id }) => sprint_id === sprintId)
+    .map(({ task_id }) => task_id));
+  const completedColumns = new Set(columns.filter(({ is_done }) => is_done).map(({ column_id }) => column_id));
+  const estimates = new Map(plan.estimates.map(({ task_id, hours }) => [task_id, hours]));
+  const capacities = new Map(plan.capacity.map(({ team_id, hours }) => [team_id, hours]));
+  const rows = teams.map(({ team_id, name }) => ({
+    team_id, name, total: 0, completed: 0, open_hours: 0, unestimated: 0,
+    capacity_hours: capacities.get(team_id) ?? null,
+  }));
+  const rowsByTeam = new Map(rows.map((row) => [row.team_id, row]));
+
+  for (const task of tasks) {
+    if (parentIds.has(task.task_id) || (sprintId && !sprintTasks.has(task.task_id))) continue;
+    const row = rowsByTeam.get(task.team_id);
+    if (!row) continue;
+
+    row.total += 1;
+    if (completedColumns.has(task.column_id)) {
+      row.completed += 1;
+    } else {
+      const hours = estimates.get(task.task_id);
+      if (hours === undefined) row.unestimated += 1;
+      else row.open_hours += hours;
+    }
+  }
+
+  return { revision: plan.revision, sprint_id: sprintId ?? null, rows };
+}
+
+export function formatProjectWorkloadCsv({ rows }: Awaited<ReturnType<typeof getProjectWorkload>>) {
+  const header = "Team,Leaf tasks,Completed,Open estimated hours,Unestimated,Capacity hours";
+  const lines = rows.map(({ name, total, completed, open_hours, unestimated, capacity_hours }) => {
+    const prefix = /^[\s=+@-]/.test(name) ? "'" : "";
+    const team = `"${prefix}${name.replaceAll('"', '""')}"`;
+    return [team, total, completed, open_hours, unestimated, capacity_hours ?? ""].join(",");
+  });
+  return [header, ...lines].join("\r\n");
+}
+
 export async function updateProjectPlanning(actor: Actor, projectId: string, expected: number, change: PlanningChange) {
   const tasks = await domainController.listTasks(actor, projectId);
   return projectTransaction(async (session, record) => {

@@ -649,23 +649,25 @@ class DomainController {
 
   async createTask(
     actor: Actor, projectId: string, input: TaskCreation, taskId: string = randomUUID(),
-    advanceRecurrence?: (session: ClientSession) => Promise<void>,
+    preparePrimaryTask?: (session: ClientSession) => Promise<void>,
   ) {
     assertDateOrder(input.start_date, input.due_date);
     const result = await transaction(async (session, record) => {
       const project = await this.requireProjectWrite(projectId, actor.user_id, session);
       await this.lockProject(projectId, session);
-      if (advanceRecurrence) await advanceRecurrence(session);
+      if (preparePrimaryTask) await preparePrimaryTask(session);
       const board = await this.findBoard(project, session, { columnId: input.column_id });
       const team = await this.eligibleTeam(project, input.team_id, session);
-      if (advanceRecurrence) {
+      if (preparePrimaryTask) {
         if (project.additional_boards?.some(({ board_id }) => board.board_id === board_id)) {
-          throw invalid("Recurring tasks require a column on the primary board");
+          throw invalid("Select a column on the primary board");
         }
-        // Recover an occurrence written by the previous worker before it advanced the schedule.
+        // Imports and recurrence workers can retry the same logical task.
         const existing = await taskController.findTask(taskId, session);
         if (existing) {
-          if (existing.project_id !== projectId) throw invalid("Occurrence belongs to another project");
+          if (existing.project_id !== projectId || existing.reporter_id !== actor.user_id) {
+            throw invalid("Task identifier is already in use");
+          }
           return existing;
         }
       }

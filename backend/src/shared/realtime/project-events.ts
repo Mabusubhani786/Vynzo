@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { EventEmitter } from "node:events";
 import mongoose, { type ClientSession } from "mongoose";
 import { ProjectEventOutbox } from "@/schemas/collections/integration.schema.ts";
+import { ProjectActivity } from "@/schemas/collections/collaboration.schema.ts";
 
 export interface ProjectChange {
   projectId: string;
@@ -38,6 +39,11 @@ export async function projectTransaction<T>(
           event_id: event.eventId, project_id: event.projectId, workspace_id: workspaceId,
           payload: JSON.stringify(event), occurred_at: new Date(occurredAt), next_at: new Date(occurredAt),
         })), { session });
+        await ProjectActivity.insertMany(changes.map(({ workspaceId, event }) => ({
+          event_id: event.eventId, workspace_id: workspaceId, project_id: event.projectId,
+          type: event.type, actor_id: event.actorId, resource_id: event.resourceId,
+          occurred_at: new Date(event.occurredAt),
+        })), { session });
       }
     });
   } finally {
@@ -51,3 +57,14 @@ export const onProjectChange = (listener: (event: ProjectEvent) => void): (() =>
   events.on("change", listener);
   return () => { events.off("change", listener); };
 };
+
+type WorkspaceAccessChange = { workspaceId: string; userId: string; removed: boolean };
+
+export function publishWorkspaceAccessChange(change: WorkspaceAccessChange): void {
+  events.emit("workspace-access", change);
+}
+
+export function onWorkspaceAccessChange(listener: (change: WorkspaceAccessChange) => void): () => void {
+  events.on("workspace-access", listener);
+  return () => { events.off("workspace-access", listener); };
+}

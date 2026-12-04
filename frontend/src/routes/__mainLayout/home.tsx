@@ -10,6 +10,10 @@ export const Route = createFileRoute("/__mainLayout/home")({
 
 function WorkOverview() {
   const data = Route.useLoaderData();
+  const statusCounts = new Map<string, number>();
+  for (const bucket of data.statusBuckets) {
+    statusCounts.set(bucket.name, (statusCounts.get(bucket.name) ?? 0) + bucket.count);
+  }
   return (
     <div className="flex flex-col gap-5">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -18,11 +22,29 @@ function WorkOverview() {
           ["Projects", data.projects.length],
           ["Active work items", data.taskCount],
           ["Completed work items", data.completedCount],
+          ["Overdue work items", data.overdueCount],
         ].map(([label, count]) => <Card key={label} className="gap-2">
           <CardHeader><CardTitle className="text-sm">{label}</CardTitle></CardHeader>
           <CardContent className="text-2xl tabular-nums">{count}</CardContent>
         </Card>)}
       </div>
+      <Card className="gap-3">
+        <CardHeader><CardTitle>Board status</CardTitle></CardHeader>
+        <CardContent>
+          {statusCounts.size === 0 ? (
+            <p className="text-sm text-muted-foreground">No work items yet.</p>
+          ) : (
+            <ul className="flex flex-wrap gap-2">
+              {[...statusCounts].map(([name, count]) => (
+                <li key={name} className="rounded-md border px-3 py-1 text-sm">
+                  {name} <span className="tabular-nums text-muted-foreground">{count}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="pt-2 text-xs text-muted-foreground">Overdue counts work due before {data.dueDateCutoff} that is not in a completed column.</p>
+        </CardContent>
+      </Card>
       {data.projects.length === 0 && <p className="text-sm">Create a project in one of your <Link className="underline" to="/workspaces">workspaces</Link> to start tracking work.</p>}
       <div className="grid gap-3 lg:grid-cols-3">
         <Summary title="Assigned to me" tasks={data.myTasks} projects={data.projects} />

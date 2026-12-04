@@ -382,6 +382,7 @@ function ProjectBoard() {
             onChange={refresh}
             onOpenTask={openTask}
             canManage={snapshot.can_manage}
+            revision={revision}
           />
         </TabsContent>
         {snapshot.can_manage ? (

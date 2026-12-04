@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { listMembers, updateWorkspace, type Workspace } from "@/features/workspace/api.ts";
+import { downloadJson, exportAudit } from "@/features/integrations/api.ts";
 import { useWorkspaces } from "@/features/workspace/context.tsx";
 import { readSession } from "@/lib/session-token.ts";
 
@@ -55,6 +56,27 @@ function EditWorkspace({ workspace }: { workspace: Workspace }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
+  const [exportNotice, setExportNotice] = useState("");
+  const exportAuditFile = async () => {
+    setExporting(true);
+    setExportError("");
+    setExportNotice("");
+    try {
+      const data = await exportAudit(workspace.workspace_id);
+      downloadJson(data, "vynzo-workspace-audit.json");
+      setExportNotice(
+        Array.isArray(data) && data.length === 0
+          ? "This workspace has no audit entries yet. An empty audit export was downloaded."
+          : "Workspace audit downloaded."
+      );
+    } catch (cause) {
+      setExportError(cause instanceof Error ? cause.message : "Unable to export the workspace audit.");
+    } finally {
+      setExporting(false);
+    }
+  };
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -84,7 +106,25 @@ function EditWorkspace({ workspace }: { workspace: Workspace }) {
         </FieldGroup>
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
         {saved && <p role="status" className="text-sm text-muted-foreground">Workspace settings saved.</p>}
-        <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save changes"}</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save changes"}</Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={exporting}
+            onClick={() => void exportAuditFile()}
+          >
+            {exporting ? "Exporting…" : "Export workspace audit"}
+          </Button>
+        </div>
+        {exportError && (
+          <Alert variant="destructive" role="alert">
+            <AlertDescription>{exportError}</AlertDescription>
+          </Alert>
+        )}
+        {exportNotice && (
+          <p role="status" className="text-sm text-muted-foreground">{exportNotice}</p>
+        )}
       </form>
     </Card>
   );

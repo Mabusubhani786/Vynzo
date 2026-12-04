@@ -62,8 +62,8 @@ export const generateAccessToken = (payload: {
   user_data?: Record<string, unknown>;
 }): GeneratedToken => generateToken(payload, "access");
 
-/** Returns the subject only when signature, token type and expiry all check out. */
-export const verifyAccessToken = (token: string): string | null => {
+/** Returns verified identity and expiry without exposing the token to long-lived sockets. */
+export const verifyAccessTokenClaims = (token: string): { subject: string; expiresAt: number } | null => {
   const parts = token.split(".");
   if (parts.length !== 3) return null;
   const [encodedHeader, encodedPayload, signature] = parts as [string, string, string];
@@ -80,14 +80,17 @@ export const verifyAccessToken = (token: string): string | null => {
 
     const payload = JSON.parse(fromBase64Url(encodedPayload).toString("utf8")) as TokenPayload;
     if (payload.type !== "access" || typeof payload.sub !== "string") return null;
-    if (typeof payload.exp !== "number" || payload.exp <= Math.floor(Date.now() / 1000)) {
+    if (!Number.isSafeInteger(payload.exp) || payload.exp <= Math.floor(Date.now() / 1000)) {
       return null;
     }
-    return payload.sub;
+    return { subject: payload.sub, expiresAt: payload.exp * 1000 };
   } catch {
     return null;
   }
 };
+
+export const verifyAccessToken = (token: string): string | null =>
+  verifyAccessTokenClaims(token)?.subject ?? null;
 
 /** Refresh tokens are opaque random strings, rotated on every refresh. */
 export const createRefreshToken = (): GeneratedToken => {

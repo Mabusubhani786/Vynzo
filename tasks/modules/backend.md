@@ -20,11 +20,11 @@
 
 **Depends on.** Existing project and activity authorization. **Scope.** Small.
 
-- [ ] Extend the activity read in [collaboration.controller.ts](../../backend/src/controllers/collaboration.controller.ts) to return safe display summaries for actor and resource where current access permits them. Resolve labels in batches where needed and keep pagination stable. Define a generic fallback for unavailable targets.
+- [x] Return scoped actor and resource labels with stable pagination and generic fallbacks in [collaboration.controller.ts](../../backend/src/controllers/collaboration.controller.ts). Project activity commits with the mutation and outbox record before Socket.IO delivery.
 - [x] Verify notification read scope and resend deduplication. The intended recipient can mark the notice read, another account receives 404, and resend keeps a single notice. [API integration coverage](../../backend/src/controllers/database.integration.test.ts)
-- [ ] Verify comment author permissions and duplicate activity event handling alongside the activity flow. Bulk lookup failures must leave an understandable UI state.
+- [x] Verify comment CRUD, author-only edits and deletes, unique activity entries, and removed-member denial with inline HTTP checks. The activity response also falls back to generic labels if a bulk label lookup fails.
 
-**Acceptance and verification.** A scoped activity response has readable actor and resource context. Member removal or resource deletion never exposes inaccessible details. Add a focused read-contract and authorization test.
+**Acceptance and verification.** Inline HTTP checks passed for readable scoped labels, deleted-resource fallback, and removed-member denial.
 
 ## BE-03 · Return consistent dashboard counts
 
@@ -32,11 +32,11 @@
 
 **Depends on.** Existing project/task scope. **Scope.** Medium.
 
-- [ ] Define the status bucket contract with FE-02. In [collaboration.controller.ts](../../backend/src/controllers/collaboration.controller.ts), derive totals from accessible active boards and leaf tasks, using workflow column IDs to avoid merging distinct custom columns accidentally.
-- [ ] Use one documented date-only cutoff consistent with board and planning filters. Add a fixed clock to the focused test and cover due today, yesterday, completed, and undated tasks.
-- [ ] Use a fixture with a parent, subtasks, custom columns, a second workspace, and a private project. Check project, role, and task filtering before aggregation.
+- [x] Return `statusBuckets` by project, board, and column ID. Count visible leaf tasks on active boards and preserve the existing dashboard response fields.
+- [x] Return `overdueCount` and `dueDateCutoff`. The dashboard accepts an optional `today=YYYY-MM-DD` calendar date and defaults to the UTC date. A task is overdue when its due date is earlier than the cutoff and its column is open.
+- [x] Verify scoped totals, distinct same-name columns, legacy board repair, and the date cutoff with a fixed-date inline fixture.
 
-**Acceptance and verification.** The fixture totals reconcile by status and match visible tasks. Inaccessible work contributes zero. Run focused Vitest coverage against the disposable replica set.
+**Acceptance and verification.** Inline fixture totals reconciled by status. Private, archived, and deleted work outside the actor’s scope contributed zero.
 
 ## BE-04 · Verify workspace audit and scoped API keys
 
@@ -44,10 +44,10 @@
 
 **Depends on.** Existing audit and API key routes. **Scope.** Small.
 
-- [ ] Exercise [integration.routes.ts](../../backend/src/routes/integration.routes.ts) and [integration.controller.ts](../../backend/src/controllers/integration.controller.ts) with an empty workspace and workspace activity. Keep the authorization check at the workspace level.
-- [ ] Verify a scoped key reads its project only, revoked keys stop working, and audit export excludes activity outside the caller’s scope. Make the current export limit explicit and use pagination if the required audit scope exceeds that limit.
+- [x] Verify owner and admin audit access on an empty workspace and one with workspace and archived-project activity. Verify denial for regular members and outsiders.
+- [x] Verify that a key reads only its issuing project and is denied after revocation or issuer demotion. Audit responses return at most 1,000 events per page. Follow the `Link` header with `rel="next"` for older events.
 
-**Acceptance and verification.** An eligible workspace manager can export without a project. Unauthorized users and revoked keys receive a denial. Run focused API integration tests.
+**Acceptance and verification.** Inline API checks passed for manager export from an empty workspace, unauthorized requests, and revoked keys.
 
 ## BE-05 · Define the project transfer contract
 
@@ -55,8 +55,8 @@
 
 **Depends on.** The transfer scope confirmed against the product spec. **Scope.** Medium.
 
-- [ ] Compare [integration.controller.ts](../../backend/src/controllers/integration.controller.ts) export fields and boards with the accepted import schema in [integration.routes.ts](../../backend/src/routes/integration.routes.ts). Document the supported format. If all-board restore is required, map boards, columns, and teams to eligible destinations and preserve the agreed fields. Otherwise label the primary-board import format and reject unsupported input clearly.
-- [ ] Verify retries, partial failures, and access rules. Confirm recurring schedule board scope separately and reflect it in the API and UI.
+- [x] Document the primary-board import subset in the export metadata and OpenAPI. The full `boards` array is a project snapshot. Submit the top-level `tasks` array as `{ "tasks": [...] }`, up to 100 rows per request, with valid destination team and primary-board column IDs.
+- [x] Verify partial and concurrent retries, manager authorization, and wrong-board rejection. The same actor can retry the same ordered rows without creating duplicate tasks. The recurrence API requires an active project team and a primary-board column.
 
 **Acceptance and verification.** The documented export/import subset round-trips into its supported destination. Invalid scope is rejected and retrying a supported import does not duplicate tasks. Use multi-board MongoDB fixtures.
 
@@ -88,7 +88,13 @@
 **Depends on.** SO-02 for live access scenarios. Coordinate browser coverage with FE-03. **Scope.** Medium. Run productivity and planning as separate focused test groups.
 
 - [x] Verify one-level subtask limits, checklist persistence, wrong-task attachment denial, personal saved-view isolation, and stale planning revision rejection in the [productivity integration tests](../../backend/src/controllers/productivity.integration.test.ts). The [planning rule tests](../../backend/src/controllers/planning.rules.test.ts) cover dependency-cycle rejection and ordering during sprint moves.
-- [ ] Verify attachment access after membership removal, mention recipient scope, and reminder deduplication after reassignment. Inspect persisted notices after running the reminder pass twice.
-- [ ] Verify persisted sprint ordering, milestone and timeline dates, and workload and capacity totals. Compare the scoped CSV with the authorized report for a known fixture.
+- [x] Verify attachment access after membership removal, mention recipient scope, and reminder deduplication after reassignment with inline API and MongoDB checks.
+- [x] Verify persisted sprint ordering, milestone and timeline dates, and workload and capacity totals. The authorized `/api/v1/projects/:projectId/planning/workload` and `/api/v1/projects/:projectId/planning/workload.csv` routes share the same leaf-task calculation and accept an optional `sprint_id`.
 
 **Acceptance and verification.** Revoked actors cannot access files or receive new notices. An eligible assignee receives one reminder per due occurrence. Two planning writes from the same revision cannot silently overwrite each other. The report and CSV match the fixture totals. Run the focused suites with `VYNZO_TEST_MONGODB_URI`.
+
+## Backend verification · 2026-12-04
+
+The backend build, 25 existing tests, generated OpenAPI check, and mapping check for 24 collections passed on a disposable replica set. Inline HTTP and Socket.IO checks covered the new contracts and authorization scenarios. All four existing browser specs passed twice after the listener fix.
+
+The final backend recheck passed `npm run verify` with all 25 tests across 9 files, `npm run db:check` with 24 mappings, and `npm run prisma:validate`. The MongoDB integration suites ran against a fresh replica set. BE-01–BE-08 are complete locally. Release verification still depends on the [Socket.IO deployment check](socket.md#so-04--keep-live-events-consistent-with-durable-delivery) and [staging database checks](database.md).

@@ -7,7 +7,8 @@ const start = async (): Promise<void> => {
   const env = getEnv();
   await connectDB();
   const app = await buildApp({ startWorkers: true });
-  await app.listen({ port: env.PORT });
+  // Socket.IO attaches to the primary HTTP server, so bind a single address.
+  await app.listen({ port: env.PORT, host: env.API_BIND_ADDRESS });
   logger.info({ port: env.PORT }, "Server listening");
 };
 

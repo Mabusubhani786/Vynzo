@@ -6,7 +6,9 @@ import { recurrenceTaskId, validateWebhookUrl, webhookOrigins } from "./integrat
 import { getEnv } from "@/config/env.ts";
 import { ProjectEventOutbox, ProjectKey, ProjectWebhook, TaskRecurrence, WebhookDelivery } from "@/schemas/collections/integration.schema.ts";
 import { ProjectActivity } from "@/schemas/collections/collaboration.schema.ts";
+import { Project } from "@/schemas/collections/project.schema.ts";
 import { User } from "@/schemas/collections/user.schema.ts";
+import { WorkspaceMembership } from "@/schemas/collections/workspace_membership.schema.ts";
 import type { Actor } from "@/schemas/types/user.types.ts";
 import { hashToken } from "@/shared/auth/token.ts";
 import { AppError } from "@/shared/errors/index.ts";
@@ -22,6 +24,14 @@ interface ImportTask {
 const day = 86_400_000;
 const configuredOrigins = () => getEnv().WEBHOOK_ALLOWED_ORIGINS;
 const missing = () => new AppError(404, "not_found", "Integration not found");
+const invalidKey = () => new AppError(401, "unauthorized", "Invalid API key");
+export const auditPageLimit = 1000;
+export const importTaskLimit = 100;
+
+interface AuditCursor {
+  occurredAt: Date;
+  id: mongoose.Types.ObjectId;
+}
 
 function encryptionKey() {
   return createHash("sha256").update("vynzo:webhooks:").update(getEnv().JWT_SECRET).digest();
@@ -50,19 +60,14 @@ async function exportProject(actor: Actor, projectId: string) {
   return { project: { project_id: project.project_id, name: project.name }, boards: [primary, ...additional].map(({ board, columns, tasks }) =>
     ({ board, columns, tasks: tasks.map(({ task_id, title, description, team_id, column_id, priority, due_date }) =>
       ({ task_id, title, description, team_id, column_id, priority, due_date })) })),
-    tasks: primary.tasks.map(({ title, team_id, column_id, description }) => ({ title, team_id, column_id, description })) };
-}
-
-async function getOrCreateTask(actor: Actor, projectId: string, row: ImportTask, id: string) {
-  const existing = await domainController.findTask(id);
-  if (existing) return existing;
-  try {
-    return await domainController.createTask(actor, projectId, row, id);
-  } catch (error) {
-    const concurrent = await domainController.findTask(id);
-    if (concurrent) return concurrent;
-    throw error;
-  }
+    transfer: {
+      scope: "primary_board_top_level_tasks",
+      destination: "existing_project_with_matching_team_and_column_ids",
+      max_tasks_per_request: importTaskLimit,
+    },
+    tasks: primary.tasks.filter((task) => !task.parent_task_id)
+      .map(({ title, team_id, column_id, description }) => ({ title, team_id, column_id, description })),
+  };
 }
 
 export const integrations = {
@@ -87,9 +92,14 @@ export const integrations = {
   async publicExport(token: string) {
     const key = await ProjectKey.findOne({ token_hash: hashToken(token) }).lean().exec();
     const creator = key && await User.findOne({ user_id: key.created_by, is_active: { $ne: false } }).select("user_id").lean().exec();
-    if (!key || !creator) throw new AppError(401, "unauthorized", "Invalid API key");
-    await domainController.requireProjectManager(key.project_id, creator.user_id);
-    return exportProject({ user_id: creator.user_id, email: "" }, key.project_id);
+    if (!key || !creator) throw invalidKey();
+    try {
+      await domainController.requireProjectManager(key.project_id, creator.user_id);
+      return await exportProject({ user_id: creator.user_id, email: "" }, key.project_id);
+    } catch (error) {
+      if (error instanceof AppError && [403, 404].includes(error.statusCode)) throw invalidKey();
+      throw error;
+    }
   },
 
   async createHook(actor: Actor, projectId: string, input: string) {
@@ -102,10 +112,10 @@ export const integrations = {
   },
 
   async createRecurrence(actor: Actor, projectId: string, input: ImportTask & { interval_days: number; next_run_at: string }) {
-    const project = await domainController.requireProjectManager(projectId, actor.user_id);
+    await domainController.requireProjectManager(projectId, actor.user_id);
     const board = await domainController.getBoard(actor, projectId);
-    if (!board.columns.some((column) => column.column_id === input.column_id) || !project.team_ids.includes(input.team_id)) {
-      throw new AppError(422, "validation_error", "Select a column and active team on this project");
+    if (!board.columns.some((column) => column.column_id === input.column_id) || !board.teams.some((team) => team.team_id === input.team_id)) {
+      throw new AppError(422, "validation_error", "Select a primary-board column and an active project team");
     }
     const starts = new Date(input.next_run_at);
     if (starts <= new Date()) throw new AppError(422, "validation_error", "First run must be in the future");
@@ -131,26 +141,45 @@ export const integrations = {
     const columnIds = new Set(columns.map((column) => column.column_id));
     const teamIds = new Set(teams.map((team) => team.team_id));
     for (const row of rows) {
-      if (!columnIds.has(row.column_id) || !teamIds.has(row.team_id)) throw new AppError(422, "validation_error", "Each task requires a column and an active project team");
+      if (!columnIds.has(row.column_id) || !teamIds.has(row.team_id)) {
+        throw new AppError(422, "validation_error", "Each task requires a primary-board column and an active project team");
+      }
     }
     const digest = createHash("sha256").update(JSON.stringify([projectId, actor.user_id, rows])).digest("hex");
     const results = [];
     for (const [index, row] of rows.entries()) {
       const taskId = createHash("sha256").update(digest).update(String(index)).digest("hex").slice(0, 32);
-      results.push(await getOrCreateTask(actor, projectId, row, taskId));
+      results.push(await domainController.createTask(actor, projectId, row, taskId, async (session) => {
+        await domainController.requireProjectManager(projectId, actor.user_id, session);
+      }));
     }
     return results;
   },
 
-  async audit(actor: Actor, workspaceId: string) {
+  async audit(actor: Actor, workspaceId: string, limit: number, cursor?: AuditCursor) {
     const workspace = await workspaceController.getWorkspace(actor, workspaceId);
-    const members = await workspaceController.listMembers(actor, workspaceId);
-    if (workspace.owner_user_id !== actor.user_id && !members.some((member) => member.user_id === actor.user_id && member.role_code === "ADMIN")) {
+    if (workspace.owner_user_id !== actor.user_id && !await WorkspaceMembership.exists({
+      workspace_id: workspaceId, user_id: actor.user_id, status: "active", role_code: "ADMIN",
+    })) {
       throw new AppError(403, "forbidden", "Workspace manager required");
     }
-    const projects = await domainController.listProjects(actor, workspaceId);
-    return ProjectActivity.find({ $or: [{ workspace_id: workspaceId }, { project_id: { $in: projects.map((project) => project.project_id) } }] })
-      .select("event_id project_id type actor_id resource_id occurred_at -_id").sort({ occurred_at: -1 }).limit(1000).lean().exec();
+    // Include legacy project-only events, including events on archived projects.
+    const projectIds = await Project.distinct("project_id", { app_name: "vynzo", workspace_id: workspaceId }).exec();
+    const scope = { $or: [{ workspace_id: workspaceId }, { workspace_id: null, project_id: { $in: projectIds } }] };
+    const before = cursor ? { $or: [
+      { occurred_at: { $lt: cursor.occurredAt } },
+      { occurred_at: cursor.occurredAt, _id: { $lt: cursor.id } },
+    ] } : null;
+    const rows = await ProjectActivity.find(before ? { $and: [scope, before] } : scope)
+      .select("event_id project_id type actor_id resource_id occurred_at").sort({ occurred_at: -1, _id: -1 })
+      .limit(limit + 1).lean().exec();
+    const last = rows.length > limit ? rows[limit - 1] : undefined;
+    return {
+      rows: rows.slice(0, limit).map(({ event_id, project_id, type, actor_id, resource_id, occurred_at }) => ({
+        event_id, project_id: project_id ?? undefined, type, actor_id, resource_id, occurred_at: occurred_at.toISOString(),
+      })),
+      next: last ? `${last.occurred_at.getTime()}:${last._id}` : undefined,
+    };
   },
 };
 

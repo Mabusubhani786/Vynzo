@@ -23,6 +23,7 @@ interface Props {
   onChange: () => Promise<unknown> | unknown;
   onOpenTask?: (taskId: string, boardId?: string) => void;
   canManage?: boolean;
+  revision?: number;
 }
 
 const priorities = ["low", "medium", "high", "critical"] as const;
@@ -46,7 +47,7 @@ export function ProductivityPanel(props: Props) {
   return <ProjectProductivity key={props.projectId} {...props} />;
 }
 
-function ProjectProductivity({ projectId, tasks, teams, columns, onOpenTask, canManage = false }: Props) {
+function ProjectProductivity({ projectId, tasks, teams, columns, onOpenTask, canManage = false, revision = 0 }: Props) {
   const id = useId();
   const [filters, setFilters] = useState<WorkFilters>({});
   const [views, setViews] = useState<SavedView[] | null>(null);
@@ -86,7 +87,7 @@ function ProjectProductivity({ projectId, tasks, teams, columns, onOpenTask, can
       (cause: unknown) => { if (current) setError(cause instanceof Error ? cause.message : "Unable to load project work."); },
     );
     return () => { current = false; };
-  }, [projectId, retry, versionKey]);
+  }, [projectId, retry, versionKey, revision]);
 
   function updateFilter<K extends keyof WorkFilters>(key: K, value: WorkFilters[K]) {
     setFilters((current) => {
@@ -230,7 +231,7 @@ function ProjectProductivity({ projectId, tasks, teams, columns, onOpenTask, can
         <TabsContent value="calendar" className="pt-2"><ProjectCalendar tasks={filtered} onOpenTask={onOpenTask} /></TabsContent>
         <TabsContent value="planning" className="pt-2">
           <ProjectPlanningPanel projectId={projectId} teams={teams} canManage={canManage} onOpenTask={onOpenTask}
-            versionKey={versionKey} />
+            versionKey={versionKey} revision={revision} />
         </TabsContent>
       </Tabs>
     </section>

@@ -17,6 +17,7 @@ interface Props {
   projectId: string;
   teams: readonly ProductivityTeam[];
   versionKey: string;
+  revision?: number;
   canManage: boolean;
   onOpenTask: ((taskId: string, boardId?: string) => void) | undefined;
 }
@@ -29,7 +30,7 @@ export interface PlanningControls {
   onOpenTask?: ((taskId: string, boardId?: string) => void) | undefined;
 }
 
-export function ProjectPlanningPanel({ projectId, teams, versionKey, canManage, onOpenTask }: Props) {
+export function ProjectPlanningPanel({ projectId, teams, versionKey, revision = 0, canManage, onOpenTask }: Props) {
   const [snapshot, setSnapshot] = useState<PlanningSnapshot | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -47,7 +48,7 @@ export function ProjectPlanningPanel({ projectId, teams, versionKey, canManage, 
       (cause: unknown) => { if (current) setError(cause instanceof Error ? cause.message : "Unable to load planning."); },
     );
     return () => { current = false; };
-  }, [projectId, retry, versionKey]);
+  }, [projectId, retry, versionKey, revision]);
 
   async function submit(change: PlanningChange) {
     if (!snapshot || busy) return;

@@ -4,7 +4,7 @@
 
 The [flow map](../docs/FLOW_SPRINT_IMPLEMENTATION_PLAN.md) and [E2E specification](../docs/E2E_FLOWS.md) define the product scope. Rechecked against `0b44063` on 2026-12-03. The React frontend and Fastify API cover the core board journey and expose collaboration, productivity, planning, and integration features. Mongoose runs the API. Prisma 6 maintains the MongoDB schema mirror.
 
-E01–E04 are closed. DB-01 through DB-04 are implemented and verified locally, and the invitation resend OpenAPI contract is current. The latest local verification passed all 25 backend tests and all four browser journeys on a fresh MongoDB replica set. The [database reference](../docs/DATABASE.md) documents all 24 collections, connection setup, and end-to-end data flows. The [database module](modules/database.md) records completed checks and pending deployment work. E05–E12 retain their remaining acceptance work in the [to-do list](todo.md).
+E01–E11 and the local portion of E12 are complete. DB-01 through DB-04 and BE-01 through BE-08 are verified locally. The December 4 backend rehearsal passed 25 tests, OpenAPI and Prisma checks, and local proxy routing for REST and Socket.IO. The earlier browser verification remains recorded in the [to-do list](todo.md). E12 release sign-off remains open for [staging database checks](modules/database.md#deployment-checks-still-open) and [deployed ingress verification](modules/socket.md#so-04--keep-live-events-consistent-with-durable-delivery).
 
 ## Module guides
 
@@ -15,23 +15,23 @@ E01–E04 are closed. DB-01 through DB-04 are implemented and verified locally, 
 | [Database](modules/database.md) | MongoDB replica set, Mongoose, Prisma 6 | Persistent models, atomic writes, indexes, backward compatibility, and legacy-data rehearsal |
 | [Socket.IO](modules/socket.md) | Socket.IO on Fastify, socket.io-client in React | Connection lifecycle, project rooms, event delivery, and realtime refresh |
 
-Keep E05–E12 in the [end-to-end checklist](todo.md). Check off implementation subtasks in their module guide, then check off the parent flow when its frontend, API, persistence, and realtime checks pass.
+Keep E06–E12 in the [end-to-end checklist](todo.md). Check off implementation subtasks in their module guide, then check off the parent flow when its frontend, API, persistence, and realtime checks pass.
 
 ## Delivery order
 
 | Gate | Flow | Required evidence | Tasks |
 |---|---|---|---|
 | Browser baseline | Signup, invite, inbox, board, productivity, and extensions | Preserve the four passing browser journeys and the completed account and task lifecycle checks. | E01–E04 closed |
-| Core release | Sign in and resume → invite → project and team → task → move → realtime → revoke | Verify two-session reconnect, token expiry, failed writes, role changes, and revocation. | E05 |
+| Core release | Sign in and resume → invite → project and team → task → move → realtime → revoke | Preserve the verified reconnect, token expiry, failed-write, role-change, and revocation behavior. | E05 closed |
 | Collaboration and productivity | Discuss work → receive notifications → find work → complete subtasks and checklist items | Verify scoped notifications and search, leaf-task progress, attachment access, signed-in navigation, and stable state on reload. | E06–E08 |
 | Planning and extensions | Plan sprints → schedule work → use custom boards, roles, and external integrations | Reconcile persisted planning and reporting. Verify custom roles, the API key lifecycle, import retry behavior, signed webhooks, recurring occurrences, and audit scope. | E09–E11 |
 | Final release | Run the whole suite on a clean test database, then rehearse with legacy fixtures | Capture passing build, lint, test, browser, and schema checks, plus evidence of a safe retry for legacy board repair. | E12 |
 
 1. Database first is complete. DB-01 added the typed inbox, DB-02 added the transactional outbox, DB-03 made recurrence generation and cancellation atomic, and DB-04 rehearsed legacy repairs and session cleanup.
-2. Finish SO-01 and SO-02 for E05. Verify token expiry, reconnect, failed writes, and role revocation in two sessions.
-3. Finish BE-02 and the contextual activity work in FE-01. Verify dashboard and search totals through BE-03 and FE-02.
-4. Connect SO-03 and FE-03, then verify productivity and planning with BE-08. Complete the audit and transfer work in BE-04, BE-05, and FE-04.
-5. Confirm the deployment topology in SO-04 and run the remaining release checks. Record evidence in E12.
+2. Backend implementation and local verification cover BE-01–BE-08 and the Socket.IO server. The API binds to one IP through `API_BIND_ADDRESS` so Engine.IO polling and REST share one listener. Browser recovery and project switching passed under SO-02.
+3. FE-01 through FE-04 are implemented. The recorded browser checks cover contextual activity, dashboard counts, cross-board and planning refresh, and workspace audit export.
+4. Confirm the target API replica count and bind address in SO-04. Verify the API and Socket.IO through the deployed ingress. For multiple API instances, add a shared adapter and polling affinity, then verify that a client on one instance receives a committed update from another.
+5. Rehearse legacy board repair and inventory legacy session fields on the staging replica set. Record the staging database and ingress results before closing E12.
 
 ## Implementation decisions
 

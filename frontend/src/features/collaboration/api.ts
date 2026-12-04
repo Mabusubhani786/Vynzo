@@ -15,6 +15,8 @@ export interface Activity {
   type: string;
   occurred_at: string;
   project_id?: string;
+  actor_name?: string;
+  resource?: { kind: string; label: string; available: boolean };
 }
 
 export type Notification = {
@@ -39,6 +41,16 @@ export interface Dashboard {
   projects: { project_id: string; workspace_id: string; name: string; total: number; completed: number }[];
   taskCount: number;
   completedCount: number;
+  overdueCount: number;
+  dueDateCutoff: string;
+  statusBuckets: {
+    project_id: string;
+    board_id: string;
+    column_id: string;
+    name: string;
+    completed: boolean;
+    count: number;
+  }[];
   activity: Activity[];
   myTasks: SummaryTask[];
   overdueTasks: SummaryTask[];

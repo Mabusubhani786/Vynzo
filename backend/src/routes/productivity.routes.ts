@@ -3,7 +3,7 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import domainController from "@/controllers/domain.controller.ts";
 import identityController from "@/controllers/identity.controller.ts";
-import { getProjectPlanning, updateProjectPlanning } from "@/controllers/planning.controller.ts";
+import { formatProjectWorkloadCsv, getProjectPlanning, getProjectWorkload, updateProjectPlanning } from "@/controllers/planning.controller.ts";
 import { planSchema, planningUpdate } from "@/controllers/planning.contract.ts";
 import {
   productivityController,
@@ -22,6 +22,20 @@ const taskParam = z.object({ taskId: id });
 const itemParams = taskParam.extend({ itemId: id });
 const attachmentParams = taskParam.extend({ attachmentId: id });
 const projectParam = z.object({ projectId: id });
+const workloadQuery = z.strictObject({ sprint_id: id.optional() });
+const workloadReport = z.object({
+  revision: z.number().int().nonnegative(),
+  sprint_id: id.nullable(),
+  rows: z.array(z.object({
+    team_id: id,
+    name: z.string(),
+    total: z.number().int().nonnegative(),
+    completed: z.number().int().nonnegative(),
+    open_hours: z.number().int().nonnegative(),
+    unestimated: z.number().int().nonnegative(),
+    capacity_hours: z.number().int().nonnegative().nullable(),
+  })),
+});
 const viewParams = projectParam.extend({ viewId: id });
 const errors = errorResponses(400, 401, 403, 404, 409, 413, 422, 429, 500);
 const task = z.any();
@@ -85,6 +99,36 @@ export function registerProductivityRoutes(app: FastifyInstance): void {
       })), ...errors },
     },
   }, async (request) => ok(await getProjectPlanning(actorOf(request), request.params.projectId)));
+
+  server.get("/api/v1/projects/:projectId/planning/workload", {
+    preHandler,
+    schema: {
+      tags, params: projectParam, querystring: workloadQuery,
+      response: { 200: successSchema(workloadReport), ...errors },
+    },
+  }, async (request) => ok(await getProjectWorkload(
+    actorOf(request), request.params.projectId, request.query.sprint_id,
+  )));
+
+  server.get("/api/v1/projects/:projectId/planning/workload.csv", {
+    preHandler,
+    schema: {
+      tags, params: projectParam, querystring: workloadQuery,
+      response: {
+        200: {
+          description: "Project workload report in CSV format",
+          content: { "text/csv": { schema: z.string() } },
+        },
+        ...errors,
+      },
+    },
+  }, async (request, reply) => {
+    const report = await getProjectWorkload(actorOf(request), request.params.projectId, request.query.sprint_id);
+    return reply.type("text/csv; charset=utf-8")
+      .header("Content-Disposition", 'attachment; filename="project-workload.csv"')
+      .header("Cache-Control", "private, no-store")
+      .send(formatProjectWorkloadCsv(report));
+  });
 
   server.patch("/api/v1/projects/:projectId/planning", {
     preHandler,

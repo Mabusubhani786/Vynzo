@@ -17,6 +17,7 @@ import { hashToken } from "@/shared/auth/token.ts";
 import { sendInvitationEmail } from "@/shared/email/invitation.email.ts";
 import { AppError } from "@/shared/errors/index.ts";
 import { recordWorkspaceActivity } from "@/shared/utils/workspace-activity.ts";
+import { publishWorkspaceAccessChange } from "@/shared/realtime/project-events.ts";
 import identityController from "./identity.controller.ts";
 import invitationController from "./invitation.controller.ts";
 import roleController from "./role.controller.ts";
@@ -288,6 +289,7 @@ class WorkspaceController extends RestController<
         await Workspace.updateOne({ workspace_id: workspaceId, total_members: { $gt: 0 } }, { $inc: { total_members: -1 } }, { session });
       }
     });
+    publishWorkspaceAccessChange({ workspaceId, userId, removed: !role });
     recordWorkspaceActivity(workspaceId, actor.user_id, role ? "member.role_changed" : "member.removed", userId);
   }
 

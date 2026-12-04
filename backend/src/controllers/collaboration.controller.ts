@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import domainController from "./domain.controller.ts";
 import workspaceController from "./workspace.controller.ts";
+import { describeActivity, fallbackActivity, findActivity } from "./collaboration.activity.ts";
 import { notifyProjectMentions } from "./productivity.notifications.ts";
 import { TaskComment, ProjectActivity, UserNotification } from "@/schemas/collections/collaboration.schema.ts";
 import { Task } from "@/schemas/collections/task.schema.ts";
@@ -52,10 +53,6 @@ export async function notifyUser(input: Notice): Promise<void> {
 export function installCollaborationEvents() {
   return onProjectChange((event) => {
     void (async () => {
-      await ProjectActivity.updateOne({ event_id: event.eventId }, { $setOnInsert: {
-        project_id: event.projectId, actor_id: event.actorId, type: event.type,
-        resource_id: event.resourceId, occurred_at: new Date(event.occurredAt),
-      } }, { upsert: true }).exec();
       if (event.type !== "task.created" && event.type !== "task.updated" && event.type !== "task.moved") return;
       const task = await activeTask(event.resourceId);
       if (task.description && (event.type === "task.created" || event.type === "task.updated")) {
@@ -71,7 +68,7 @@ export function installCollaborationEvents() {
           eventId: event.eventId,
         });
       }
-    })().catch((error: unknown) => logger.error({ err: error, eventId: event.eventId }, "Unable to record project event"));
+    })().catch((error: unknown) => logger.error({ err: error, eventId: event.eventId }, "Unable to notify project members"));
   });
 }
 
@@ -124,9 +121,20 @@ export const collaboration = {
   },
 
   async activity(actor: Actor, projectId: string, before?: string) {
-    await domainController.getProject(actor, projectId);
-    return ProjectActivity.find({ project_id: projectId, ...(before && { _id: { $lt: new mongoose.Types.ObjectId(before) } }) })
-      .sort({ _id: -1 }).limit(50).lean().exec();
+    const access = await domainController.getProject(actor, projectId);
+    const [project, rows] = await Promise.all([
+      Project.findOne({ app_name: access.app_name, workspace_id: access.workspace_id, project_id: projectId, status: "active" })
+        .lean().exec(),
+      findActivity(projectId, before ? new mongoose.Types.ObjectId(before) : undefined),
+    ]);
+    if (!project) throw new AppError(404, "not_found", "Project not found");
+    if (!rows.length) return [];
+    try {
+      return await describeActivity(project, rows);
+    } catch {
+      logger.warn({ projectId }, "Unable to resolve activity labels");
+      return fallbackActivity(rows);
+    }
   },
 
   async notifications(actor: Actor) {
@@ -190,38 +198,65 @@ export const collaboration = {
     return null;
   },
 
-  async dashboard(actor: Actor) {
+  async dashboard(actor: Actor, now = new Date()) {
     const workspaces = await workspaceController.listWorkspaces(actor);
     const projects = (await Promise.all(workspaces.filter((workspace) => workspace.status === "active")
       .map((workspace) => domainController.listProjects(actor, workspace.workspace_id)))).flat();
     const projectIds = projects.map((project) => project.project_id);
-    const [tasks, workflows, activity] = await Promise.all([
-      Task.find({ project_id: { $in: projectIds }, deleted_at: null, status: "active" })
+    const workflows = await Project.find({ app_name: "vynzo", project_id: { $in: projectIds }, status: "active" })
+      .select("project_id primary_board_id primary_columns additional_boards").lean().exec();
+    const repairedBoards = new Map(await Promise.all(workflows
+      .filter((project) => !project.primary_board_id || !project.primary_columns?.length)
+      .map(async ({ project_id }) => [project_id, await domainController.getBoard(actor, project_id)] as const)));
+    const [tasks, activity] = await Promise.all([
+      Task.find({ app_name: "vynzo", project_id: { $in: projectIds }, deleted_at: null, status: "active" })
         .select("task_id project_id board_id title column_id team_id assignee_id due_date updated_date parent_task_id")
         .sort({ updated_date: -1 }).lean().exec(),
-      Project.find({ project_id: { $in: projectIds } }).select("project_id primary_columns additional_boards").lean().exec(),
       ProjectActivity.find({ project_id: { $in: projectIds } }).sort({ _id: -1 }).limit(10).lean().exec(),
     ]);
-    const parentIds = new Set(tasks.flatMap((task) => task.parent_task_id ? [task.parent_task_id] : []));
-    const leafTasks = tasks.filter((task) => !parentIds.has(task.task_id));
-    const columnsByProject = new Map(workflows.map((project) => [
-      project.project_id,
-      new Map([...(project.primary_columns ?? []), ...(project.additional_boards ?? []).flatMap((board) => board.columns)]
-        .map((column) => [column.column_id, Boolean(column.is_done)])),
-    ]));
-    const progress = new Map(projectIds.map((id) => [id, { total: 0, completed: 0 }]));
-    const done = (task: (typeof tasks)[number]) => columnsByProject.get(task.project_id)?.get(task.column_id) === true;
-    for (const task of leafTasks) {
-      const summary = progress.get(task.project_id);
-      if (!summary) continue;
+    const statusBuckets = workflows.flatMap((project) => {
+      const repaired = repairedBoards.get(project.project_id);
+      const boards = [
+        { board_id: repaired?.board.board_id ?? project.primary_board_id!, columns: repaired?.columns ?? project.primary_columns! },
+        ...(project.additional_boards ?? []).filter((board) => !board.archived),
+      ];
+      return boards.flatMap((board) => board.columns.map((column) => ({
+        project_id: project.project_id, board_id: board.board_id, column_id: column.column_id,
+        name: column.name, completed: Boolean(column.is_done), count: 0,
+      })));
+    });
+    const bucketKey = (entry: { project_id: string; board_id: string; column_id: string }) =>
+      JSON.stringify([entry.project_id, entry.board_id, entry.column_id]);
+    const buckets = new Map(statusBuckets.map((bucket) => [bucketKey(bucket), bucket]));
+    const visibleTasks = tasks.flatMap((task) => {
+      const bucket = buckets.get(bucketKey(task));
+      return bucket ? [{ task, bucket }] : [];
+    });
+    const parentIds = new Set(visibleTasks.flatMap(({ task }) => task.parent_task_id ? [task.parent_task_id] : []));
+    const leafTasks = visibleTasks.filter(({ task }) => !parentIds.has(task.task_id));
+    const progress = new Map(projectIds.map((id) => [id, { total: 0, completed: 0, overdueCount: 0 }]));
+    const dueDateCutoff = now.toISOString().slice(0, 10);
+    const overdueTasks: typeof tasks = [];
+    let completedCount = 0;
+    for (const { task, bucket } of leafTasks) {
+      const summary = progress.get(task.project_id)!;
+      bucket.count += 1;
       summary.total += 1;
-      if (done(task)) summary.completed += 1;
+      if (bucket.completed) {
+        summary.completed += 1;
+        completedCount += 1;
+      } else if (task.due_date && task.due_date.toISOString().slice(0, 10) < dueDateCutoff) {
+        summary.overdueCount += 1;
+        overdueTasks.push(task);
+      }
     }
-    const now = new Date();
-    return { workspaces, projects: projects.map((project) => ({ ...project, ...progress.get(project.project_id) })),
-      taskCount: leafTasks.length, completedCount: leafTasks.filter(done).length, activity,
-      myTasks: leafTasks.filter((task) => task.assignee_id === actor.user_id).slice(0, 20),
-      overdueTasks: leafTasks.filter((task) => !done(task) && task.due_date && task.due_date < now).slice(0, 20),
-      recentTasks: tasks.slice(0, 20) };
+    return { workspaces, projects: projects.map((project) => {
+      const repaired = repairedBoards.get(project.project_id);
+      return { ...project, ...(repaired && { primary_board_id: repaired.board.board_id }), ...progress.get(project.project_id) };
+    }),
+      taskCount: leafTasks.length, completedCount, overdueCount: overdueTasks.length, dueDateCutoff, statusBuckets, activity,
+      myTasks: leafTasks.filter(({ task }) => task.assignee_id === actor.user_id).slice(0, 20).map(({ task }) => task),
+      overdueTasks: overdueTasks.slice(0, 20),
+      recentTasks: visibleTasks.slice(0, 20).map(({ task }) => task) };
   },
 };

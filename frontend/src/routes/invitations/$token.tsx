@@ -36,6 +36,7 @@ function RouteComponent() {
   const { refresh } = useWorkspaces();
   const returnTo = `/invitations/${encodeURIComponent(token)}`;
   const [preview, setPreview] = useState<InvitationPreview | null>(null);
+  const [validating, setValidating] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [firstName, setFirstName] = useState("");
@@ -52,7 +53,8 @@ function RouteComponent() {
         setFirstName(result.first_name);
         setLastName(result.last_name);
       })
-      .catch((cause) => setError(messageFor(cause)));
+      .catch((cause) => setError(messageFor(cause)))
+      .finally(() => setValidating(false));
   }, [token]);
 
   const activate = async (event: FormEvent<HTMLFormElement>) => {
@@ -100,6 +102,9 @@ function RouteComponent() {
     <div className="flex min-h-svh items-center justify-center bg-background p-4 sm:p-6">
       <Card className="w-full max-w-md p-6">
         <h1 className="sr-only">Workspace invitation</h1>
+        {validating && !preview && !error ? (
+          <p role="status" className="text-sm text-muted-foreground">Checking invitation…</p>
+        ) : null}
         {preview ? (
           <div className="flex flex-col gap-4">
             <p className="text-sm">

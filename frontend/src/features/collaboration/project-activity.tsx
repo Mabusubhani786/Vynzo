@@ -24,7 +24,10 @@ export function ProjectActivity({ projectId, revision }: { projectId: string; re
       {items?.length === 0 && <p className="pt-2 text-sm text-muted-foreground">No activity yet.</p>}
       <ul className="flex flex-col gap-2 pt-2">
         {items?.map((item) => <li key={item.event_id} className="flex justify-between gap-2 text-sm capitalize">
-          {item.type.replaceAll(".", " ")} <time className="text-muted-foreground" dateTime={item.occurred_at}>{new Date(item.occurred_at).toLocaleString()}</time>
+          <span className="min-w-0 break-words">
+            {item.actor_name ?? "Unavailable member"} · {item.type.replaceAll(".", " ")} · {item.resource?.label ?? "Unavailable resource"}
+          </span>
+          <time className="shrink-0 text-muted-foreground" dateTime={item.occurred_at}>{new Date(item.occurred_at).toLocaleString()}</time>
         </li>)}
       </ul>
       {hasMore && <Button variant="outline" onClick={async () => {

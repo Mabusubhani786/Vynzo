@@ -8,9 +8,10 @@
 
 **Depends on.** Existing invite and project flows E03–E04. **Scope.** Small investigation, then a focused fix supported by evidence. Start here.
 
-- [ ] Re-run [core.spec.ts](../../frontend/tests/e2e/core.spec.ts) with two isolated browser contexts and trace the client state through [use-board-connection.ts](../../frontend/src/features/project/use-board-connection.ts) and [socket.ts](../../backend/src/shared/realtime/socket.ts).
-- [ ] Determine whether the failure happens in transport setup, origin handling, token refresh, project authorization, room join, or refetch. Record error codes and timings while omitting credentials.
-- [ ] Capture the failing case in a regression test, then fix the layer where it fails. Confirm both clients reach Synced and the member sees the owner’s committed task.
+- [x] Reproduce the invited member's timeout with the existing browser spec and trace the transport and room authorization stages without logging credentials.
+- [x] Identify the transport failure with an inline polling check. Fastify served REST on both loopback addresses when bound to `localhost`. The secondary HTTP listener returned 404 for Engine.IO polling because Socket.IO was attached to the primary listener.
+- [x] Bind the API and Socket.IO to one address with `API_BIND_ADDRESS`, which defaults to `127.0.0.1`. A deployment can set a different IP explicitly. Join the scoped room before acknowledging a connection.
+- [x] Confirm the invited member reaches Synced and receives the owner's committed task on both repetitions of the existing browser spec. All eight browser runs passed after the listener fix.
 
 **Acceptance and verification.** The focused core Playwright spec passes repeatedly on the disposable replica set. The member receives the update without a manual reload.
 
@@ -20,9 +21,11 @@
 
 **Depends on.** SO-01. **Scope.** Medium.
 
-- [ ] Test network interruption and token expiry in independent browser sessions. On recovery, fetch authoritative board state and keep the existing bounded reconnect behavior.
-- [ ] Test invalid project joins, active role change, and member removal with a board open. Reuse the REST access policy for join and delivery checks. Verify revoked access on the next protected read and before the next event is delivered.
-- [ ] Test a failed task write. The second client should receive no success event. Verify valid updates still arrive after recovery and that switching projects does not retain the previous subscription.
+- [x] Verify backend disconnect and reconnect with independent Socket.IO clients. Expired tokens close idle sockets, refresh permits reconnection, and a scoped REST read returns work committed during the interruption.
+- [x] Verify invalid tokens, origins, and project joins, plus live role demotion and workspace removal. Join and delivery reuse REST project authorization. A removed member loses the room and receives a denial on the next REST read.
+- [x] Verify that a rejected task move emits no event. Verify committed task and planning events on the project room and confirm no delivery to another project room.
+- [x] Verify in Chrome that a network interruption triggers reconnect and an authoritative refetch, and that switching projects stops events from the previous room.
+- [x] Verify token expiry recovery in Chrome. A short-lived socket token expired, the browser refreshed its session and rejoined, and the next committed task appeared.
 
 **Acceptance and verification.** Network recovery restores the correct board. Unauthorized actors receive zero project updates after revocation. Rejected writes generate no success event. Run focused Socket.IO and browser regressions.
 
@@ -32,8 +35,8 @@
 
 **Depends on.** SO-01. Coordinate with FE-03. **Scope.** Small.
 
-- [ ] Reuse the existing project ID, event ID, event type, and version where available in [project-events.ts](../../backend/src/shared/realtime/project-events.ts). Pass the accepted change or a revision to views that need it, including planning-only changes.
-- [ ] Coalesce nearby events, ignore duplicates, and refresh through scoped APIs. On reconnect, refresh affected views even if their selected board has no changed tasks.
+- [x] Deliver off-board task changes and planning-only revisions on the project room with the existing project ID, stable event ID, event type, and version where available.
+- [x] Forward the event or revision to the affected views. The recorded E08–E09 browser checks confirmed that off-board task edits and planning-only sprint changes refresh a second session while its selected board stays unchanged. [FE-03](frontend.md#fe-03--refresh-productivity-and-planning-across-boards) · [E2E evidence](../todo.md#releases-24--feature-coverage)
 
 **Acceptance and verification.** An off-board task change and a planning-only event refresh the appropriate views. Duplicate or out-of-project events leave UI state consistent. Run the paired FE-03 browser cases.
 
@@ -44,6 +47,12 @@
 **Depends on.** DB-02, SO-02. **Scope.** Small.
 
 - [x] Use the persisted event ID when publishing the corresponding live change after commit. Verify a rolled-back write never publishes success. Keep scoped REST refetch as the recovery path for missed socket events.
-- [ ] Confirm the release topology. If multiple API instances are required, plan a shared Socket.IO adapter, sticky sessions for polling, and a two-instance delivery test before scaling.
+- [x] Verify local delivery with the current topology of one Fastify API process, one in-memory Socket.IO adapter, and MongoDB-backed webhook dispatch.
+- [x] Rehearse routing through a loopback proxy. REST health and board reads passed, Engine.IO rejected an unapproved origin, and an authenticated client upgraded from polling to WebSocket. A task created through the proxy reached the project room with the same event ID stored in MongoDB.
+- [ ] Confirm the target API replica count and `API_BIND_ADDRESS`. Verify REST and Socket.IO polling through the deployed ingress. For multiple API instances, configure a shared adapter and polling affinity, then verify that a client on one instance receives a committed update from another.
 
 **Acceptance and verification.** Live and durable consumers use the same stable event ID. Restart or a repeated live event leaves the client consistent with persisted state.
+
+## Local verification · 2026-12-04
+
+All four existing Playwright specs passed twice on a disposable MongoDB replica set. Inline browser checks verified network recovery, a scoped REST refetch for work committed offline, project switching, and delivery after socket token refresh. Separate Socket.IO clients verified join denial, role demotion, membership removal, project isolation, and silence after a rejected task move.

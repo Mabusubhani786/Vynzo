@@ -18,6 +18,8 @@
 
 The current application needs one MongoDB replica set. Setup initializes the outbox and its indexes in the same database as the rest of the application. DB-01 through DB-04 have passed on disposable replicas.
 
+The December 4 release rehearsal found one synthetic legacy session with both raw fields. The first dry run changed zero records, the guarded cleanup changed one, and the final dry run reported zero raw fields. The integration suite also verified legacy board repair and active refresh rotation.
+
 ## DB-01 · Store workspace invitation notices alongside task notices
 
 **Flow.** E06 · Persist a notification that belongs to a workspace invitation and has no task.
