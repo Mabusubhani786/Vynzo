@@ -1,19 +1,19 @@
 import type mongoose from "mongoose";
-import type { CreateSessionInput, SessionRecord } from "./user_auth_token.types.ts";
+import type { CreateSessionInput, SessionRecord } from "./member_auth_token.types.ts";
 
-export interface IUser {
+export interface IMember {
   app_name: string;
-  user_id: string;
+  member_id: string;
   workspace_id: string;
-  role_code: string;
+  role_code?: string;
   role_id: string;
-  role_name: string;
+  role_name?: string;
   name: string;
   email: string;
   first_name?: string;
   middle_name?: string;
   last_name?: string;
-  user_name?: string;
+  member_name?: string;
   /** bcrypt hash at rest; never a plain password. */
   password: string;
   avatar?: string;
@@ -24,12 +24,13 @@ export interface IUser {
   updated_by?: string;
 }
 
-export type UserDocument = mongoose.Document<unknown, object, IUser> & IUser;
+export type MemberDocument = mongoose.Document<unknown, object, IMember> & IMember;
 
-export interface PublicUser {
+export interface PublicMember {
   id: string;
-  user_id: string;
+  member_id: string;
   workspace_id: string;
+  workspace_name: string;
   role_code: string;
   role_id: string;
   role_name: string;
@@ -39,7 +40,7 @@ export interface PublicUser {
   first_name: string | undefined;
   middle_name: string | undefined;
   last_name: string | undefined;
-  user_name: string | undefined;
+  member_name: string | undefined;
   avatar: string | undefined;
   is_active: boolean;
   created_date: string | undefined;
@@ -49,37 +50,37 @@ export interface PublicUser {
   createdAt: string;
 }
 
-export interface UserRecord extends PublicUser {
+export interface MemberRecord extends Omit<PublicMember, "workspace_name"> {
   passwordHash: string;
 }
 
 export interface Actor {
-  user_id: string;
+  member_id: string;
   email: string;
   name?: string;
   role_code?: string;
 }
 
 export interface IdentityRepository {
-  findUserByEmail(email: string): Promise<UserRecord | null>;
-  findUserById(id: string): Promise<UserRecord | null>;
-  createUser(input: {
+  findMemberByEmail(email: string): Promise<MemberRecord | null>;
+  findMemberById(id: string): Promise<MemberRecord | null>;
+  createMember(input: {
     name: string;
     email: string;
     passwordHash: string;
-    user_id: string;
+    member_id: string;
     workspace_id: string;
-  }): Promise<UserRecord>;
+  }): Promise<MemberRecord>;
   createWorkspace(input: {
     app_name: string;
     workspace_id: string;
     name: string;
-    owner_user_id: string;
+    owner_member_id: string;
   }): Promise<void>;
-  updateUser(
+  updateMember(
     id: string,
     patch: { name?: string; updated_by?: string | undefined },
-  ): Promise<UserRecord | null>;
+  ): Promise<MemberRecord | null>;
   updatePasswordHash(id: string, passwordHash: string): Promise<void>;
   createSession(input: CreateSessionInput): Promise<void>;
   findSessionByTokenHash(tokenHash: string): Promise<SessionRecord | null>;
@@ -88,7 +89,7 @@ export interface IdentityRepository {
 }
 
 export interface IssuedAuth {
-  user: PublicUser;
+  member: PublicMember;
   accessToken: string;
   refreshToken: string;
   refreshExpiresAt: Date;

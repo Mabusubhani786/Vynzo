@@ -1,4 +1,5 @@
 export interface IRole {
+  id?: number;
   app_name: string;
   code: string;
   name: string;

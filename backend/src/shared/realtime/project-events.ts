@@ -17,7 +17,7 @@ export interface ProjectEvent extends ProjectChange {
   occurredAt: string;
 }
 
-export type NoticeIntent = { userId: string; title: string; dedupeKey?: string };
+export type NoticeIntent = { memberId: string; title: string; dedupeKey?: string };
 type RecordChange = (workspaceId: string, change: ProjectChange, notices?: NoticeIntent[]) => void;
 
 const events = new EventEmitter();
@@ -63,7 +63,7 @@ export const onProjectChange = (listener: (event: ProjectEvent) => void): (() =>
   return () => { events.off("change", listener); };
 };
 
-type WorkspaceAccessChange = { workspaceId: string; userId: string; removed: boolean };
+type WorkspaceAccessChange = { workspaceId: string; memberId: string; removed: boolean };
 
 export function publishWorkspaceAccessChange(change: WorkspaceAccessChange): void {
   events.emit("workspace-access", change);

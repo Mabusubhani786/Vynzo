@@ -1,10 +1,10 @@
 import { createContext, useContext, useState } from "react";
 import type { ReactNode } from "react";
-import type { AuthUser } from "@/lib/auth.ts";
+import type { AuthMember } from "@/lib/auth.ts";
 import * as auth from "@/lib/auth.ts";
 
 interface AuthContextValue {
-  user: AuthUser | null;
+  member: AuthMember | null;
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -13,19 +13,19 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(auth.getAuthUser());
+  const [member, setMember] = useState<AuthMember | null>(auth.getAuthMember());
 
   const value: AuthContextValue = {
-    user,
+    member,
     login: async (email, password) => {
-      setUser(await auth.loginRequest(email, password));
+      setMember(await auth.loginRequest(email, password));
     },
     register: async (name, email, password) => {
-      setUser(await auth.registerRequest(name, email, password));
+      setMember(await auth.registerRequest(name, email, password));
     },
     logout: async () => {
       await auth.logoutRequest();
-      setUser(null);
+      setMember(null);
     },
   };
 

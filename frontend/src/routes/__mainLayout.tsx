@@ -74,11 +74,11 @@ function RouteComponent() {
 function AppSidebar() {
   const { state } = useSidebar();
   const { logout } = useAuth();
-  const storeUser = useAppStore((store) => store.user);
+  const storeMember = useAppStore((store) => store.member);
   const { workspace, role } = useWorkspaceMenu();
   const navigate = useNavigate();
   const [signingOut, setSigningOut] = useState(false);
-  const accountLinks = menuLinks(storeUser?.role_code, "account");
+  const accountLinks = menuLinks(storeMember?.role_code, "account");
   const workspaceLinks = workspace ? menuLinks(role, "workspace") : [];
 
   return (
@@ -132,14 +132,14 @@ function AppSidebar() {
               >
                 <Avatar size="sm">
                   <AvatarFallback className="bg-sidebar-accent text-sidebar-accent-foreground">
-                    {(storeUser?.name ?? "U").charAt(0).toUpperCase()}
+                    {(storeMember?.name ?? "U").charAt(0).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
                 {state === "expanded" && (
                   <div className="flex min-w-0 flex-col gap-0.5 leading-none">
-                    <span className="truncate font-semibold">{storeUser?.name ?? "User"}</span>
+                    <span className="truncate font-semibold">{storeMember?.name ?? "Member"}</span>
                     <span className="truncate text-xs text-muted-foreground">
-                      {storeUser?.email ?? "Not signed in"}
+                      {storeMember?.email ?? "Not signed in"}
                     </span>
                   </div>
                 )}
@@ -149,13 +149,13 @@ function AppSidebar() {
                   <div className="flex items-center gap-2 rounded-lg p-2">
                     <Avatar size="sm">
                       <AvatarFallback className="bg-sidebar-accent text-sidebar-accent-foreground">
-                        {(storeUser?.name ?? "U").charAt(0).toUpperCase()}
+                        {(storeMember?.name ?? "U").charAt(0).toUpperCase()}
                       </AvatarFallback>
                     </Avatar>
                     <div className="flex min-w-0 flex-col gap-0.5 leading-none">
-                      <span className="truncate font-semibold">{storeUser?.name ?? "User"}</span>
+                      <span className="truncate font-semibold">{storeMember?.name ?? "Member"}</span>
                       <span className="truncate text-xs text-muted-foreground">
-                        {storeUser?.email ?? "Not signed in"}
+                        {storeMember?.email ?? "Not signed in"}
                       </span>
                     </div>
                   </div>

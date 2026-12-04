@@ -1,15 +1,15 @@
 import mongoose from "mongoose";
 import RestController from "@/helper/rest.controller.ts";
-import { UserAuthToken } from "@/schemas/collections/user_auth_token.schema.ts";
+import { MemberAuthToken } from "@/schemas/collections/member_auth_token.schema.ts";
 import type {
   CreateSessionInput,
-  IUserAuthToken,
+  IMemberAuthToken,
   SessionRecord,
-} from "@/schemas/types/user_auth_token.types.ts";
+} from "@/schemas/types/member_auth_token.types.ts";
 
 interface RawSession {
   _id: mongoose.Types.ObjectId;
-  user_id: mongoose.Types.ObjectId;
+  member_id: mongoose.Types.ObjectId;
   token_hash: string;
   expire_date?: Date;
   limit?: number;
@@ -19,13 +19,13 @@ interface RawSession {
   revoked_at?: Date;
 }
 
-class UserAuthTokenController extends RestController<IUserAuthToken> {
-  protected override readonly model = UserAuthToken;
+class MemberAuthTokenController extends RestController<IMemberAuthToken> {
+  protected override readonly model = MemberAuthToken;
 
   constructor() {
     super({
-      tableName: "user_auth_token",
-      schema: "user_auth_token",
+      tableName: "member_auth_token",
+      schema: "member_auth_token",
       lookupID: "token_hash",
     });
   }
@@ -33,7 +33,7 @@ class UserAuthTokenController extends RestController<IUserAuthToken> {
   private toSessionRecord(doc: RawSession): SessionRecord {
     return {
       id: String(doc._id),
-      userId: String(doc.user_id),
+      memberId: String(doc.member_id),
       tokenHash: doc.token_hash,
       expireDate: doc.expire_date,
       limit: doc.limit,
@@ -45,8 +45,8 @@ class UserAuthTokenController extends RestController<IUserAuthToken> {
   }
 
   createSession = async (input: CreateSessionInput, session?: mongoose.ClientSession): Promise<void> => {
-    await new UserAuthToken({
-      user_id: new mongoose.Types.ObjectId(input.userId),
+    await new MemberAuthToken({
+      member_id: new mongoose.Types.ObjectId(input.memberId),
       token_hash: input.tokenHash,
       expire_date: input.expireDate,
       limit: input.limit,
@@ -57,14 +57,14 @@ class UserAuthTokenController extends RestController<IUserAuthToken> {
   };
 
   findSessionByTokenHash = async (tokenHash: string): Promise<SessionRecord | null> => {
-    const doc = await UserAuthToken.findOne({ token_hash: tokenHash })
-      .select("user_id token_hash expire_date limit rotated_from family_id expires_at revoked_at").lean().exec();
+    const doc = await MemberAuthToken.findOne({ token_hash: tokenHash })
+      .select("member_id token_hash expire_date limit rotated_from family_id expires_at revoked_at").lean().exec();
     return doc ? this.toSessionRecord(doc as unknown as RawSession) : null;
   };
 
   revokeSession = async (id: string, session?: mongoose.ClientSession): Promise<boolean> => {
     if (!mongoose.Types.ObjectId.isValid(id)) return false;
-    const result = await UserAuthToken.updateOne(
+    const result = await MemberAuthToken.updateOne(
       { _id: new mongoose.Types.ObjectId(id), revoked_at: { $exists: false } },
       { $set: { revoked_at: new Date() } },
       session ? { session } : {},
@@ -73,11 +73,11 @@ class UserAuthTokenController extends RestController<IUserAuthToken> {
   };
 
   revokeFamily = async (familyId: string): Promise<void> => {
-    await UserAuthToken.updateMany(
+    await MemberAuthToken.updateMany(
       { family_id: familyId, revoked_at: { $exists: false } },
       { $set: { revoked_at: new Date() } },
     ).exec();
   };
 }
 
-export default new UserAuthTokenController();
+export default new MemberAuthTokenController();

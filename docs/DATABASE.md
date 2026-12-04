@@ -4,7 +4,38 @@ Vynzo stores application data in one MongoDB replica set. The Fastify API and ba
 
 The [Mongoose schemas](../backend/src/schemas/collections/) define runtime validation and indexes. The [Prisma schema](../backend/prisma/schema.prisma) maps those collections. The [database task checklist](../tasks/modules/database.md) records rollout steps and verification results.
 
+### Document IDs
+
+Prisma Client exposes the primary key as `id` for every model. The schema maps it with `id String @id @default(auto()) @map("_id") @db.ObjectId`. The HTTP API serializes exposed MongoDB document IDs as `id`, including in nested records and lists. Domain identifiers such as `member_id` and `workspace_id` still identify their corresponding resources. `npm run db:check` verifies the Prisma mapping for all 24 collections.
+
+MongoDB requires `_id` on stored documents. In Atlas or Compass, the raw Documents tab displays that field. Use the Aggregations tab when you need a read-only result with `id`. Select only the fields you need, especially for account and session collections.
+
+```js
+[{ $project: { _id: 0, id: { $toString: "$_id" }, name: 1 } }]
+```
+
+### System role numbers
+
+The role seed stores a numeric `id` in each system role document. OWNER is 1, ADMIN is 2, PROJECT_MANAGER is 3, TEAM_LEAD is 4, and EMPLOYEE is 5. The seed updates roles by `app_name` and `code`, and MongoDB enforces uniqueness of the number within each app. Prisma exposes the numeric field as `role_number` and the document key as `id`. Existing assignments continue to reference the same MongoDB document key.
+
+The owner fixture specifies `role_id: 1` and `role_code: "OWNER"`. When inserting the fixture, the seed resolves those values to the corresponding role's document key.
+
+### Member workspace
+
+`Member.workspace_id` is a required string. Unassigned accounts store `""`. For older databases, run `npm run db:members:normalize-workspace-ids` from `backend/` to count null or missing values. With the target confirmed, `npm run db:members:normalize-workspace-ids -- --apply <expected-database>` replaces those values with `""` and preserves populated IDs.
+
+The authentication API returns `member.workspace_name` from the currently accessible workspace matching `member.workspace_id`. It returns `""` for empty, missing, archived, or inaccessible workspaces. Renaming a workspace updates the next member response.
+
 ## Connection and setup
+
+### Member naming migration
+
+Existing databases need this migration before running the updated API, workers, seed, or Prisma setup. It renames `user` to `member`, `user_auth_token` to `member_auth_token`, and `user_notification` to `member_notification`. It renames stored identifiers and updates team roster entries and pending notification recipients. Document keys, UUIDs, password hashes, and refresh-token hashes keep their original values.
+
+1. Run `npm run db:members:migrate` from `backend/` and review the collections, document counts, and indexes. This mode performs reads only.
+2. Take a database backup and stop API and worker writes during the migration. Deploy the backend and frontend together because the response uses `member` and `member_id`.
+3. Run `npm run db:members:migrate -- --apply <expected-database>`, then run `npm run prisma:setup`. A rerun resumes a partially finished migration. The command can replace an empty target with standard indexes. It refuses to replace a populated target or one with custom collection options or indexes.
+4. Verify sign-in, session refresh, workspace access, and notifications before resuming traffic.
 
 | Setting | Used by | Purpose |
 | --- | --- | --- |
@@ -25,10 +56,10 @@ From `backend/`, set up the configured database on Node 24:
 
 ```bash
 npm run prisma:setup
-npm run db:seed:roles
+npm run db:seed
 ```
 
-`prisma:setup` checks collection mappings, validates the schema, generates the client, and initializes Mongoose-owned indexes for users, notifications, the outbox, webhook deliveries, and recurrences. API startup also initializes worker collections. Seed the system roles before the first signup on a fresh database. Reserve `db:push` for isolated schema experiments because runtime indexes include sparse, partial, and TTL options managed by Mongoose.
+`prisma:setup` checks collection mappings, validates the schema, applies additive Prisma changes to MongoDB, runs `db:indexes`, and generates the client. Shared indexes use the same names in Prisma and Mongoose. Runtime index setup initializes the unique sparse username index and the inbox, outbox, webhook delivery, and recurrence indexes. Use `npm run db:seed -- --roles-only` on shared databases. See the [backend script guide](../backend/scripts/README.md).
 
 ## Collection inventory
 
@@ -38,12 +69,12 @@ The table lists MongoDB collection names and the fields that explain their role 
 
 | Collection | Main data | Why it exists |
 | --- | --- | --- |
-| `user` | User ID, normalized email, profile, password hash, active status | Stores the account used for sign-in and identity checks. |
-| `user_auth_token` | User reference, refresh-token hash, token family, expiration, revocation | Supports refresh rotation, logout, and revoking a token family. |
+| `member` | Member ID, normalized email, profile, password hash, active status | Stores the account used for sign-in and identity checks. |
+| `member_auth_token` | Member reference, refresh-token hash, token family, expiration, revocation | Supports refresh rotation, logout, and revoking a token family. |
 | `role` | App-scoped role code, name, scope, active status | Supplies seeded roles for account and access flows. |
 | `workspace` | Workspace ID, owner, name, status, member and project totals | Defines the main boundary for membership and project access. |
 | `invitation` | Workspace, invitee email, role, token hash, temporary password hash, expiration, acceptance and revocation timestamps | Controls who can join a workspace and when an invitation can be used. |
-| `workspace_membership` | Workspace ID, user ID, role, status | Stores authoritative workspace membership and access state. |
+| `workspace_membership` | Workspace ID, member ID, role, status | Stores authoritative workspace membership and access state. |
 | `workspace_member` | Workspace and member IDs, cached names, role code | Provides the synchronized member lookup used by member-access views. Authorization uses workspace membership. |
 
 ### Projects, teams, boards, and tasks
@@ -65,10 +96,10 @@ Boards, columns, and custom project roles are embedded in `project`. Team member
 | `task_comment` | Task, project, author, content, timestamps | Stores task discussions and supports author-scoped changes. |
 | `task_checklist_item` | Task, item ID, title, completion state | Persists checklist progress. |
 | `task_attachment` | Task, uploader, filename, content type, size, binary contents | Stores protected task files. The API caps each file at 2 MiB. |
-| `saved_view` | User, project, name, filters | Restores personal project filters across sessions. |
+| `saved_view` | Member, project, name, filters | Restores personal project filters across sessions. |
 | `project_planning` | Project, revision, sprints, milestones, assignments, estimates, dependencies, capacity | Persists planning changes and guards against stale edits. |
 | `project_activity` | Event ID, workspace or project scope, actor, action, resource, occurrence time | Supports activity feeds and workspace audit reads. |
-| `user_notification` | Recipient, event ID, workspace, notice kind, title, read time, task or invitation reference | Powers the inbox. Task notices reference a project and task. Invitation notices reference the workspace and invitation. |
+| `member_notification` | Recipient, event ID, workspace, notice kind, title, read time, task or invitation reference | Powers the inbox. Task notices reference a project and task. Invitation notices reference the workspace and invitation. |
 
 ### Integrations and background jobs
 

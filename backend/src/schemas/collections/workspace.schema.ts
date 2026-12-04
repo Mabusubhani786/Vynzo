@@ -7,7 +7,7 @@ export const workspaceSchema = new mongoose.Schema<IWorkspace>(
     app_name: { type: String, required: true, trim: true, default: "vynzo" },
     workspace_id: { type: String, required: true, trim: true },
     name: { type: String, required: true, trim: true },
-    owner_user_id: { type: String, required: true, trim: true },
+    owner_member_id: { type: String, required: true, trim: true },
     status: { type: String, enum: ["active", "archived"], default: "active" },
     description: { type: String, trim: true },
     image_data: { type: String, select: false },
@@ -20,7 +20,7 @@ export const workspaceSchema = new mongoose.Schema<IWorkspace>(
 );
 
 workspaceSchema.index({ app_name: 1, workspace_id: 1 }, { unique: true });
-workspaceSchema.index({ app_name: 1, owner_user_id: 1 });
+workspaceSchema.index({ app_name: 1, owner_member_id: 1 });
 
 export const Workspace: Model<IWorkspace> =
   (mongoose.models.IdentityWorkspace as Model<IWorkspace>) ||

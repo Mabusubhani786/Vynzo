@@ -17,7 +17,7 @@ const dashboardQuery = z.object({
 });
 const count = z.number().int().nonnegative();
 const activity = z.looseObject({
-  _id: z.string(),
+  id: z.string(),
   event_id: z.string(),
   project_id: z.string().optional(),
   workspace_id: z.string().optional(),
@@ -39,9 +39,9 @@ const dashboard = z.looseObject({
   })),
 });
 const noticeBase = z.object({
-  _id: z.string(),
+  id: z.string(),
   notification_id: z.string(),
-  user_id: z.string(),
+  member_id: z.string(),
   event_id: z.string(),
   workspace_id: z.string(),
   title: z.string(),
@@ -55,12 +55,12 @@ const notice = z.discriminatedUnion("kind", [
 ]);
 const response = { 200: successSchema(z.unknown()), ...errorResponses(401, 403, 404, 422, 500) };
 const actor = (request: FastifyRequest) => {
-  if (!request.authUser) throw new AppError(401, "unauthorized", "Unauthorized");
-  return request.authUser;
+  if (!request.authMember) throw new AppError(401, "unauthorized", "Unauthorized");
+  return request.authMember;
 };
 
 export function registerCollaborationRoutes(app: FastifyInstance): void {
-  const preHandler = makeAuthenticate(identityController.findUserById);
+  const preHandler = makeAuthenticate(identityController.findMemberById);
   app.get("/api/v1/tasks/:taskId/comments", {
     preHandler, schema: { tags: ["Collaboration"], params: taskParam, querystring: cursor, response },
   }, async (request) => ok(await collaboration.comments(actor(request), taskParam.parse(request.params).taskId, cursor.parse(request.query).before)));

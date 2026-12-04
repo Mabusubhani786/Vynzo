@@ -41,13 +41,13 @@ export function ProjectGrants({
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    const userId = String(form.get("member") ?? "")
+    const memberId = String(form.get("member") ?? "")
     const role = String(form.get("role") ?? "")
-    if (!userId || busy) return
+    if (!memberId || busy) return
     setError(null)
     setBusy(true)
     try {
-      await grantProjectAccess(projectId, userId, role)
+      await grantProjectAccess(projectId, memberId, role)
       await onChange()
     } catch (cause) {
       setError(
@@ -112,8 +112,8 @@ export function ProjectGrants({
                 </NativeSelectOption>
                 {eligible.map((member) => (
                   <NativeSelectOption
-                    key={member.user_id}
-                    value={member.user_id}
+                    key={member.member_id}
+                    value={member.member_id}
                   >
                     {member.name}
                   </NativeSelectOption>

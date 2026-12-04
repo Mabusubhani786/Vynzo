@@ -25,8 +25,8 @@ export function WorkspaceTeamSettings({
   canEdit: boolean
   canArchive: boolean
   onSave(name: string, description: string): Promise<unknown>
-  onAdd(userId: string, role: TeamRole): Promise<unknown>
-  onRemove(userId: string): Promise<unknown>
+  onAdd(memberId: string, role: TeamRole): Promise<unknown>
+  onRemove(memberId: string): Promise<unknown>
   onArchive(): Promise<unknown>
 }) {
   const id = useId()
@@ -55,9 +55,9 @@ export function WorkspaceTeamSettings({
   const add = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    const user = String(form.get("member") ?? "")
+    const member = String(form.get("member") ?? "")
     const role = form.get("role") === "TEAM_LEAD" ? "TEAM_LEAD" : "TEAM_MEMBER"
-    if (user) void run(() => onAdd(user, role))
+    if (member) void run(() => onAdd(member, role))
   }
 
   return (
@@ -94,13 +94,13 @@ export function WorkspaceTeamSettings({
           <h3 className="text-sm font-semibold">Team members</h3>
           {team.member_ids.length ? (
             <ul className="divide-y">
-              {team.member_ids.map(({ user_id, role }) => (
+              {team.member_ids.map(({ member_id, role }) => (
                 <li
-                  key={user_id}
+                  key={member_id}
                   className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2 text-sm"
                 >
                   <span className="min-w-0 flex-1 break-words">
-                    {memberNames.get(user_id) ?? "Former workspace member"}
+                    {memberNames.get(member_id) ?? "Former workspace member"}
                   </span>
                   <Badge variant="secondary">
                     {role === "TEAM_LEAD" ? "Team lead" : "Member"}
@@ -108,8 +108,8 @@ export function WorkspaceTeamSettings({
                   {canEdit ? (
                     <ConfirmAction
                       label="Remove member"
-                      detail={`Remove ${memberNames.get(user_id) ?? "this member"} from the team.`}
-                      onConfirm={() => onRemove(user_id)}
+                      detail={`Remove ${memberNames.get(member_id) ?? "this member"} from the team.`}
+                      onConfirm={() => onRemove(member_id)}
                       disabled={busy}
                     />
                   ) : null}
@@ -137,8 +137,8 @@ export function WorkspaceTeamSettings({
                     <NativeSelectOption value="">
                       Choose a member
                     </NativeSelectOption>
-                    {Array.from(memberNames, ([userId, name]) => (
-                      <NativeSelectOption value={userId} key={userId}>
+                    {Array.from(memberNames, ([memberId, name]) => (
+                      <NativeSelectOption value={memberId} key={memberId}>
                         {name}
                       </NativeSelectOption>
                     ))}

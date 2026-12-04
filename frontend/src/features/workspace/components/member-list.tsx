@@ -27,8 +27,8 @@ export function MemberList({ members, actions }: { members: Member[]; actions?: 
         </TableHeader>
         <TableBody>
           {members.map((member) => (
-            <TableRow key={member.user_id}>
-              <TableCell>{member.name || member.user_id}</TableCell>
+            <TableRow key={member.member_id}>
+              <TableCell>{member.name || member.member_id}</TableCell>
               <TableCell>{member.role_code}</TableCell>
               <TableCell>{member.status}</TableCell>
               {actions && <TableCell>{actions(member)}</TableCell>}

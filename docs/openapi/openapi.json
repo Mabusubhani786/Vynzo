@@ -238,16 +238,19 @@
                     "data": {
                       "type": "object",
                       "properties": {
-                        "user": {
+                        "member": {
                           "type": "object",
                           "properties": {
                             "id": {
                               "type": "string"
                             },
-                            "user_id": {
+                            "member_id": {
                               "type": "string"
                             },
                             "workspace_id": {
+                              "type": "string"
+                            },
+                            "workspace_name": {
                               "type": "string"
                             },
                             "role_code": {
@@ -277,7 +280,7 @@
                             "last_name": {
                               "type": "string"
                             },
-                            "user_name": {
+                            "member_name": {
                               "type": "string"
                             },
                             "avatar": {
@@ -304,8 +307,9 @@
                           },
                           "required": [
                             "id",
-                            "user_id",
+                            "member_id",
                             "workspace_id",
+                            "workspace_name",
                             "role_code",
                             "role_id",
                             "role_name",
@@ -322,7 +326,7 @@
                         }
                       },
                       "required": [
-                        "user",
+                        "member",
                         "access_token"
                       ],
                       "additionalProperties": false
@@ -663,6 +667,7 @@
             }
           }
         },
+        "security": [],
         "responses": {
           "200": {
             "description": "Default Response",
@@ -683,16 +688,19 @@
                     "data": {
                       "type": "object",
                       "properties": {
-                        "user": {
+                        "member": {
                           "type": "object",
                           "properties": {
                             "id": {
                               "type": "string"
                             },
-                            "user_id": {
+                            "member_id": {
                               "type": "string"
                             },
                             "workspace_id": {
+                              "type": "string"
+                            },
+                            "workspace_name": {
                               "type": "string"
                             },
                             "role_code": {
@@ -722,7 +730,7 @@
                             "last_name": {
                               "type": "string"
                             },
-                            "user_name": {
+                            "member_name": {
                               "type": "string"
                             },
                             "avatar": {
@@ -749,8 +757,9 @@
                           },
                           "required": [
                             "id",
-                            "user_id",
+                            "member_id",
                             "workspace_id",
+                            "workspace_name",
                             "role_code",
                             "role_id",
                             "role_name",
@@ -767,7 +776,7 @@
                         }
                       },
                       "required": [
-                        "user",
+                        "member",
                         "access_token"
                       ],
                       "additionalProperties": false
@@ -1053,16 +1062,19 @@
                     "data": {
                       "type": "object",
                       "properties": {
-                        "user": {
+                        "member": {
                           "type": "object",
                           "properties": {
                             "id": {
                               "type": "string"
                             },
-                            "user_id": {
+                            "member_id": {
                               "type": "string"
                             },
                             "workspace_id": {
+                              "type": "string"
+                            },
+                            "workspace_name": {
                               "type": "string"
                             },
                             "role_code": {
@@ -1092,7 +1104,7 @@
                             "last_name": {
                               "type": "string"
                             },
-                            "user_name": {
+                            "member_name": {
                               "type": "string"
                             },
                             "avatar": {
@@ -1119,8 +1131,9 @@
                           },
                           "required": [
                             "id",
-                            "user_id",
+                            "member_id",
                             "workspace_id",
+                            "workspace_name",
                             "role_code",
                             "role_id",
                             "role_name",
@@ -1137,7 +1150,7 @@
                         }
                       },
                       "required": [
-                        "user",
+                        "member",
                         "access_token"
                       ],
                       "additionalProperties": false
@@ -1536,7 +1549,7 @@
     },
     "/api/v1/auth/me": {
       "get": {
-        "summary": "Get the current user",
+        "summary": "Get the current member",
         "tags": [
           "Identity"
         ],
@@ -1568,10 +1581,13 @@
                         "id": {
                           "type": "string"
                         },
-                        "user_id": {
+                        "member_id": {
                           "type": "string"
                         },
                         "workspace_id": {
+                          "type": "string"
+                        },
+                        "workspace_name": {
                           "type": "string"
                         },
                         "role_code": {
@@ -1601,7 +1617,7 @@
                         "last_name": {
                           "type": "string"
                         },
-                        "user_name": {
+                        "member_name": {
                           "type": "string"
                         },
                         "avatar": {
@@ -1628,8 +1644,9 @@
                       },
                       "required": [
                         "id",
-                        "user_id",
+                        "member_id",
                         "workspace_id",
+                        "workspace_name",
                         "role_code",
                         "role_id",
                         "role_name",
@@ -1800,7 +1817,7 @@
         }
       },
       "patch": {
-        "summary": "Update the current user's profile",
+        "summary": "Update the current member's profile",
         "tags": [
           "Identity"
         ],
@@ -1852,10 +1869,13 @@
                         "id": {
                           "type": "string"
                         },
-                        "user_id": {
+                        "member_id": {
                           "type": "string"
                         },
                         "workspace_id": {
+                          "type": "string"
+                        },
+                        "workspace_name": {
                           "type": "string"
                         },
                         "role_code": {
@@ -1885,7 +1905,7 @@
                         "last_name": {
                           "type": "string"
                         },
-                        "user_name": {
+                        "member_name": {
                           "type": "string"
                         },
                         "avatar": {
@@ -1912,8 +1932,9 @@
                       },
                       "required": [
                         "id",
-                        "user_id",
+                        "member_id",
                         "workspace_id",
+                        "workspace_name",
                         "role_code",
                         "role_id",
                         "role_name",
@@ -2134,7 +2155,7 @@
     },
     "/api/v1/auth/change-password": {
       "post": {
-        "summary": "Change the current user's password",
+        "summary": "Change the current member's password",
         "tags": [
           "Identity"
         ],
@@ -2395,7 +2416,7 @@
         }
       }
     },
-    "/api/v1/workspaces/{workspaceId}/members/{userId}": {
+    "/api/v1/workspaces/{workspaceId}/members/{memberId}": {
       "patch": {
         "tags": [
           "Workspace"
@@ -2438,7 +2459,7 @@
               "minLength": 1
             },
             "in": "path",
-            "name": "userId",
+            "name": "memberId",
             "required": true
           }
         ],
@@ -2784,7 +2805,7 @@
               "minLength": 1
             },
             "in": "path",
-            "name": "userId",
+            "name": "memberId",
             "required": true
           }
         ],
@@ -3170,7 +3191,7 @@
                         "name": {
                           "type": "string"
                         },
-                        "owner_user_id": {
+                        "owner_member_id": {
                           "type": "string"
                         },
                         "status": {
@@ -3200,7 +3221,7 @@
                         "workspace_id",
                         "app_name",
                         "name",
-                        "owner_user_id",
+                        "owner_member_id",
                         "status",
                         "total_projects",
                         "total_members",
@@ -3499,7 +3520,7 @@
                           "name": {
                             "type": "string"
                           },
-                          "owner_user_id": {
+                          "owner_member_id": {
                             "type": "string"
                           },
                           "status": {
@@ -3529,7 +3550,7 @@
                           "workspace_id",
                           "app_name",
                           "name",
-                          "owner_user_id",
+                          "owner_member_id",
                           "status",
                           "total_projects",
                           "total_members",
@@ -3744,7 +3765,7 @@
                         "name": {
                           "type": "string"
                         },
-                        "owner_user_id": {
+                        "owner_member_id": {
                           "type": "string"
                         },
                         "status": {
@@ -3774,7 +3795,7 @@
                         "workspace_id",
                         "app_name",
                         "name",
-                        "owner_user_id",
+                        "owner_member_id",
                         "status",
                         "total_projects",
                         "total_members",
@@ -4055,7 +4076,7 @@
                         "name": {
                           "type": "string"
                         },
-                        "owner_user_id": {
+                        "owner_member_id": {
                           "type": "string"
                         },
                         "status": {
@@ -4085,7 +4106,7 @@
                         "workspace_id",
                         "app_name",
                         "name",
-                        "owner_user_id",
+                        "owner_member_id",
                         "status",
                         "total_projects",
                         "total_members",
@@ -5168,7 +5189,7 @@
                           "workspace_id": {
                             "type": "string"
                           },
-                          "user_id": {
+                          "member_id": {
                             "type": "string"
                           },
                           "role_code": {
@@ -5187,7 +5208,7 @@
                         },
                         "required": [
                           "workspace_id",
-                          "user_id",
+                          "member_id",
                           "role_code",
                           "status",
                           "name"
@@ -5256,6 +5277,318 @@
             }
           },
           "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "FAIL"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "error_details": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      ]
+                    },
+                    "timestamp": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message",
+                    "data",
+                    "timestamp"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "FAIL"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "error_details": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      ]
+                    },
+                    "timestamp": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message",
+                    "data",
+                    "timestamp"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "FAIL"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "error_details": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      ]
+                    },
+                    "timestamp": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message",
+                    "data",
+                    "timestamp"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{workspaceId}/invitation-roles": {
+      "get": {
+        "summary": "List roles available for workspace invitations",
+        "tags": [
+          "Workspace"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "in": "path",
+            "name": "workspaceId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "SUCCESS"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "enum": [
+                              "ADMIN",
+                              "EMPLOYEE"
+                            ]
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "name"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "timestamp": {
+                      "type": "string"
+                    },
+                    "total_records": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "total_pages": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "total_records": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "limit": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "has_next": {
+                          "type": "boolean"
+                        },
+                        "has_prev": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "total_pages",
+                        "total_records",
+                        "limit",
+                        "has_next",
+                        "has_prev"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message",
+                    "data",
+                    "timestamp"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "FAIL"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "error_details": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        }
+                      ]
+                    },
+                    "timestamp": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message",
+                    "data",
+                    "timestamp"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "403": {
             "description": "Default Response",
             "content": {
               "application/json": {
@@ -6206,7 +6539,7 @@
                             "name": {
                               "type": "string"
                             },
-                            "owner_user_id": {
+                            "owner_member_id": {
                               "type": "string"
                             },
                             "status": {
@@ -6236,7 +6569,7 @@
                             "workspace_id",
                             "app_name",
                             "name",
-                            "owner_user_id",
+                            "owner_member_id",
                             "status",
                             "total_projects",
                             "total_members",
@@ -7235,7 +7568,7 @@
                         "name": {
                           "type": "string"
                         },
-                        "owner_user_id": {
+                        "owner_member_id": {
                           "type": "string"
                         },
                         "status": {
@@ -7265,7 +7598,7 @@
                         "workspace_id",
                         "app_name",
                         "name",
-                        "owner_user_id",
+                        "owner_member_id",
                         "status",
                         "total_projects",
                         "total_members",
@@ -11568,7 +11901,7 @@
         }
       }
     },
-    "/api/v1/projects/{projectId}/members/{userId}": {
+    "/api/v1/projects/{projectId}/members/{memberId}": {
       "put": {
         "summary": "Grant explicit project access",
         "tags": [
@@ -11613,7 +11946,7 @@
               "maxLength": 200
             },
             "in": "path",
-            "name": "userId",
+            "name": "memberId",
             "required": true
           }
         ],
@@ -12010,7 +12343,7 @@
               "maxLength": 200
             },
             "in": "path",
-            "name": "userId",
+            "name": "memberId",
             "required": true
           }
         ],
@@ -19641,7 +19974,7 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "user_id": {
+                  "member_id": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200
@@ -19656,7 +19989,7 @@
                   }
                 },
                 "required": [
-                  "user_id"
+                  "member_id"
                 ],
                 "additionalProperties": false
               }
@@ -20044,7 +20377,7 @@
         }
       }
     },
-    "/api/v1/teams/{teamId}/members/{userId}": {
+    "/api/v1/teams/{teamId}/members/{memberId}": {
       "delete": {
         "summary": "Remove a team member",
         "tags": [
@@ -20068,7 +20401,7 @@
               "maxLength": 200
             },
             "in": "path",
-            "name": "userId",
+            "name": "memberId",
             "required": true
           }
         ],
@@ -24915,7 +25248,7 @@
                       "items": {
                         "type": "object",
                         "properties": {
-                          "user_id": {
+                          "member_id": {
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 100
@@ -24925,7 +25258,7 @@
                           }
                         },
                         "required": [
-                          "user_id",
+                          "member_id",
                           "name"
                         ],
                         "additionalProperties": false
@@ -37903,7 +38236,7 @@
                       "items": {
                         "type": "object",
                         "properties": {
-                          "_id": {
+                          "id": {
                             "type": "string"
                           },
                           "event_id": {
@@ -37954,7 +38287,7 @@
                           }
                         },
                         "required": [
-                          "_id",
+                          "id",
                           "event_id",
                           "type",
                           "actor_id",
@@ -38298,13 +38631,13 @@
                           {
                             "type": "object",
                             "properties": {
-                              "_id": {
+                              "id": {
                                 "type": "string"
                               },
                               "notification_id": {
                                 "type": "string"
                               },
-                              "user_id": {
+                              "member_id": {
                                 "type": "string"
                               },
                               "event_id": {
@@ -38352,9 +38685,9 @@
                               }
                             },
                             "required": [
-                              "_id",
+                              "id",
                               "notification_id",
-                              "user_id",
+                              "member_id",
                               "event_id",
                               "workspace_id",
                               "title",
@@ -38369,13 +38702,13 @@
                           {
                             "type": "object",
                             "properties": {
-                              "_id": {
+                              "id": {
                                 "type": "string"
                               },
                               "notification_id": {
                                 "type": "string"
                               },
-                              "user_id": {
+                              "member_id": {
                                 "type": "string"
                               },
                               "event_id": {
@@ -38420,9 +38753,9 @@
                               }
                             },
                             "required": [
-                              "_id",
+                              "id",
                               "notification_id",
-                              "user_id",
+                              "member_id",
                               "event_id",
                               "workspace_id",
                               "title",
@@ -43080,7 +43413,7 @@
         "tags": [
           "Integrations"
         ],
-        "description": "Send the tasks list only. Each row needs active team and primary-board column IDs in the destination. Identical rows in the same order are safe to retry as the same user.",
+        "description": "Send the tasks list only. Each row needs active team and primary-board column IDs in the destination. Identical rows in the same order are safe to retry as the same member.",
         "requestBody": {
           "required": true,
           "content": {

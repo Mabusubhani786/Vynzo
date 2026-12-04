@@ -4,13 +4,13 @@ import mongoose from "mongoose";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "@/app/build_app.ts";
 import { cleanLegacySessionFields } from "@/infrastructure/db/legacy-session-cleanup.ts";
-import { UserNotification } from "@/schemas/collections/collaboration.schema.ts";
+import { MemberNotification } from "@/schemas/collections/collaboration.schema.ts";
 import { ProjectEventOutbox, ProjectWebhook, TaskRecurrence, WebhookDelivery } from "@/schemas/collections/integration.schema.ts";
 import { Invitation } from "@/schemas/collections/invitation.schema.ts";
 import { Role } from "@/schemas/collections/role.schema.ts";
 import { Task } from "@/schemas/collections/task.schema.ts";
-import { User } from "@/schemas/collections/user.schema.ts";
-import { UserAuthToken } from "@/schemas/collections/user_auth_token.schema.ts";
+import { Member } from "@/schemas/collections/member.schema.ts";
+import { MemberAuthToken } from "@/schemas/collections/member_auth_token.schema.ts";
 import { parseSeedFile, seedRoles } from "@/seeds/roles.seed.ts";
 import { hashToken } from "@/shared/auth/token.ts";
 import { onProjectChange, projectTransaction } from "@/shared/realtime/project-events.ts";
@@ -44,7 +44,7 @@ describe.runIf(Boolean(uri))("database delivery and legacy safety", () => {
   });
 
   async function projectFixture() {
-    const { user: owner } = await register("Owner");
+    const { member: owner } = await register("Owner");
     const project = await domain.createProject(owner, {
       workspace_id: owner.workspace_id, name: "Database fixture", initial_team_name: "Engineering",
     });
@@ -59,19 +59,19 @@ describe.runIf(Boolean(uri))("database delivery and legacy safety", () => {
     const app = await buildApp();
     try {
       const auth = (accessToken: string) => ({ authorization: `Bearer ${accessToken}` });
-      const project = await domain.createProject(recipient.user, {
-        workspace_id: recipient.user.workspace_id, name: "Legacy notices", initial_team_name: "Engineering",
+      const project = await domain.createProject(recipient.member, {
+        workspace_id: recipient.member.workspace_id, name: "Legacy notices", initial_team_name: "Engineering",
       });
-      const board = await domain.getBoard(recipient.user, project.project_id);
-      const task = await domain.createTask(recipient.user, project.project_id, {
+      const board = await domain.getBoard(recipient.member, project.project_id);
+      const task = await domain.createTask(recipient.member, project.project_id, {
         title: "Legacy", team_id: board.teams[0]!.team_id, column_id: board.columns[0]!.column_id,
       });
-      const legacy = { user_id: recipient.user.user_id, event_id: "legacy", notification_id: randomUUID(),
+      const legacy = { member_id: recipient.member.member_id, event_id: "legacy", notification_id: randomUUID(),
         project_id: project.project_id, workspace_id: project.workspace_id, task_id: task.task_id, title: "Old notice" };
-      await UserNotification.collection.insertOne({ ...legacy });
-      const url = `/api/v1/workspaces/${sender.user.workspace_id}/invitations`;
+      await MemberNotification.collection.insertOne({ ...legacy });
+      const url = `/api/v1/workspaces/${sender.member.workspace_id}/invitations`;
       const created = await app.inject({ method: "POST", url, headers: auth(sender.accessToken),
-        payload: { email: recipient.user.email, role_code: "EMPLOYEE" } });
+        payload: { email: recipient.member.email, role_code: "EMPLOYEE" } });
       expect(created.statusCode).toBe(201);
       const invitationId = created.json().data.invitation.invitation_id as string;
       const getNotices = (accessToken: string) => app.inject({ url: "/api/v1/notifications", headers: auth(accessToken) });
@@ -79,15 +79,15 @@ describe.runIf(Boolean(uri))("database delivery and legacy safety", () => {
       expect(notices).toHaveLength(2);
       expect(notices.find((row: { kind: string }) => row.kind === "task")).toMatchObject(legacy);
       const invitation = notices.find((row: { kind: string }) => row.kind === "workspace_invitation");
-      expect(invitation).toMatchObject({ invitation_id: invitationId, workspace_id: sender.user.workspace_id });
+      expect(invitation).toMatchObject({ invitation_id: invitationId, workspace_id: sender.member.workspace_id });
       for (const field of ["task_id", "project_id", "token", "token_hash", "temp_password_hash"]) {
         expect(invitation).not.toHaveProperty(field);
       }
-      await expect(UserNotification.create({
+      await expect(MemberNotification.create({
         kind: "workspace_invitation", notification_id: randomUUID(), event_id: randomUUID(),
-        user_id: recipient.user.user_id, workspace_id: sender.user.workspace_id, title: "Invalid",
+        member_id: recipient.member.member_id, workspace_id: sender.member.workspace_id, title: "Invalid",
       })).rejects.toThrow(/invitation_id/);
-      await expect(UserNotification.create({ ...legacy, notification_id: randomUUID() })).rejects.toMatchObject({ code: 11000 });
+      await expect(MemberNotification.create({ ...legacy, notification_id: randomUUID() })).rejects.toMatchObject({ code: 11000 });
       expect((await getNotices(stranger.accessToken)).json().data).toEqual([]);
       const readUrl = `/api/v1/notifications/${invitation.notification_id}/read`;
       expect((await app.inject({ method: "PATCH", url: readUrl, headers: auth(stranger.accessToken) })).statusCode).toBe(404);
@@ -98,7 +98,7 @@ describe.runIf(Boolean(uri))("database delivery and legacy safety", () => {
         method: "POST", url: `${url}/${invitationId}/resend`, headers: auth(sender.accessToken),
       });
       expect(resend.statusCode).toBe(200);
-      expect(await UserNotification.countDocuments({ invitation_id: invitationId })).toBe(1);
+      expect(await MemberNotification.countDocuments({ invitation_id: invitationId })).toBe(1);
       expect((await getNotices(recipient.accessToken)).json().data).toHaveLength(2);
       const accept = await app.inject({ method: "POST",
         url: `/api/v1/invitations/${resend.json().data.token}/accept`, headers: auth(recipient.accessToken) });
@@ -118,8 +118,8 @@ describe.runIf(Boolean(uri))("database delivery and legacy safety", () => {
     try {
       await expect(projectTransaction(async (session, record) => {
         await Task.create([{ task_id: abortedId, project_id: project.project_id,
-          board_id: project.primary_board_id!, reporter_id: owner.user_id, ...taskInput }], { session });
-        record("", { projectId: project.project_id, type: "task.created", resourceId: abortedId, actorId: owner.user_id });
+          board_id: project.primary_board_id!, reporter_id: owner.member_id, ...taskInput }], { session });
+        record("", { projectId: project.project_id, type: "task.created", resourceId: abortedId, actorId: owner.member_id });
       })).rejects.toThrow(/workspace_id/);
       expect(await Task.exists({ task_id: abortedId })).toBeNull();
       expect(await ProjectEventOutbox.countDocuments({ project_id: project.project_id })).toBe(0);
@@ -155,7 +155,7 @@ describe.runIf(Boolean(uri))("database delivery and legacy safety", () => {
     const now = new Date();
     const due = new Date(now.getTime() - 1_000);
     const create = async (extra = {}) => TaskRecurrence.create({
-      recurrence_id: randomUUID(), project_id: project.project_id, created_by: owner.user_id,
+      recurrence_id: randomUUID(), project_id: project.project_id, created_by: owner.member_id,
       interval_days: 1, next_run_at: due, ...taskInput, ...extra,
     });
     const cancelled = await create();
@@ -187,16 +187,16 @@ describe.runIf(Boolean(uri))("database delivery and legacy safety", () => {
     expect(await Task.exists({ task_id: recurrenceTaskId(invalid.recurrence_id, due) })).toBeNull();
 
     const inactive = await create();
-    await User.updateOne({ user_id: owner.user_id }, { $set: { is_active: false } });
+    await Member.updateOne({ member_id: owner.member_id }, { $set: { is_active: false } });
     await generateRecurrences(now);
-    expect(await TaskRecurrence.findById(inactive._id)).toMatchObject({ halt_reason: "Inactive user", next_run_at: due });
+    expect(await TaskRecurrence.findById(inactive._id)).toMatchObject({ halt_reason: "Inactive member", next_run_at: due });
     expect(await Task.exists({ task_id: recurrenceTaskId(inactive.recurrence_id, due) })).toBeNull();
   });
 
-  it("cleans raw credential fields idempotently while existing refresh tokens rotate and users can sign in again", async () => {
+  it("cleans raw credential fields idempotently while existing refresh tokens rotate and members can sign in again", async () => {
     const auth = await register("Session owner");
     const filter = { token_hash: hashToken(auth.refreshToken) };
-    await UserAuthToken.collection.updateOne(filter, { $set: { access_token: "fixture-only", refresh_token: "fixture-only" } });
+    await MemberAuthToken.collection.updateOne(filter, { $set: { access_token: "fixture-only", refresh_token: "fixture-only" } });
     expect(await cleanLegacySessionFields()).toEqual({ accessTokens: 1, refreshTokens: 1, withoutHash: 0, changed: 0 });
     expect(await cleanLegacySessionFields(true)).toEqual({ accessTokens: 1, refreshTokens: 1, withoutHash: 0, changed: 1 });
     expect(await cleanLegacySessionFields(true)).toEqual({ accessTokens: 0, refreshTokens: 0, withoutHash: 0, changed: 0 });
@@ -204,14 +204,14 @@ describe.runIf(Boolean(uri))("database delivery and legacy safety", () => {
     expect(rotated.refreshToken).not.toBe(auth.refreshToken);
     await identity.logout(rotated.refreshToken);
     await expect(identity.refresh(rotated.refreshToken)).rejects.toMatchObject({ statusCode: 401 });
-    expect((await identity.login({ email: auth.user.email, password: "vynzo-fixture-password" })).user.user_id).toBe(auth.user.user_id);
+    expect((await identity.login({ email: auth.member.email, password: "vynzo-fixture-password" })).member.member_id).toBe(auth.member.member_id);
   });
 
   it("installs the live unique, claim, and TTL indexes", async () => {
     const [notices, outbox, receipts, recurrences] = await Promise.all(
-      [UserNotification, ProjectEventOutbox, WebhookDelivery, TaskRecurrence].map((model) => model.collection.indexes()),
+      [MemberNotification, ProjectEventOutbox, WebhookDelivery, TaskRecurrence].map((model) => model.collection.indexes()),
     );
-    expect(notices).toEqual(expect.arrayContaining([expect.objectContaining({ key: { user_id: 1, event_id: 1 }, unique: true })]));
+    expect(notices).toEqual(expect.arrayContaining([expect.objectContaining({ key: { member_id: 1, event_id: 1 }, unique: true })]));
     expect(outbox).toEqual(expect.arrayContaining([
       expect.objectContaining({ key: { event_id: 1 }, unique: true }),
       expect.objectContaining({ key: { finished_at: 1, next_at: 1 } }),

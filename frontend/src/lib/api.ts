@@ -19,7 +19,7 @@ export interface ApiFieldDetail {
 
 export interface RefreshResult {
   access_token: string;
-  user: Record<string, unknown>;
+  member: Record<string, unknown>;
 }
 
 const isFieldDetail = (value: unknown): value is ApiFieldDetail => {
@@ -56,7 +56,11 @@ type ResponseMode = "json" | "blob" | "with-headers";
 const execute = async <T>(path: string, options: RequestInit, mode: ResponseMode = "json"): Promise<T> => {
   const headers = new Headers(options.headers);
   if (options.body !== undefined) headers.set("Content-Type", "application/json");
-  if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+  if (path === "/api/v1/auth/login") {
+    headers.delete("Authorization");
+  } else if (accessToken) {
+    headers.set("Authorization", `Bearer ${accessToken}`);
+  }
 
   const response = await fetch(`${API_URL}${path}`, {
     ...options,
@@ -66,15 +70,16 @@ const execute = async <T>(path: string, options: RequestInit, mode: ResponseMode
 
   if (mode === "blob" && response.ok) return await response.blob() as T;
   const payload = (await response.json().catch(() => null)) as
-    | { data?: T; error?: ApiErrorBody }
+    | { data?: T; error?: ApiErrorBody; message?: string; error_details?: string | Omit<ApiErrorBody, "message"> }
     | null;
 
   if (!response.ok) {
+    const details = payload?.error_details;
     throw new ApiError(
       response.status,
-      payload?.error?.code ?? "unknown",
-      payload?.error?.message ?? "Something went wrong",
-      payload?.error?.details,
+      payload?.error?.code ?? (typeof details === "string" ? details : details?.code) ?? "unknown",
+      payload?.error?.message ?? payload?.message ?? "Something went wrong",
+      payload?.error?.details ?? (typeof details === "object" ? details?.details : undefined),
     );
   }
 
@@ -110,7 +115,7 @@ export const refreshSession = (): Promise<RefreshResult> => {
   if (!refreshInFlight) {
     const promise = request<RefreshResult>("/api/v1/auth/refresh", { method: "POST" }).then(
       (result) => {
-        saveSession(result.access_token, result.user);
+        saveSession(result.access_token, result.member);
         setAccessToken(result.access_token);
         useAppStore.getState().hydrate();
         return result;

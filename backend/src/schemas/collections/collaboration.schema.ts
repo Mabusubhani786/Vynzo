@@ -28,7 +28,7 @@ export const ProjectActivity = mongoose.model("ProjectActivity", activitySchema)
 const notificationSchema = new mongoose.Schema({
   notification_id: { type: String, required: true, unique: true },
   event_id: { type: String, required: true },
-  user_id: { type: String, required: true },
+  member_id: { type: String, required: true },
   kind: { type: String, enum: ["task", "workspace_invitation"], default: "task", required: true },
   project_id: { type: String, required(this: { kind?: string }) { return this.kind !== "workspace_invitation"; } },
   workspace_id: { type: String, required: true },
@@ -38,7 +38,7 @@ const notificationSchema = new mongoose.Schema({
   read_at: { type: Date, default: null },
   created_date: Date,
   updated_date: Date,
-}, { ...collectionOptions, collection: "user_notification" });
-notificationSchema.index({ user_id: 1, event_id: 1 }, { unique: true });
-notificationSchema.index({ user_id: 1, created_date: -1 });
-export const UserNotification = mongoose.model("UserNotification", notificationSchema);
+}, { ...collectionOptions, collection: "member_notification" });
+notificationSchema.index({ member_id: 1, event_id: 1 }, { unique: true });
+notificationSchema.index({ member_id: 1, created_date: -1 });
+export const MemberNotification = mongoose.model("MemberNotification", notificationSchema);

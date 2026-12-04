@@ -10,6 +10,7 @@ import { MemberList } from "@/features/workspace/components/member-list.tsx";
 import { readSession } from "@/lib/session-token.ts";
 import {
   listInvitations,
+  listInvitationRoles,
   listMembers,
   resendInvitation,
   revokeInvitation,
@@ -20,10 +21,13 @@ import {
 export const Route = createFileRoute("/__mainLayout/workspaces/$workspaceId/members")({
   loader: async ({ params: { workspaceId } }) => {
     const members = await listMembers(workspaceId);
-    const role = members.find((member) => member.user_id === readSession()?.user_id)?.role_code;
+    const role = members.find((member) => member.member_id === readSession()?.member_id)?.role_code;
     const canInvite = role === "OWNER" || role === "ADMIN";
-    const invitations = canInvite ? await listInvitations(workspaceId).catch(() => null) : [];
-    return { members, invitations, canInvite, isOwner: role === "OWNER" };
+    const [invitations, roles] = canInvite ? await Promise.all([
+      listInvitations(workspaceId).catch(() => null),
+      listInvitationRoles(workspaceId).catch(() => null),
+    ]) : [[], []];
+    return { members, invitations, roles, canInvite, isOwner: role === "OWNER" };
   },
   pendingComponent: () => <p role="status">Loading members…</p>,
   component: MembersPage,
@@ -31,7 +35,7 @@ export const Route = createFileRoute("/__mainLayout/workspaces/$workspaceId/memb
 
 function MembersPage() {
   const { workspaceId } = Route.useParams();
-  const { members, invitations, canInvite, isOwner } = Route.useLoaderData();
+  const { members, invitations, roles, canInvite, isOwner } = Route.useLoaderData();
   const router = useRouter();
   const refresh = () => router.invalidate();
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +59,7 @@ function MembersPage() {
       <div>
         <h2 className="font-semibold tracking-tight">Members</h2>
       </div>
-      {canInvite && <InviteMemberForm workspaceId={workspaceId} onInvited={() => void refresh()} />}
+      {canInvite && <InviteMemberForm workspaceId={workspaceId} roles={roles} onInvited={() => void refresh()} />}
       {error || invitations === null ? (
         <Alert variant="destructive">
           <AlertDescription>{error ?? "Unable to load invitations."}</AlertDescription>
@@ -107,14 +111,14 @@ function MembersPage() {
               <ConfirmAction
                 label={member.role_code === "ADMIN" ? "Make member" : "Make admin"}
                 detail={`Change workspace access for ${member.name || "this member"}?`}
-                onConfirm={() => act(() => changeMemberRole(workspaceId, member.user_id, member.role_code === "ADMIN" ? "EMPLOYEE" : "ADMIN"))}
+                onConfirm={() => act(() => changeMemberRole(workspaceId, member.member_id, member.role_code === "ADMIN" ? "EMPLOYEE" : "ADMIN"))}
                 disabled={busy}
               />
             ) : null}
             <ConfirmAction
               label="Remove member"
               detail={`Remove ${member.name || "this member"} from the workspace?`}
-              onConfirm={() => act(() => removeMember(workspaceId, member.user_id))}
+              onConfirm={() => act(() => removeMember(workspaceId, member.member_id))}
               disabled={busy}
             />
           </div>

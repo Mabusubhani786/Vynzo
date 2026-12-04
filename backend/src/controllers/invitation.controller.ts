@@ -1,7 +1,7 @@
 import mongoose, { type ClientSession } from "mongoose";
 import RestController from "@/helper/rest.controller.ts";
 import { Invitation } from "@/schemas/collections/invitation.schema.ts";
-import { User } from "@/schemas/collections/user.schema.ts";
+import { Member } from "@/schemas/collections/member.schema.ts";
 import { AppError } from "@/shared/errors/index.ts";
 import type {
   IInvitation,
@@ -152,7 +152,7 @@ class InvitationController extends RestController<IInvitation> {
     invitation_id: string;
     token_hash: string;
     workspace_id: string;
-    user_id: string;
+    member_id: string;
     role_code: string;
   }): Promise<boolean> {
     return this.withInvitationTransaction(async (session) => {
@@ -177,8 +177,8 @@ class InvitationController extends RestController<IInvitation> {
     invitation_id: string;
     token_hash: string;
     workspace_id: string;
-    user_id: string;
-    user_id_value: string;
+    member_id: string;
+    member_id_value: string;
     email: string;
     first_name: string;
     last_name: string;
@@ -188,12 +188,12 @@ class InvitationController extends RestController<IInvitation> {
     passwordHash: string;
   }): Promise<boolean> {
     return this.withInvitationTransaction(async (session) => {
-      await User.create(
+      await Member.create(
         [
           {
-            _id: new mongoose.Types.ObjectId(input.user_id),
+            _id: new mongoose.Types.ObjectId(input.member_id),
             app_name: "vynzo",
-            user_id: input.user_id_value,
+            member_id: input.member_id_value,
             workspace_id: input.workspace_id,
             role_code: input.role_code,
             role_id: input.role_id,
@@ -202,7 +202,7 @@ class InvitationController extends RestController<IInvitation> {
             first_name: input.first_name,
             last_name: input.last_name,
             email: input.email,
-            user_name: input.email,
+            member_name: input.email,
             password: input.passwordHash,
             is_active: true,
             created_by: "Invitation",

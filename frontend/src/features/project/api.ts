@@ -56,7 +56,7 @@ export interface Team {
   name: string
   description?: string
   status: string
-  member_ids: Array<{ user_id: string; role: TeamRole }>
+  member_ids: Array<{ member_id: string; role: TeamRole }>
 }
 
 export const priorities = ["low", "medium", "high", "critical"] as const
@@ -154,17 +154,17 @@ export const listProjectGrants = (projectId: string) =>
 
 export const grantProjectAccess = (
   projectId: string,
-  userId: string,
+  memberId: string,
   role: string
 ) =>
   request<null>(
-    `${projectPath(projectId)}/members/${encodeURIComponent(userId)}`,
+    `${projectPath(projectId)}/members/${encodeURIComponent(memberId)}`,
     json("PUT", { role })
   )
 
-export const revokeProjectAccess = (projectId: string, userId: string) =>
+export const revokeProjectAccess = (projectId: string, memberId: string) =>
   request<null>(
-    `${projectPath(projectId)}/members/${encodeURIComponent(userId)}`,
+    `${projectPath(projectId)}/members/${encodeURIComponent(memberId)}`,
     remove
   )
 
@@ -293,13 +293,13 @@ export const detachTeam = (projectId: string, teamId: string) =>
 
 export const addTeamMember = (
   teamId: string,
-  user_id: string,
+  member_id: string,
   role: TeamRole
 ) =>
-  request<Team>(`${teamPath(teamId)}/members`, json("POST", { user_id, role }))
+  request<Team>(`${teamPath(teamId)}/members`, json("POST", { member_id, role }))
 
-export const removeTeamMember = (teamId: string, userId: string) =>
-  request<null>(`${teamPath(teamId)}/members/${userId}`, remove)
+export const removeTeamMember = (teamId: string, memberId: string) =>
+  request<null>(`${teamPath(teamId)}/members/${memberId}`, remove)
 
 export interface WorkItem {
   task_id: string

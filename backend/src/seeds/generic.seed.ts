@@ -2,8 +2,6 @@ import { z } from "zod";
 import {
   buildRoleUpserts,
   parseSeedFile,
-  seedRoleSchema,
-  type SeedCounts,
 } from "./roles.seed.ts";
 
 const appNameSchema = z
@@ -14,7 +12,7 @@ const appNameSchema = z
 
 const collectionSeedSchema = z.strictObject({
   app_name: appNameSchema.default("vynzo"),
-  collection: z.enum(["role", "user", "workspace"]),
+  collection: z.enum(["role", "member", "workspace"]),
   key_fields: z.array(z.string().trim().min(1)).min(1),
   documents: z.array(z.record(z.string(), z.unknown())).min(1),
 });
@@ -22,19 +20,21 @@ const collectionSeedSchema = z.strictObject({
 const seedWorkspaceDocument = z.strictObject({
   workspace_id: z.string().uuid(),
   name: z.string().trim().min(1),
-  owner_user_id: z.string().uuid(),
+  owner_member_id: z.string().uuid(),
   status: z.enum(["active", "archived"]).default("active"),
 });
 
-const seedUserDocument = z.strictObject({
-  user_id: z.string().uuid(),
-  workspace_id: z.string().uuid(),
-  role_id: z.string().regex(/^[0-9a-fA-F]{24}$/).optional(),
-  role_name: z.string().trim().min(1),
+const seedMemberDocument = z.strictObject({
+  member_id: z.string().uuid(),
+  workspace_id: z.union([z.string().uuid(), z.literal(""), z.null()])
+    .default("")
+    .transform((value) => value ?? ""),
+  role_id: z.union([z.int32().positive(), z.string().regex(/^[0-9a-fA-F]{24}$/)]).optional(),
+  role_name: z.string().trim().optional(),
   email: z.string().trim().email(),
   name: z.string().trim().min(1),
   password: z.string().regex(/^\$2[aby]\$\d{2}\$/, "Password must be a bcrypt hash"),
-  role_code: z.string().trim().min(1).default("EMPLOYEE"),
+  role_code: z.string().trim().optional(),
   is_active: z.boolean().default(true),
   created_by: z.string().trim().min(1).default("System"),
   updated_by: z.string().trim().min(1).default("System"),
@@ -42,7 +42,7 @@ const seedUserDocument = z.strictObject({
 
 export interface CollectionSeed {
   app_name: string;
-  collection: "role" | "user" | "workspace";
+  collection: "role" | "member" | "workspace";
   key_fields: string[];
   documents: Record<string, unknown>[];
 }
@@ -56,6 +56,12 @@ export interface SeedModel {
   bulkWrite(
     operations: unknown[],
   ): Promise<{ upsertedCount?: number; modifiedCount?: number }>;
+}
+
+export class MissingSeedKeyError extends Error {
+  constructor(readonly field: string) {
+    super("Seed document is missing a key field");
+  }
 }
 
 export const parseCollectionSeed = (
@@ -73,7 +79,7 @@ export const parseCollectionSeed = (
       if (field === "app_name") continue;
       const fieldValue = document[field];
       if (typeof fieldValue !== "string" || !fieldValue.trim()) {
-        throw new Error(`Missing key field: ${field}`);
+        throw new MissingSeedKeyError(field);
       }
     }
   }
@@ -82,19 +88,7 @@ export const parseCollectionSeed = (
 
 export const buildCollectionUpserts = (seed: CollectionSeed): CollectionUpsert[] => {
   if (seed.collection === "role") {
-    const legacy = parseSeedFile({ app_name: seed.app_name, roles: seed.documents });
-    return buildRoleUpserts(legacy).map((upsert, index) => {
-      const documentId = seed.documents[index]?._id;
-      return {
-        filter: upsert.filter as Record<string, unknown>,
-        update: {
-          $set: {
-            ...(upsert.update as { $set: Record<string, unknown> }).$set,
-            ...(typeof documentId === "string" ? { _id: documentId } : {}),
-          },
-        },
-      };
-    });
+    return buildRoleUpserts(parseSeedFile({ app_name: seed.app_name, roles: seed.documents }));
   }
 
   if (seed.collection === "workspace") {
@@ -111,7 +105,7 @@ export const buildCollectionUpserts = (seed: CollectionSeed): CollectionUpsert[]
   }
 
   return seed.documents.map((document) => {
-    const user = seedUserDocument.parse(document);
+    const member = seedMemberDocument.parse(document);
     const filter = Object.fromEntries(
       seed.key_fields.map((field) => [
         field,
@@ -120,20 +114,7 @@ export const buildCollectionUpserts = (seed: CollectionSeed): CollectionUpsert[]
     );
     return {
       filter,
-      update: { $set: { app_name: seed.app_name, ...user, role_id: user.role_id ?? "" } },
+      update: { $set: { app_name: seed.app_name, ...member, role_id: member.role_id ?? "" } },
     };
   });
-};
-
-export const seedCollection = async (
-  model: SeedModel,
-  seed: CollectionSeed,
-): Promise<SeedCounts> => {
-  const upserts = buildCollectionUpserts(seed);
-  const result = await model.bulkWrite(
-    upserts.map(({ filter, update }) => ({ updateOne: { filter, update, upsert: true } })),
-  );
-  const inserted = result.upsertedCount ?? 0;
-  const updated = result.modifiedCount ?? 0;
-  return { inserted, updated, total: inserted + updated };
 };

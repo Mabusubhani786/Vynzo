@@ -1,4 +1,4 @@
-import { Bell, House, Info, LayoutDashboard, LayoutGrid, Settings, Settings2, SquareKanban, Users, UsersRound } from "lucide-react"
+import { Bell, House, Info, LayoutDashboard, LayoutGrid, Settings, Settings2, SquareKanban, Users as Members, UsersRound as MembersRound } from "lucide-react"
 import admin from "./menu-configs/admin.json"
 import employee from "./menu-configs/employee.json"
 import owner from "./menu-configs/owner.json"
@@ -17,7 +17,7 @@ const configs = {
   VIEWER: viewer,
 }
 
-const icons = { Bell, House, Info, LayoutDashboard, LayoutGrid, Settings, Settings2, SquareKanban, Users, UsersRound }
+const icons = { Bell, House, Info, LayoutDashboard, LayoutGrid, Settings, Settings2, SquareKanban, Members, MembersRound }
 const destinations = [
   "/home", "/workspaces", "/notifications", "/about", "/settings",
   "/workspaces/$workspaceId", "/workspaces/$workspaceId/projects",

@@ -3,7 +3,7 @@ import {
   createFileRoute,
   getRouteApi,
 } from "@tanstack/react-router"
-import { getAuthUser } from "@/lib/auth.ts"
+import { getAuthMember } from "@/lib/auth.ts"
 import { getWorkspace, listMembers } from "@/features/workspace/api.ts"
 
 export const workspaceRouteApi = getRouteApi(
@@ -16,9 +16,9 @@ export const Route = createFileRoute("/__mainLayout/workspaces/$workspaceId")({
       getWorkspace(params.workspaceId),
       listMembers(params.workspaceId),
     ])
-    const userId = getAuthUser()?.user_id
-    const navigationRole = workspace.owner_user_id === userId ? "OWNER"
-      : members.find((member) => member.user_id === userId && member.status === "active")?.role_code
+    const memberId = getAuthMember()?.member_id
+    const navigationRole = workspace.owner_member_id === memberId ? "OWNER"
+      : members.find((member) => member.member_id === memberId && member.status === "active")?.role_code
     return { ...workspace, navigationRole }
   },
   component: Outlet,

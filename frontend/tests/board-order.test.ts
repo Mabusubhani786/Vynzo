@@ -15,7 +15,7 @@ const task = (task_id: string, position: number, column_id = "todo"): Task => ({
   team_id: "team",
   title: task_id,
   priority: "medium",
-  reporter_id: "user",
+  reporter_id: "member",
   version: 1,
 })
 

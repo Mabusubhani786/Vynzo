@@ -12,10 +12,11 @@ import {
 } from "@/shared/utils/response.ts";
 import identityController from "@/controllers/identity.controller.ts";
 
-const userSchema = z.object({
+const memberSchema = z.object({
   id: z.string(),
-  user_id: z.string(),
+  member_id: z.string(),
   workspace_id: z.string(),
+  workspace_name: z.string(),
   role_code: z.string(),
   role_id: z.string(),
   role_name: z.string(),
@@ -25,7 +26,7 @@ const userSchema = z.object({
   first_name: z.string().optional(),
   middle_name: z.string().optional(),
   last_name: z.string().optional(),
-  user_name: z.string().optional(),
+  member_name: z.string().optional(),
   avatar: z.string().optional(),
   is_active: z.boolean(),
   created_date: z.string().optional(),
@@ -56,9 +57,9 @@ const changePasswordBody = z.object({
 });
 
 const authResponse = successSchema(
-  z.object({ user: userSchema, access_token: z.string() }),
+  z.object({ member: memberSchema, access_token: z.string() }),
 );
-const userResponse = successSchema(userSchema);
+const memberResponse = successSchema(memberSchema);
 const messageResponse = successSchema(z.null());
 
 const cookieAttributes = (maxAge: number): string => {
@@ -80,7 +81,7 @@ export const registerAuthRoutes = (server: FastifyInstance): void => {
   const authRateLimit = {
     rateLimit: { max: getEnv().RATE_LIMIT_MAX, timeWindow: "1 minute" },
   };
-  const authenticate = { preHandler: makeAuthenticate(identityController.findUserById) };
+  const authenticate = { preHandler: makeAuthenticate(identityController.findMemberById) };
 
   server.post(
     "/api/v1/auth/register",
@@ -103,7 +104,7 @@ export const registerAuthRoutes = (server: FastifyInstance): void => {
         .code(201)
         .send(
           created(
-            { user: result.user, access_token: result.accessToken },
+            { member: result.member, access_token: result.accessToken },
             { message: "Account created" },
           ),
         );
@@ -116,6 +117,7 @@ export const registerAuthRoutes = (server: FastifyInstance): void => {
       schema: {
         tags: ["Identity"],
         summary: "Sign in with email and password",
+        security: [],
         body: loginBody,
         response: { 200: authResponse, ...errorResponses(401, 422, 429, 500) },
       },
@@ -124,7 +126,7 @@ export const registerAuthRoutes = (server: FastifyInstance): void => {
     async (request, reply) => {
       const result = await identityController.login(request.body as z.infer<typeof loginBody>);
       setRefreshCookie(reply, result.refreshToken, result.maxAge);
-      return reply.send(ok({ user: result.user, access_token: result.accessToken }));
+      return reply.send(ok({ member: result.member, access_token: result.accessToken }));
     },
   );
 
@@ -143,7 +145,7 @@ export const registerAuthRoutes = (server: FastifyInstance): void => {
       if (!token) throw new AppError(401, "unauthorized", "Unauthorized");
       const result = await identityController.refresh(token);
       setRefreshCookie(reply, result.refreshToken, result.maxAge);
-      return reply.send(ok({ user: result.user, access_token: result.accessToken }));
+      return reply.send(ok({ member: result.member, access_token: result.accessToken }));
     },
   );
 
@@ -170,12 +172,12 @@ export const registerAuthRoutes = (server: FastifyInstance): void => {
       ...authenticate,
       schema: {
         tags: ["Identity"],
-        summary: "Get the current user",
+        summary: "Get the current member",
         security: [{ bearerAuth: [] }],
-        response: { 200: userResponse, ...errorResponses(401, 500) },
+        response: { 200: memberResponse, ...errorResponses(401, 500) },
       },
     },
-    async (request) => ok(identityController.toPublicUser(request.authUser!)),
+    async (request) => ok(await identityController.toPublicMember(request.authMember!)),
   );
 
   server.patch(
@@ -184,16 +186,16 @@ export const registerAuthRoutes = (server: FastifyInstance): void => {
       ...authenticate,
       schema: {
         tags: ["Identity"],
-        summary: "Update the current user's profile",
+        summary: "Update the current member's profile",
         security: [{ bearerAuth: [] }],
         body: profileBody,
-        response: { 200: userResponse, ...errorResponses(401, 422, 500) },
+        response: { 200: memberResponse, ...errorResponses(401, 422, 500) },
       },
     },
     async (request) =>
       ok(
         await identityController.updateProfile(
-          request.authUser!.id,
+          request.authMember!.id,
           request.body as z.infer<typeof profileBody>,
         ),
         { message: "Profile updated" },
@@ -206,7 +208,7 @@ export const registerAuthRoutes = (server: FastifyInstance): void => {
       ...authenticate,
       schema: {
         tags: ["Identity"],
-        summary: "Change the current user's password",
+        summary: "Change the current member's password",
         security: [{ bearerAuth: [] }],
         body: changePasswordBody,
         response: { 200: messageResponse, ...errorResponses(401, 422, 500) },
@@ -214,7 +216,7 @@ export const registerAuthRoutes = (server: FastifyInstance): void => {
     },
     async (request) => {
       await identityController.changePassword(
-        request.authUser!.id,
+        request.authMember!.id,
         request.body as z.infer<typeof changePasswordBody>,
       );
       return message("Password changed");

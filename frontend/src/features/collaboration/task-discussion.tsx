@@ -8,9 +8,9 @@ import { useAppStore } from "@/store/app-store";
 import { comments, deleteComment, saveComment, type Comment } from "./api";
 
 export function TaskDiscussion({ taskId, projectId, revision }: { taskId: string; projectId: string; revision?: number }) {
-  const userId = useAppStore((store) => store.user?.user_id);
+  const memberId = useAppStore((store) => store.member?.member_id);
   const [items, setItems] = useState<Comment[] | null>(null);
-  const [members, setMembers] = useState<{ user_id: string; name: string }[]>([]);
+  const [members, setMembers] = useState<{ member_id: string; name: string }[]>([]);
   const [content, setContent] = useState("");
   const [editing, setEditing] = useState<string>();
   const [error, setError] = useState("");
@@ -25,7 +25,7 @@ export function TaskDiscussion({ taskId, projectId, revision }: { taskId: string
         setError("");
       }
     }, () => { if (current) setError("Unable to load discussion."); });
-    void request<{ user_id: string; name: string }[]>(`/api/v1/projects/${projectId}/mentionable-members`)
+    void request<{ member_id: string; name: string }[]>(`/api/v1/projects/${projectId}/mentionable-members`)
       .then((rows) => { if (current) setMembers(rows); }, () => undefined);
     return () => { current = false; };
   }, [taskId, projectId, revision]);
@@ -52,7 +52,7 @@ export function TaskDiscussion({ taskId, projectId, revision }: { taskId: string
   };
   const loadMore = async () => {
     try {
-      const before = items?.at(-1)?._id;
+      const before = items?.at(-1)?.id;
       if (!before) return;
       const more = await comments(taskId, before);
       setItems((previous) => [...(previous ?? []), ...more]);
@@ -62,7 +62,7 @@ export function TaskDiscussion({ taskId, projectId, revision }: { taskId: string
     }
   };
   const display = (value: string) => value.replace(/@\[([^\]]+)\]/g, (token, id: string) =>
-    members.find((member) => member.user_id === id)?.name || token);
+    members.find((member) => member.member_id === id)?.name || token);
   return (
     <section className="flex flex-col gap-3" aria-label="Task discussion">
       <h3 className="font-medium">Discussion</h3>
@@ -72,7 +72,7 @@ export function TaskDiscussion({ taskId, projectId, revision }: { taskId: string
         <article key={item.comment_id} className="flex flex-col gap-2 rounded-lg border p-3">
           <p className="text-sm font-medium">{item.author_name}</p>
           <p className="whitespace-pre-wrap break-words text-sm">{display(item.content)}</p>
-          {item.author_id === userId && <div className="flex gap-2">
+          {item.author_id === memberId && <div className="flex gap-2">
             <Button variant="outline" size="sm" disabled={busy} onClick={() => { setEditing(item.comment_id); setContent(item.content); }}>Edit</Button>
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => {
               if (window.confirm("Delete this comment?")) void update(() => deleteComment(taskId, item.comment_id));
@@ -91,7 +91,7 @@ export function TaskDiscussion({ taskId, projectId, revision }: { taskId: string
           if (event.target.value) setContent((value) => `${value} @[${event.target.value}]`.trimStart());
         }}>
           <option value="">Mention a member</option>
-          {members.map((member) => <option key={member.user_id} value={member.user_id}>{member.name}</option>)}
+          {members.map((member) => <option key={member.member_id} value={member.member_id}>{member.name}</option>)}
         </select>}
         <div className="flex gap-2">
           <Button type="submit" disabled={busy || !content.trim()}>{editing ? "Save comment" : "Post comment"}</Button>

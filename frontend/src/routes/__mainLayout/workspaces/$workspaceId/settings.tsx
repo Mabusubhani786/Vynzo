@@ -16,7 +16,7 @@ import { readSession } from "@/lib/session-token.ts";
 export const Route = createFileRoute("/__mainLayout/workspaces/$workspaceId/settings")({
   loader: async ({ params: { workspaceId } }) => {
     const [members, { image }] = await Promise.all([listMembers(workspaceId), getWorkspaceImage(workspaceId)]);
-    const role = members.find((member) => member.user_id === readSession()?.user_id)?.role_code;
+    const role = members.find((member) => member.member_id === readSession()?.member_id)?.role_code;
     return { canEdit: role === "OWNER" || role === "ADMIN", image };
   },
   component: WorkspaceSettingsPage,
@@ -41,7 +41,7 @@ function WorkspaceSettingsPage() {
         </Field>
         <Field>
           <FieldTitle>Owner</FieldTitle>
-          <p className="text-sm">{workspace.owner_user_id}</p>
+          <p className="text-sm">{workspace.owner_member_id}</p>
         </Field>
         <Field>
           <FieldTitle>Status</FieldTitle>

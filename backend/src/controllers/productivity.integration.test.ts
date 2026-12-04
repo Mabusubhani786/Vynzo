@@ -8,8 +8,8 @@ import { getProjectPlanning, updateProjectPlanning } from "./planning.controller
 import { productivityController } from "./productivity.controller.ts";
 
 const uri = process.env.VYNZO_TEST_MONGODB_URI;
-const owner = { user_id: "owner", email: "owner@example.test" };
-const viewer = { user_id: "viewer", email: "viewer@example.test" };
+const owner = { member_id: "owner", email: "owner@example.test" };
+const viewer = { member_id: "viewer", email: "viewer@example.test" };
 
 describe.runIf(Boolean(uri))("project productivity persistence", () => {
   beforeAll(async () => {
@@ -18,8 +18,8 @@ describe.runIf(Boolean(uri))("project productivity persistence", () => {
       serverSelectionTimeoutMS: 5_000,
     });
     await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
-    await Workspace.create({ workspace_id: "workspace", name: "Studio", owner_user_id: owner.user_id });
-    await WorkspaceMembership.create({ workspace_id: "workspace", user_id: viewer.user_id, role_code: "VIEWER" });
+    await Workspace.create({ workspace_id: "workspace", name: "Studio", owner_member_id: owner.member_id });
+    await WorkspaceMembership.create({ workspace_id: "workspace", member_id: viewer.member_id, role_code: "VIEWER" });
   }, 15_000);
 
   afterAll(async () => {

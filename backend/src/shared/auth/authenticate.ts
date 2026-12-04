@@ -2,9 +2,9 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { AppError } from "../errors/index.ts";
 import { verifyAccessToken } from "./token.ts";
 
-export interface AuthenticatedUser {
+export interface AuthenticatedMember {
   id: string;
-  user_id: string;
+  member_id: string;
   workspace_id: string;
   role_code: string;
   role_id: string;
@@ -15,7 +15,7 @@ export interface AuthenticatedUser {
   first_name: string | undefined;
   middle_name: string | undefined;
   last_name: string | undefined;
-  user_name: string | undefined;
+  member_name: string | undefined;
   avatar: string | undefined;
   is_active: boolean;
   created_date: string | undefined;
@@ -27,18 +27,18 @@ export interface AuthenticatedUser {
 
 declare module "fastify" {
   interface FastifyRequest {
-    authUser?: AuthenticatedUser;
+    authMember?: AuthenticatedMember;
   }
 }
 
 export const makeAuthenticate =
-  (findUserById: (id: string) => Promise<AuthenticatedUser | null>) =>
+  (findMemberById: (id: string) => Promise<AuthenticatedMember | null>) =>
   async (request: FastifyRequest, _reply: FastifyReply): Promise<void> => {
     const header = request.headers.authorization;
     const token = header?.startsWith("Bearer ") ? header.slice(7) : "";
-    const userId = token ? verifyAccessToken(token) : null;
-    if (!userId) throw new AppError(401, "unauthorized", "Unauthorized");
-    const user = await findUserById(userId);
-    if (!user?.is_active) throw new AppError(401, "unauthorized", "Unauthorized");
-    request.authUser = user;
+    const memberId = token ? verifyAccessToken(token) : null;
+    if (!memberId) throw new AppError(401, "unauthorized", "Unauthorized");
+    const member = await findMemberById(memberId);
+    if (!member?.is_active) throw new AppError(401, "unauthorized", "Unauthorized");
+    request.authMember = member;
   };

@@ -68,10 +68,10 @@ Standard codes: `bad_request`, `unauthorized`, `forbidden`, `not_found`, `confli
 | Method | Path | Purpose |
 |---|---|---|
 | POST | `/auth/register` | Create account |
-| POST | `/auth/login` | Login, issue access + refresh session |
+| POST | `/auth/login` | Public sign-in with email and password. Issues an access token and a refresh cookie. |
 | POST | `/auth/refresh` | Rotate refresh, issue new access |
 | POST | `/auth/logout` | Revoke refresh session |
-| GET | `/auth/me` | Current user/profile |
+| GET | `/auth/me` | Current member profile |
 
 ## Workspaces / Members / Invitations
 
@@ -82,6 +82,7 @@ Standard codes: `bad_request`, `unauthorized`, `forbidden`, `not_found`, `confli
 | GET | `/workspaces/:workspaceId` | Workspace detail |
 | PATCH | `/workspaces/:workspaceId` | Update workspace |
 | GET | `/workspaces/:workspaceId/members` | List members |
+| GET | `/workspaces/:workspaceId/invitation-roles` | List active roles that workspace owners and admins can assign by invitation |
 | PATCH | `/workspaces/:workspaceId/members/:userId` | Change role |
 | DELETE | `/workspaces/:workspaceId/members/:userId` | Remove member |
 | POST | `/workspaces/:workspaceId/invitations` | Create invitation |

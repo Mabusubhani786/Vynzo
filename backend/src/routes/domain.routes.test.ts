@@ -2,13 +2,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "@/app/build_app.ts";
 import identityController from "@/controllers/identity.controller.ts";
-import type { UserRecord } from "@/schemas/types/user.types.ts";
+import type { MemberRecord } from "@/schemas/types/member.types.ts";
 import { generateAccessToken } from "@/shared/auth/token.ts";
 
-const user = {
-  id: "test-id", user_id: "member", email: "member@example.test", is_active: true,
-} as UserRecord;
-const authorization = `Bearer ${generateAccessToken({ sub: user.id, user_name: user.email }).token}`;
+const member = {
+  id: "test-id", member_id: "member", email: "member@example.test", is_active: true,
+} as MemberRecord;
+const authorization = `Bearer ${generateAccessToken({ sub: member.id, member_name: member.email }).token}`;
 let app: FastifyInstance | undefined;
 
 afterEach(async () => {
@@ -24,7 +24,7 @@ describe("project board", () => {
   });
 
   it("requires a valid position and expected version to move a task", async () => {
-    vi.spyOn(identityController, "findUserById").mockResolvedValue(user);
+    vi.spyOn(identityController, "findMemberById").mockResolvedValue(member);
     app = await buildApp({ registerDocs: false });
     const response = await app.inject({
       method: "PATCH",
@@ -36,7 +36,7 @@ describe("project board", () => {
   });
 
   it("rejects permissions outside the project role allow-list", async () => {
-    vi.spyOn(identityController, "findUserById").mockResolvedValue(user);
+    vi.spyOn(identityController, "findMemberById").mockResolvedValue(member);
     app = await buildApp({ registerDocs: false });
     const response = await app.inject({
       method: "POST",

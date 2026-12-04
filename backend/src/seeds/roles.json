@@ -2,6 +2,7 @@
   "app_name": "vynzo",
   "roles": [
     {
+      "id": 1,
       "code": "OWNER",
       "name": "Owner",
       "scope": "workspace",
@@ -9,13 +10,15 @@
       "is_system": true
     },
     {
+      "id": 2,
       "code": "ADMIN",
       "name": "Admin",
       "scope": "workspace",
-      "description": "Manages Workspace users and invitations.",
+      "description": "Manages Workspace members and invitations.",
       "is_system": true
     },
     {
+      "id": 3,
       "code": "PROJECT_MANAGER",
       "name": "Project Manager",
       "scope": "project",
@@ -23,6 +26,7 @@
       "is_system": true
     },
     {
+      "id": 4,
       "code": "TEAM_LEAD",
       "name": "Team Lead",
       "scope": "team",
@@ -30,6 +34,7 @@
       "is_system": true
     },
     {
+      "id": 5,
       "code": "EMPLOYEE",
       "name": "Employee",
       "scope": "workspace",

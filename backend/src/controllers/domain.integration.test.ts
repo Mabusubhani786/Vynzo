@@ -8,9 +8,9 @@ import { WorkspaceMembership } from "@/schemas/collections/workspace_membership.
 import domain from "./domain.controller.ts";
 
 const uri = process.env.VYNZO_TEST_MONGODB_URI;
-const owner = { user_id: "owner", email: "owner@example.test" };
-const member = { user_id: "member", email: "member@example.test" };
-const viewer = { user_id: "viewer", email: "viewer@example.test" };
+const owner = { member_id: "owner", email: "owner@example.test" };
+const member = { member_id: "member", email: "member@example.test" };
+const viewer = { member_id: "viewer", email: "viewer@example.test" };
 const workspaceId = "workspace";
 
 describe.runIf(Boolean(uri))("project, board, and team-owned tasks", () => {
@@ -20,10 +20,10 @@ describe.runIf(Boolean(uri))("project, board, and team-owned tasks", () => {
       serverSelectionTimeoutMS: 5_000,
     });
     await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
-    await Workspace.create({ workspace_id: workspaceId, name: "Studio", owner_user_id: owner.user_id });
+    await Workspace.create({ workspace_id: workspaceId, name: "Studio", owner_member_id: owner.member_id });
     await WorkspaceMembership.create([
-      { workspace_id: workspaceId, user_id: member.user_id, role_code: "MEMBER" },
-      { workspace_id: workspaceId, user_id: viewer.user_id, role_code: "VIEWER" },
+      { workspace_id: workspaceId, member_id: member.member_id, role_code: "MEMBER" },
+      { workspace_id: workspaceId, member_id: viewer.member_id, role_code: "VIEWER" },
     ]);
   }, 15_000);
 
@@ -48,9 +48,9 @@ describe.runIf(Boolean(uri))("project, board, and team-owned tasks", () => {
     const teamId = board.teams[0]!.team_id;
     const input = { title: "Build board", team_id: teamId, column_id: first.column_id };
     await expect(domain.createTask(viewer, project.project_id, input)).rejects.toMatchObject({ statusCode: 403 });
-    await domain.addTeamMember(owner, teamId, member.user_id, "TEAM_MEMBER");
-    const task = await domain.createTask(member, project.project_id, { ...input, assignee_id: member.user_id });
-    expect(task).toMatchObject({ version: 1, board_id: project.primary_board_id, team_id: teamId, assignee_id: member.user_id });
+    await domain.addTeamMember(owner, teamId, member.member_id, "TEAM_MEMBER");
+    const task = await domain.createTask(member, project.project_id, { ...input, assignee_id: member.member_id });
+    expect(task).toMatchObject({ version: 1, board_id: project.primary_board_id, team_id: teamId, assignee_id: member.member_id });
 
     await expect(domain.changeColumn(owner, first.column_id, null)).rejects.toMatchObject({ statusCode: 409 });
     await expect(domain.removeProjectTeam(owner, project.project_id, teamId)).rejects.toMatchObject({ statusCode: 409 });
@@ -75,7 +75,7 @@ describe.runIf(Boolean(uri))("project, board, and team-owned tasks", () => {
     const secondary = (await domain.saveBoard(owner, project.project_id, undefined, "Secondary"))!;
     const secondaryColumn = (await domain.getBoard(owner, project.project_id, secondary.board_id)).columns[0]!.column_id;
     await Project.updateOne({ project_id: project.project_id }, { $unset: { primary_board_id: "", primary_columns: "" } });
-    const base = { project_id: project.project_id, title: "Imported task", reporter_id: owner.user_id, team_id: project.team_ids[0] };
+    const base = { project_id: project.project_id, title: "Imported task", reporter_id: owner.member_id, team_id: project.team_ids[0] };
     await Task.create([
       { ...base, task_id: "side-task", board_id: secondary.board_id, column_id: secondaryColumn, position: 0 },
       { ...base, task_id: "imported-task", board_id: "imported-board", column_id: "imported-column", position: 1 },
@@ -103,7 +103,7 @@ describe.runIf(Boolean(uri))("project, board, and team-owned tasks", () => {
     const role = await domain.saveProjectRole(owner, projectId, undefined, {
       name: "Column editor", permissions: ["manage_columns"],
     });
-    await domain.setProjectMember(owner, projectId, member.user_id, role!.role_id);
+    await domain.setProjectMember(owner, projectId, member.member_id, role!.role_id);
     const primary = await domain.getBoard(member, projectId);
     expect(primary).toMatchObject({ can_manage: false, can_write: false, can_manage_columns: true });
     await expect(domain.saveBoard(member, projectId, undefined, "Restricted")).rejects.toMatchObject({ statusCode: 403 });
@@ -123,7 +123,7 @@ describe.runIf(Boolean(uri))("project, board, and team-owned tasks", () => {
       column_id: primary.columns[0]!.column_id, position: 0, expected_version: task.version,
     })).rejects.toMatchObject({ statusCode: 404 });
     await expect(domain.saveProjectRole(owner, projectId, role!.role_id, null)).rejects.toMatchObject({ statusCode: 409 });
-    await domain.setProjectMember(owner, projectId, member.user_id, null);
+    await domain.setProjectMember(owner, projectId, member.member_id, null);
     await expect(domain.getBoard(member, projectId, additional!.board_id)).rejects.toMatchObject({ statusCode: 404 });
   });
 });

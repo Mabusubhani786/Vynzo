@@ -7,7 +7,7 @@ import roleController from "@/controllers/role.controller.ts";
 import taskController from "@/controllers/task.controller.ts";
 import taskMemberController from "@/controllers/task_member.controller.ts";
 import teamController from "@/controllers/team.controller.ts";
-import userAuthTokenController from "@/controllers/user_auth_token.controller.ts";
+import memberAuthTokenController from "@/controllers/member_auth_token.controller.ts";
 import workspaceController from "@/controllers/workspace.controller.ts";
 import workspaceMemberController from "@/controllers/workspace_member.controller.ts";
 import workspaceMembershipController from "@/controllers/workspace_membership.controller.ts";
@@ -26,13 +26,13 @@ const crud = (controller: object): CrudController => controller as CrudControlle
 /** Generic CRUD endpoints backed by RestController handlers (preSave/postSave included). */
 export const registerCollectionRoutes = (app: FastifyInstance): void => {
   const authenticate = {
-    preHandler: makeAuthenticate(identityController.findUserById),
+    preHandler: makeAuthenticate(identityController.findMemberById),
   };
 
   const collections: Array<[string, CrudController]> = [
-    ["user", crud(identityController)],
+    ["member", crud(identityController)],
     ["role", crud(roleController)],
-    ["user-auth-token", crud(userAuthTokenController)],
+    ["member-auth-token", crud(memberAuthTokenController)],
     ["workspace", crud(workspaceController)],
     ["invitation", crud(invitationController)],
     ["workspace-membership", crud(workspaceMembershipController)],

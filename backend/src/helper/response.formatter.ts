@@ -42,7 +42,7 @@ export interface ErrorResponse {
 export class MessageGenerator {
   /**
    * Generate success message based on resource and action
-   * @param resource - Resource name (e.g., 'User', 'Role', 'Product')
+   * @param resource - Resource name (e.g., 'Member', 'Role', 'Product')
    * @param action - Action performed (e.g., 'created', 'fetched', 'updated')
    * @param count - Number of items (for plural/singular messages)
    */
@@ -135,7 +135,7 @@ export class ResponseFormatter {
   /**
    * Create success response with conditional pagination
    * @param data - Response data
-   * @param resource - Resource name (e.g., 'role', 'user')
+   * @param resource - Resource name (e.g., 'role', 'member')
    * @param action - Action performed
    * @param totalRecords - Total number of records (required)
    * @param pagination - Optional pagination data (if provided, includes full pagination)

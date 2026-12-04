@@ -9,17 +9,17 @@ import { logger } from "@/shared/utils/logger.ts";
 import { onProjectChange, onWorkspaceAccessChange } from "./project-events.ts";
 
 const room = (projectId: string) => `project:${projectId}`;
-const membershipRoom = (workspaceId: string, userId: string) =>
-  `workspace-member:${JSON.stringify([workspaceId, userId])}`;
+const membershipRoom = (workspaceId: string, memberId: string) =>
+  `workspace-member:${JSON.stringify([workspaceId, memberId])}`;
 
 type SocketIdentity = { subject: string; expiresAt: number; projectId: string };
 
 async function authorize(subject: string, projectId: string) {
-  const user = await identityController.findUserById(subject);
-  if (!user?.is_active) return null;
+  const member = await identityController.findMemberById(subject);
+  if (!member?.is_active) return null;
   try {
-    const project = await domainController.getProject(user, projectId);
-    return { workspaceId: project.workspace_id, userId: user.user_id };
+    const project = await domainController.getProject(member, projectId);
+    return { workspaceId: project.workspace_id, memberId: member.member_id };
   } catch (error) {
     if (error instanceof AppError && [403, 404].includes(error.statusCode)) return null;
     throw error;
@@ -59,7 +59,7 @@ export function installProjectSockets(app: FastifyInstance): void {
       if (!access) return deny("access");
       if (claims.expiresAt <= Date.now()) return deny("token");
       socket.data.identity = { ...claims, projectId } satisfies SocketIdentity;
-      await socket.join([room(projectId), membershipRoom(access.workspaceId, access.userId)]);
+      await socket.join([room(projectId), membershipRoom(access.workspaceId, access.memberId)]);
     } catch {
       logger.warn({ elapsedMs: Math.round(performance.now() - started) }, "Board socket authorization unavailable");
       return deny("server");
@@ -106,8 +106,8 @@ export function installProjectSockets(app: FastifyInstance): void {
     ).catch(() => logger.warn("Board socket room lookup failed"));
   });
 
-  const unsubscribeMembership = onWorkspaceAccessChange(({ workspaceId, userId, removed }) => {
-    const memberRoom = io.in(membershipRoom(workspaceId, userId));
+  const unsubscribeMembership = onWorkspaceAccessChange(({ workspaceId, memberId, removed }) => {
+    const memberRoom = io.in(membershipRoom(workspaceId, memberId));
     if (removed) {
       memberRoom.disconnectSockets(true);
       return;

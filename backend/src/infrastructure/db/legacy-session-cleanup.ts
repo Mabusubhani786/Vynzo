@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 
 export async function cleanLegacySessionFields(apply = false) {
-  const sessions = mongoose.connection.db?.collection("user_auth_token");
+  const sessions = mongoose.connection.db?.collection("member_auth_token");
   if (!sessions) throw new Error("Database connection unavailable");
   const rawFields = { $or: [{ access_token: { $exists: true } }, { refresh_token: { $exists: true } }] };
   const [accessTokens, refreshTokens, withoutHash] = await Promise.all([

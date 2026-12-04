@@ -1,8 +1,8 @@
 import type mongoose from "mongoose";
 
-export interface IUserAuthToken {
+export interface IMemberAuthToken {
   app_name: string;
-  user_id: mongoose.Types.ObjectId;
+  member_id: mongoose.Types.ObjectId;
   token_hash: string;
   expire_date?: Date;
   limit?: number;
@@ -18,7 +18,7 @@ export interface IUserAuthToken {
 
 export interface SessionRecord {
   id: string;
-  userId: string;
+  memberId: string;
   tokenHash: string;
   expireDate: Date | undefined;
   limit: number | undefined;
@@ -29,7 +29,7 @@ export interface SessionRecord {
 }
 
 export interface CreateSessionInput {
-  userId: string;
+  memberId: string;
   tokenHash: string;
   expireDate: Date | undefined;
   limit: number | undefined;

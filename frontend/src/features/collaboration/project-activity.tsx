@@ -32,7 +32,7 @@ export function ProjectActivity({ projectId, revision }: { projectId: string; re
       </ul>
       {hasMore && <Button variant="outline" onClick={async () => {
         try {
-          const rows = await projectActivity(projectId, items?.at(-1)?._id);
+          const rows = await projectActivity(projectId, items?.at(-1)?.id);
           setItems((previous) => [...(previous ?? []), ...rows]);
           setHasMore(rows.length === 50);
         } catch { setError("Unable to load earlier activity."); }

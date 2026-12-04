@@ -1,7 +1,7 @@
 export interface IWorkspaceMembership {
   app_name: string;
   workspace_id: string;
-  user_id: string;
+  member_id: string;
   role_code: string;
   status: "active" | "removed";
   created_date?: Date;
@@ -10,7 +10,7 @@ export interface IWorkspaceMembership {
 
 export interface MembershipRecord {
   workspace_id: string;
-  user_id: string;
+  member_id: string;
   role_code: string;
   status: "active" | "removed";
 }

@@ -1,0 +1,32 @@
+# Backend scripts
+
+Run these commands from `backend/`.
+
+| When | Command |
+|---|---|
+| Daily development | `npm run dev` |
+| Verify a backend change | `npm run verify` |
+| Set up Prisma or change its schema | `npm run prisma:setup` |
+| Update the exported API contract after a route change | `npm run openapi:generate` |
+| Load all development seeds | `npm run db:seed` |
+
+`verify` runs the TypeScript build, Vitest, OpenAPI drift check, and collection mapping check. Set `VYNZO_TEST_MONGODB_URI` to a disposable replica set to include the database integration tests. `prisma:setup` checks collection mappings, validates the schema, runs the guarded `db:push` and `db:indexes`, and generates the client.
+
+`db:push` uses Prisma’s datasource and reviews the diff before writing. It applies additions when the diff has no removals. Mongoose manages sparse, partial, and TTL indexes. If the diff contains only extra runtime indexes, the command leaves them in place and reports that there are no additions.
+
+## Explicit database operations
+
+- `npm run db:indexes` reruns the runtime index setup on its own.
+- `npm run db:seed` loads system roles, sample members, and the sample workspace in that order. Reruns update role definitions and preserve existing members and workspaces. Use `npm run db:seed -- --roles-only` on shared databases. Sample accounts use a known development password.
+- `npm run db:sessions:clean` counts legacy session fields.
+- `npm run db:members:normalize-workspace-ids` counts null or missing member workspace IDs.
+- `npm run db:members:migrate` previews the legacy account, session, notification, and reference renames. See the [database rollout](../../docs/DATABASE.md#member-naming-migration) before applying it.
+
+Maintenance commands default to read-only mode. After verifying the target, pass `-- --apply <expected-database>` to write changes. The role seed stops if it finds the retired `app_name_1_role_code_1` index. Review that index separately on a legacy database.
+
+## Script layout
+
+- `checks/` validates model mappings.
+- `openapi/` checks and regenerates the API contract.
+- `database/` contains explicit index and seed commands.
+- `maintenance/` contains guarded legacy data updates.

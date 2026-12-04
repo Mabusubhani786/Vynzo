@@ -166,7 +166,7 @@ function ProjectProductivity({ projectId, tasks, teams, columns, onOpenTask, can
           <Field><FieldLabel htmlFor={`${id}-assignee`}>Assignee</FieldLabel>
             <NativeSelect id={`${id}-assignee`} name="assignee" value={filters.assignee_id ?? ""} onChange={(event) => updateFilter("assignee_id", event.target.value)}>
               <NativeSelectOption value="">All assignees</NativeSelectOption>
-              {members.map((member) => <NativeSelectOption key={member.user_id} value={member.user_id}>{member.name}</NativeSelectOption>)}
+              {members.map((member) => <NativeSelectOption key={member.member_id} value={member.member_id}>{member.name}</NativeSelectOption>)}
             </NativeSelect>
           </Field>
           <Field><FieldLabel htmlFor={`${id}-due`}>Due date</FieldLabel>

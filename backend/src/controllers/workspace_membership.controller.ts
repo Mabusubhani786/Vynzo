@@ -11,7 +11,7 @@ import workspaceMemberController from "./workspace_member.controller.ts";
 
 interface RawMembership {
   workspace_id: string;
-  user_id: string;
+  member_id: string;
   role_code: string;
   status: "active" | "removed";
 }
@@ -20,13 +20,13 @@ class WorkspaceMembershipController extends RestController<IWorkspaceMembership>
   protected override readonly model = WorkspaceMembership;
 
   constructor() {
-    super({ tableName: "workspace_membership", schema: "workspace_membership", lookupID: "user_id" });
+    super({ tableName: "workspace_membership", schema: "workspace_membership", lookupID: "member_id" });
   }
 
   private toMembership(doc: RawMembership): MembershipRecord {
     return {
       workspace_id: doc.workspace_id,
-      user_id: doc.user_id,
+      member_id: doc.member_id,
       role_code: doc.role_code,
       status: doc.status,
     };
@@ -34,12 +34,12 @@ class WorkspaceMembershipController extends RestController<IWorkspaceMembership>
 
   public async addMembership(input: {
     workspace_id: string;
-    user_id: string;
+    member_id: string;
     role_code: string;
   }): Promise<void> {
-    const userId = await identityController.canonicalUserId(input.user_id, undefined);
+    const memberId = await identityController.canonicalMemberId(input.member_id, undefined);
     const previous = await WorkspaceMembership.findOneAndUpdate(
-      { workspace_id: input.workspace_id, user_id: userId },
+      { workspace_id: input.workspace_id, member_id: memberId },
       { $set: { role_code: input.role_code, status: "active" } },
       { upsert: true, new: false },
     ).lean().exec();
@@ -51,7 +51,7 @@ class WorkspaceMembershipController extends RestController<IWorkspaceMembership>
     }
     await workspaceMemberController.syncWorkspaceMember({
       workspace_id: input.workspace_id,
-      member_id: userId,
+      member_id: memberId,
       role_code: input.role_code,
     });
   }
@@ -63,20 +63,20 @@ class WorkspaceMembershipController extends RestController<IWorkspaceMembership>
 
   public async hasActiveMembership(
     workspace_id: string,
-    user_id: string,
+    member_id: string,
   ): Promise<boolean> {
     return Boolean(
-      await WorkspaceMembership.exists({ workspace_id, user_id, status: "active" }),
+      await WorkspaceMembership.exists({ workspace_id, member_id, status: "active" }),
     );
   }
 
   public async addMembershipInSession(
     session: mongoose.ClientSession,
-    input: { workspace_id: string; user_id: string; role_code: string },
+    input: { workspace_id: string; member_id: string; role_code: string },
   ): Promise<void> {
-    const userId = await identityController.canonicalUserId(input.user_id, session);
+    const memberId = await identityController.canonicalMemberId(input.member_id, session);
     const previous = await WorkspaceMembership.findOneAndUpdate(
-      { workspace_id: input.workspace_id, user_id: userId },
+      { workspace_id: input.workspace_id, member_id: memberId },
       { $set: { role_code: input.role_code, status: "active" } },
       { upsert: true, new: false, session },
     ).lean().exec();
@@ -90,7 +90,7 @@ class WorkspaceMembershipController extends RestController<IWorkspaceMembership>
     await workspaceMemberController.syncWorkspaceMember(
       {
         workspace_id: input.workspace_id,
-        member_id: userId,
+        member_id: memberId,
         role_code: input.role_code,
       },
       session,

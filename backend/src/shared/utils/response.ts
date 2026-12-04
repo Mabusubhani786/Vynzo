@@ -1,10 +1,34 @@
 import { z } from "zod";
+import { Document, Types } from "mongoose";
 import {
   ResponseFormatter,
   Status,
   type ErrorResponse,
   type SuccessResponse,
 } from "../../helper/response.formatter.ts";
+
+export function serializeDocumentIds(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(serializeDocumentIds);
+  if (value instanceof Document) return serializeDocumentIds(value.toJSON());
+  if (!value || typeof value !== "object") return value;
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) return value;
+
+  const { _id, ...fields } = value as Record<string, unknown>;
+  const response = Object.fromEntries(
+    Object.entries(fields).map(([key, field]) => [key, serializeDocumentIds(field)]),
+  );
+  if (Object.hasOwn(value, "_id")) response.id ??= serializeDocumentId(_id);
+  return response;
+}
+
+function serializeDocumentId(id: unknown): unknown {
+  if (id instanceof Types.ObjectId) return id.toHexString();
+  if (id && typeof id === "object" && "$oid" in id && typeof id.$oid === "string") {
+    return id.$oid;
+  }
+  return serializeDocumentIds(id);
+}
 
 /**
  * Compatibility adapters around the shared response formatter.

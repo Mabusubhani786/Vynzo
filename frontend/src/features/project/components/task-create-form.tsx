@@ -51,7 +51,7 @@ export function TaskForm({
   const [conflict, setConflict] = useState(false)
   const team = teams.find((item) => item.team_id === teamId)
   const assignees =
-    team?.member_ids.filter(({ user_id }) => memberNames.has(user_id)) ?? []
+    team?.member_ids.filter(({ member_id }) => memberNames.has(member_id)) ?? []
   const siblings = task
     ? tasksInColumn(tasks, task.column_id).filter(
         (item) =>
@@ -174,7 +174,7 @@ export function TaskForm({
                     setTeamId(event.target.value)
                     if (
                       !nextTeam?.member_ids.some(
-                        (item) => item.user_id === assignee
+                        (item) => item.member_id === assignee
                       )
                     )
                       setAssignee("")
@@ -202,14 +202,14 @@ export function TaskForm({
                 >
                   <NativeSelectOption value="">Unassigned</NativeSelectOption>
                   {assignee &&
-                  !assignees.some(({ user_id }) => user_id === assignee) ? (
+                  !assignees.some(({ member_id }) => member_id === assignee) ? (
                     <NativeSelectOption value={assignee}>
                       Former team member
                     </NativeSelectOption>
                   ) : null}
-                  {assignees.map(({ user_id }) => (
-                    <NativeSelectOption key={user_id} value={user_id}>
-                      {memberNames.get(user_id)}
+                  {assignees.map(({ member_id }) => (
+                    <NativeSelectOption key={member_id} value={member_id}>
+                      {memberNames.get(member_id)}
                     </NativeSelectOption>
                   ))}
                 </NativeSelect>

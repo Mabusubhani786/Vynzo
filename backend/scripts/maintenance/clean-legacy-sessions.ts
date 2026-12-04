@@ -1,13 +1,13 @@
 import mongoose from "mongoose";
-import connectDB from "../src/infrastructure/db/dbConfig.ts";
-import { cleanLegacySessionFields } from "../src/infrastructure/db/legacy-session-cleanup.ts";
+import connectDB from "../../src/infrastructure/db/dbConfig.ts";
+import { cleanLegacySessionFields } from "../../src/infrastructure/db/legacy-session-cleanup.ts";
 
 async function main() {
   const [mode, database, ...rest] = process.argv.slice(2);
   if (rest.length || (mode !== undefined && (mode !== "--apply" || !database))) {
     throw new Error("Usage: npm run db:sessions:clean [-- --apply <expected-database>]");
   }
-  await connectDB();
+  await connectDB({ autoCreate: false, autoIndex: false });
   try {
     if (database && mongoose.connection.name !== database) throw new Error("Unexpected database name");
     console.log(await cleanLegacySessionFields(mode === "--apply"));

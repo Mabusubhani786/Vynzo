@@ -1,7 +1,7 @@
 import { request } from "@/lib/api";
 
 export interface Comment {
-  _id: string;
+  id: string;
   comment_id: string;
   author_id: string;
   author_name: string;
@@ -10,7 +10,7 @@ export interface Comment {
 }
 
 export interface Activity {
-  _id: string;
+  id: string;
   event_id: string;
   type: string;
   occurred_at: string;

@@ -24,7 +24,7 @@ import {
 import { WorkspaceTeamSettings } from "@/features/project/components/workspace-team-settings.tsx"
 import { canManageWorkspaceProjects } from "@/features/project/workspace-permissions.ts"
 import { listMembers } from "@/features/workspace/api.ts"
-import { getAuthUser } from "@/lib/auth.ts"
+import { getAuthMember } from "@/lib/auth.ts"
 import { workspaceRouteApi } from "./route.tsx"
 
 export const Route = createFileRoute(
@@ -55,16 +55,16 @@ function WorkspaceTeamsPage() {
   )
   const activeTeams = teams.filter((candidate) => candidate.status === "active")
   const canManage = canManageWorkspaceProjects(workspace, members)
-  const userId = getAuthUser()?.user_id
+  const memberId = getAuthMember()?.member_id
   const canEdit =
     canManage ||
     !!team?.member_ids.some(
-      (member) => member.user_id === userId && member.role === "TEAM_LEAD"
+      (member) => member.member_id === memberId && member.role === "TEAM_LEAD"
     )
   const memberNames = new Map(
     members
       .filter((member) => member.status === "active")
-      .map((member) => [member.user_id, member.name])
+      .map((member) => [member.member_id, member.name])
   )
   const finish = async (
     action: Promise<unknown>,
@@ -158,18 +158,18 @@ function WorkspaceTeamsPage() {
                   ? finish(renameTeam(team.team_id, name, description), "Team saved.")
                   : finish(createTeam(workspaceId, name, description), "Team created.", true)
               }
-              onAdd={(userId, role) =>
+              onAdd={(memberId, role) =>
                 team
                   ? finish(
-                      addTeamMember(team.team_id, userId, role),
+                      addTeamMember(team.team_id, memberId, role),
                       "Member role saved."
                     )
                   : Promise.resolve()
               }
-              onRemove={(userId) =>
+              onRemove={(memberId) =>
                 team
                   ? finish(
-                      removeTeamMember(team.team_id, userId),
+                      removeTeamMember(team.team_id, memberId),
                       "Member removed."
                     )
                   : Promise.resolve()

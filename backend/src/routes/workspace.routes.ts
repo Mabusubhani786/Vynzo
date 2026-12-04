@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { setRefreshCookie } from "./auth.routes.ts";
-import workspaceController from "@/controllers/workspace.controller.ts";
+import workspaceController, { WORKSPACE_INVITATION_ROLE_CODES } from "@/controllers/workspace.controller.ts";
 import identityController from "@/controllers/identity.controller.ts";
 import { makeAuthenticate } from "@/shared/auth/authenticate.ts";
 import { AppError } from "@/shared/errors/index.ts";
@@ -11,7 +11,7 @@ const workspaceSchema = z.object({
   workspace_id: z.string(),
   app_name: z.string(),
   name: z.string(),
-  owner_user_id: z.string(),
+  owner_member_id: z.string(),
   status: z.enum(["active", "archived"]),
   description: z.string().optional(),
   total_projects: z.number(),
@@ -22,7 +22,7 @@ const workspaceSchema = z.object({
 
 const memberSchema = z.object({
   workspace_id: z.string(),
-  user_id: z.string(),
+  member_id: z.string(),
   role_code: z.string(),
   status: z.enum(["active", "removed"]),
   name: z.string(),
@@ -33,11 +33,12 @@ const workspaceBody = z.object({
   description: z.string().trim().max(500).optional(),
 });
 
+const invitationRoleCode = z.enum(WORKSPACE_INVITATION_ROLE_CODES);
 const invitationBody = z.object({
   email: z.string().trim().email(),
   first_name: z.string().trim().min(1).max(100).optional(),
   last_name: z.string().trim().min(1).max(100).optional(),
-  role_code: z.enum(["ADMIN", "EMPLOYEE"]),
+  role_code: invitationRoleCode,
 });
 
 const activationBody = z.object({
@@ -72,36 +73,36 @@ const invitationViewSchema = z.object({
 });
 
 const actorOf = (request: {
-  authUser?: { user_id: string; email: string; name?: string; role_code?: string };
+  authMember?: { member_id: string; email: string; name?: string; role_code?: string };
 }) => {
-  if (!request.authUser) throw new AppError(401, "unauthorized", "Unauthorized");
+  if (!request.authMember) throw new AppError(401, "unauthorized", "Unauthorized");
   return {
-    user_id: request.authUser.user_id,
-    email: request.authUser.email,
-    ...(request.authUser.name ? { name: request.authUser.name } : {}),
-    ...(request.authUser.role_code ? { role_code: request.authUser.role_code } : {}),
+    member_id: request.authMember.member_id,
+    email: request.authMember.email,
+    ...(request.authMember.name ? { name: request.authMember.name } : {}),
+    ...(request.authMember.role_code ? { role_code: request.authMember.role_code } : {}),
   };
 };
 
 export const registerWorkspaceRoutes = (server: FastifyInstance): void => {
-  const authenticate = { preHandler: makeAuthenticate(identityController.findUserById) };
+  const authenticate = { preHandler: makeAuthenticate(identityController.findMemberById) };
 
-  const memberParams = workspaceParams.extend({ userId: z.string().min(1) });
-  const memberRole = z.object({ role_code: z.enum(["ADMIN", "EMPLOYEE"]) });
-  server.patch("/api/v1/workspaces/:workspaceId/members/:userId", {
+  const memberParams = workspaceParams.extend({ memberId: z.string().min(1) });
+  const memberRole = z.object({ role_code: invitationRoleCode });
+  server.patch("/api/v1/workspaces/:workspaceId/members/:memberId", {
     ...authenticate,
     schema: { tags: ["Workspace"], params: memberParams, body: memberRole, response: { 200: successSchema(z.null()), ...errorResponses(401, 403, 404, 422, 500) } },
   }, async (request) => {
-    const { workspaceId, userId } = memberParams.parse(request.params);
-    await workspaceController.changeMember(actorOf(request), workspaceId, userId, memberRole.parse(request.body).role_code);
+    const { workspaceId, memberId } = memberParams.parse(request.params);
+    await workspaceController.changeMember(actorOf(request), workspaceId, memberId, memberRole.parse(request.body).role_code);
     return ok(null);
   });
-  server.delete("/api/v1/workspaces/:workspaceId/members/:userId", {
+  server.delete("/api/v1/workspaces/:workspaceId/members/:memberId", {
     ...authenticate,
     schema: { tags: ["Workspace"], params: memberParams, response: { 200: successSchema(z.null()), ...errorResponses(401, 403, 404, 422, 500) } },
   }, async (request) => {
-    const { workspaceId, userId } = memberParams.parse(request.params);
-    await workspaceController.changeMember(actorOf(request), workspaceId, userId);
+    const { workspaceId, memberId } = memberParams.parse(request.params);
+    await workspaceController.changeMember(actorOf(request), workspaceId, memberId);
     return ok(null);
   });
 
@@ -229,6 +230,22 @@ export const registerWorkspaceRoutes = (server: FastifyInstance): void => {
       ),
   );
 
+  server.get("/api/v1/workspaces/:workspaceId/invitation-roles", {
+    ...authenticate,
+    schema: {
+      tags: ["Workspace"],
+      summary: "List roles available for workspace invitations",
+      params: workspaceParams,
+      response: {
+        200: successSchema(z.array(z.object({ code: invitationRoleCode, name: z.string() }))),
+        ...errorResponses(401, 403, 404, 500),
+      },
+    },
+  }, async (request) => {
+    const { workspaceId } = workspaceParams.parse(request.params);
+    return ok(await workspaceController.listInvitationRoles(actorOf(request), workspaceId));
+  });
+
   server.post(
     "/api/v1/workspaces/:workspaceId/invitations",
     {
@@ -326,7 +343,7 @@ export const registerWorkspaceRoutes = (server: FastifyInstance): void => {
         request.body as z.infer<typeof activationBody>,
       );
       setRefreshCookie(reply, auth.refreshToken, auth.maxAge);
-      return ok({ workspace, auth: { user: auth.user, access_token: auth.accessToken } });
+      return ok({ workspace, auth: { member: auth.member, access_token: auth.accessToken } });
     },
   );
 

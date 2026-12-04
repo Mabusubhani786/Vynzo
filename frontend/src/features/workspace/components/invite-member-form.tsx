@@ -13,29 +13,31 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { inviteMember, type InvitationResult } from "../api.ts";
-
-const ROLE_ITEMS = [
-  { value: "ADMIN", label: "Admin" },
-  { value: "EMPLOYEE", label: "Employee" },
-];
+import { inviteMember, type InvitationResult, type InvitationRole } from "../api.ts";
 
 interface Props {
   workspaceId: string;
+  roles: InvitationRole[] | null;
   onInvited?: (result: InvitationResult) => void;
 }
 
-export function InviteMemberForm({ workspaceId, onInvited }: Props) {
+export function InviteMemberForm({ workspaceId, roles, onInvited }: Props) {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState("EMPLOYEE");
+  const [selectedRole, setSelectedRole] = useState<InvitationRole["code"] | null>(null);
+  const roleItems = (roles ?? []).map(({ code, name }) => ({ value: code, label: name }));
+  const role = roleItems.find(({ value }) => value === selectedRole)?.value
+    ?? roleItems.find(({ value }) => value === "EMPLOYEE")?.value
+    ?? roleItems[0]?.value
+    ?? null;
   const [result, setResult] = useState<InvitationResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!role) return;
     setError(null);
     setBusy(true);
     try {
@@ -75,26 +77,26 @@ export function InviteMemberForm({ workspaceId, onInvited }: Props) {
           </Field>
           <Field>
             <FieldLabel htmlFor="invite-role">Role</FieldLabel>
-            <Select items={ROLE_ITEMS} value={role} onValueChange={(value) => setRole(value ?? "EMPLOYEE")}>
+            <Select items={roleItems} value={role} onValueChange={setSelectedRole} disabled={roleItems.length === 0}>
               <SelectTrigger id="invite-role" className="w-full">
-                <SelectValue />
+                <SelectValue placeholder="No roles available" />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
-                  {ROLE_ITEMS.map((item) => (
+                  {roleItems.map((item) => (
                     <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
                   ))}
                 </SelectGroup>
               </SelectContent>
             </Select>
           </Field>
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" disabled={busy || !role}>
             {busy ? "Sending..." : "Invite"}
           </Button>
         </FieldGroup>
-        {error ? (
+        {error || roles === null ? (
           <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
+            <AlertDescription>{error ?? "Unable to load invitation roles."}</AlertDescription>
           </Alert>
         ) : null}
         {result ? (

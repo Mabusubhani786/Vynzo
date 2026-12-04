@@ -3,11 +3,12 @@ import mongoose, { type ClientSession } from "mongoose";
 import { getEnv } from "@/config/env.ts";
 import RestController from "@/helper/rest.controller.ts";
 import { Workspace } from "@/schemas/collections/workspace.schema.ts";
-import { User } from "@/schemas/collections/user.schema.ts";
-import { UserNotification } from "@/schemas/collections/collaboration.schema.ts";
+import { Member } from "@/schemas/collections/member.schema.ts";
+import { Role } from "@/schemas/collections/role.schema.ts";
+import { MemberNotification } from "@/schemas/collections/collaboration.schema.ts";
 import { WorkspaceMembership } from "@/schemas/collections/workspace_membership.schema.ts";
 import type { InvitationRecord } from "@/schemas/types/invitation.types.ts";
-import type { Actor } from "@/schemas/types/user.types.ts";
+import type { Actor } from "@/schemas/types/member.types.ts";
 import type {
   IWorkspace,
   WorkspaceRecord,
@@ -25,7 +26,12 @@ import roleController from "./role.controller.ts";
 import workspaceMembershipController from "./workspace_membership.controller.ts";
 
 const APP_NAME = "vynzo";
-const INVITABLE_ROLES = ["ADMIN", "EMPLOYEE"];
+export const WORKSPACE_INVITATION_ROLE_CODES = ["ADMIN", "EMPLOYEE"] as const;
+const invitationRoleFilter = {
+  app_name: APP_NAME,
+  scope: "workspace",
+  is_active: true,
+} as const;
 const MANAGER_ROLES = ["OWNER", "ADMIN"];
 
 async function notifyInvitee(
@@ -33,11 +39,11 @@ async function notifyInvitee(
   workspaceName: string,
   session: ClientSession,
 ) {
-  const recipient = await User.findOne({ email: invitation.email, is_active: { $ne: false } })
-    .select("user_id").session(session).lean().exec();
+  const recipient = await Member.findOne({ email: invitation.email, is_active: { $ne: false } })
+    .select("member_id").session(session).lean().exec();
   if (!recipient) return;
-  await UserNotification.updateOne(
-    { user_id: recipient.user_id, event_id: `invitation:${invitation.invitation_id}` },
+  await MemberNotification.updateOne(
+    { member_id: recipient.member_id, event_id: `invitation:${invitation.invitation_id}` },
     { $setOnInsert: { kind: "workspace_invitation", notification_id: randomUUID(),
       workspace_id: invitation.workspace_id, invitation_id: invitation.invitation_id,
       title: `You're invited to ${workspaceName}` } },
@@ -50,7 +56,7 @@ interface RawWorkspace {
   app_name: string;
   name: string;
   description?: string;
-  owner_user_id: string;
+  owner_member_id: string;
   status: "active" | "archived";
   total_projects?: number;
   total_members?: number;
@@ -78,7 +84,7 @@ class WorkspaceController extends RestController<
       app_name: doc.app_name,
       name: doc.name,
       ...(doc.description ? { description: doc.description } : {}),
-      owner_user_id: doc.owner_user_id,
+      owner_member_id: doc.owner_member_id,
       status: doc.status,
       total_projects: doc.total_projects ?? 0,
       total_members: doc.total_members ?? 0,
@@ -93,7 +99,7 @@ class WorkspaceController extends RestController<
     app_name: string;
     name: string;
     description?: string;
-    owner_user_id: string;
+    owner_member_id: string;
   }, session: mongoose.ClientSession): Promise<WorkspaceRecord> {
     const doc = await new Workspace(input).save({ session });
     return this.toWorkspace(doc.toObject() as RawWorkspace);
@@ -107,13 +113,13 @@ class WorkspaceController extends RestController<
     return doc ? this.toWorkspace(doc as RawWorkspace) : null;
   }
 
-  public async listWorkspacesForUser(
+  public async listWorkspacesForMember(
     app_name: string,
-    user_id: string
+    member_id: string
   ): Promise<WorkspaceRecord[]> {
     const memberOf = await WorkspaceMembership.find({
       app_name,
-      user_id,
+      member_id,
       status: "active",
     })
       .lean()
@@ -122,7 +128,7 @@ class WorkspaceController extends RestController<
     const docs = await Workspace.find({
       app_name,
       status: "active",
-      $or: [{ owner_user_id: user_id }, { workspace_id: { $in: ids } }],
+      $or: [{ owner_member_id: member_id }, { workspace_id: { $in: ids } }],
     })
       .lean()
       .exec();
@@ -152,11 +158,11 @@ class WorkspaceController extends RestController<
 
   private async requireRole(
     workspaceId: string,
-    userId: string
+    memberId: string
   ): Promise<string> {
     const workspace = await this.findWorkspaceOr404(workspaceId);
-    if (workspace.owner_user_id === userId) return "OWNER";
-    const membership = await WorkspaceMembership.findOne({ workspace_id: workspaceId, user_id: userId, status: "active" })
+    if (workspace.owner_member_id === memberId) return "OWNER";
+    const membership = await WorkspaceMembership.findOne({ workspace_id: workspaceId, member_id: memberId, status: "active" })
       .select("role_code").lean().exec();
     if (!membership) throw new AppError(404, "not_found", "Workspace not found");
     return membership.role_code;
@@ -164,9 +170,9 @@ class WorkspaceController extends RestController<
 
   private async requireManager(
     workspaceId: string,
-    userId: string
+    memberId: string
   ): Promise<void> {
-    const role = await this.requireRole(workspaceId, userId);
+    const role = await this.requireRole(workspaceId, memberId);
     if (!MANAGER_ROLES.includes(role)) {
       throw new AppError(403, "forbidden", "Insufficient permissions");
     }
@@ -227,27 +233,27 @@ class WorkspaceController extends RestController<
         workspace_id: workspaceId,
         app_name: APP_NAME,
         ...input,
-        owner_user_id: actor.user_id,
+        owner_member_id: actor.member_id,
       }, session);
       await workspaceMembershipController.addMembershipInSession(session, {
         workspace_id: workspaceId,
-        user_id: actor.user_id,
+        member_id: actor.member_id,
         role_code: "OWNER",
       });
     });
-    recordWorkspaceActivity(workspaceId, actor.user_id, "workspace.created", workspaceId);
+    recordWorkspaceActivity(workspaceId, actor.member_id, "workspace.created", workspaceId);
     return this.findWorkspaceOr404(workspaceId);
   }
 
   public listWorkspaces(actor: Actor) {
-    return this.listWorkspacesForUser(APP_NAME, actor.user_id);
+    return this.listWorkspacesForMember(APP_NAME, actor.member_id);
   }
 
   public async getWorkspace(
     actor: Actor,
     workspaceId: string
   ): Promise<WorkspaceRecord> {
-    await this.requireRole(workspaceId, actor.user_id);
+    await this.requireRole(workspaceId, actor.member_id);
     return this.findWorkspaceOr404(workspaceId);
   }
 
@@ -256,22 +262,22 @@ class WorkspaceController extends RestController<
     workspaceId: string,
     patch: { name?: string; description?: string }
   ): Promise<WorkspaceRecord> {
-    await this.requireManager(workspaceId, actor.user_id);
+    await this.requireManager(workspaceId, actor.member_id);
     const updated = await this.updateWorkspaceRecord(workspaceId, patch);
     if (!updated) throw new AppError(404, "not_found", "Workspace not found");
-    recordWorkspaceActivity(workspaceId, actor.user_id, "workspace.updated", workspaceId);
+    recordWorkspaceActivity(workspaceId, actor.member_id, "workspace.updated", workspaceId);
     return updated;
   }
 
   public async getImage(actor: Actor, workspaceId: string) {
-    await this.requireRole(workspaceId, actor.user_id);
+    await this.requireRole(workspaceId, actor.member_id);
     const workspace = await Workspace.findOne({ app_name: APP_NAME, workspace_id: workspaceId, status: "active" })
       .select("+image_data").lean().exec();
     return { image: workspace?.image_data ?? null };
   }
 
   public async updateImage(actor: Actor, workspaceId: string, image: string | null) {
-    await this.requireManager(workspaceId, actor.user_id);
+    await this.requireManager(workspaceId, actor.member_id);
     if (image !== null) {
       const match = /^data:(image\/(png|jpeg));base64,([a-zA-Z0-9+/=]+)$/.exec(image);
       if (!match) throw new AppError(422, "validation_error", "Choose a PNG or JPEG image");
@@ -283,31 +289,31 @@ class WorkspaceController extends RestController<
       image === null ? { $unset: { image_data: "" } } : { $set: { image_data: image } },
     ).exec();
     if (!result.matchedCount) throw new AppError(404, "not_found", "Workspace not found");
-    recordWorkspaceActivity(workspaceId, actor.user_id, "workspace.image_updated", workspaceId);
+    recordWorkspaceActivity(workspaceId, actor.member_id, "workspace.image_updated", workspaceId);
     return { image };
   }
 
   public async listMembers(actor: Actor, workspaceId: string) {
-    await this.requireRole(workspaceId, actor.user_id);
+    await this.requireRole(workspaceId, actor.member_id);
     const workspace = await this.findWorkspaceOr404(workspaceId);
     const members = await workspaceMembershipController.listMembers(workspaceId);
-    if (!members.some((member) => member.user_id === workspace.owner_user_id)) {
-      members.unshift({ workspace_id: workspaceId, user_id: workspace.owner_user_id, role_code: "OWNER", status: "active" });
+    if (!members.some((member) => member.member_id === workspace.owner_member_id)) {
+      members.unshift({ workspace_id: workspaceId, member_id: workspace.owner_member_id, role_code: "OWNER", status: "active" });
     }
-    const users = await identityController.resolveMembers(members.map((member) => member.user_id), undefined);
-    return members.map((member) => ({ ...member, name: users.get(member.user_id)?.name ?? "" }));
+    const profiles = await identityController.resolveMembers(members.map((member) => member.member_id), undefined);
+    return members.map((member) => ({ ...member, name: profiles.get(member.member_id)?.name ?? "" }));
   }
 
-  public async changeMember(actor: Actor, workspaceId: string, userId: string, role?: "ADMIN" | "EMPLOYEE") {
-    const actorRole = await this.requireRole(workspaceId, actor.user_id);
-    if (actorRole !== "OWNER" && (actorRole !== "ADMIN" || role || actor.user_id === userId)) {
+  public async changeMember(actor: Actor, workspaceId: string, memberId: string, role?: typeof WORKSPACE_INVITATION_ROLE_CODES[number]) {
+    const actorRole = await this.requireRole(workspaceId, actor.member_id);
+    if (actorRole !== "OWNER" && (actorRole !== "ADMIN" || role || actor.member_id === memberId)) {
       throw new AppError(403, "forbidden", "Insufficient permissions to change membership");
     }
     const workspace = await this.findWorkspaceOr404(workspaceId);
-    if (workspace.owner_user_id === userId) throw new AppError(422, "validation_error", "The workspace owner cannot be changed here");
+    if (workspace.owner_member_id === memberId) throw new AppError(422, "validation_error", "The workspace owner cannot be changed here");
     await mongoose.connection.transaction(async (session) => {
       const result = await WorkspaceMembership.updateOne(
-        { workspace_id: workspaceId, user_id: userId, status: "active",
+        { workspace_id: workspaceId, member_id: memberId, status: "active",
           ...(actorRole === "ADMIN" ? { role_code: { $nin: ["OWNER", "ADMIN"] } } : {}) },
         { $set: role ? { role_code: role } : { status: "removed" } },
         { session },
@@ -316,9 +322,15 @@ class WorkspaceController extends RestController<
       if (!role) {
         await Workspace.updateOne({ workspace_id: workspaceId, total_members: { $gt: 0 } }, { $inc: { total_members: -1 } }, { session });
       }
-      await recordWorkspaceActivity(workspaceId, actor.user_id, role ? "member.role_changed" : "member.removed", userId, session);
+      await recordWorkspaceActivity(workspaceId, actor.member_id, role ? "member.role_changed" : "member.removed", memberId, session);
     });
-    publishWorkspaceAccessChange({ workspaceId, userId, removed: !role });
+    publishWorkspaceAccessChange({ workspaceId, memberId, removed: !role });
+  }
+
+  public async listInvitationRoles(actor: Actor, workspaceId: string) {
+    await this.requireManager(workspaceId, actor.member_id);
+    return Role.find({ ...invitationRoleFilter, code: { $in: WORKSPACE_INVITATION_ROLE_CODES } })
+      .select("code name -_id").sort({ id: 1, code: 1 }).lean().exec();
   }
 
   public async createInvitation(
@@ -331,8 +343,11 @@ class WorkspaceController extends RestController<
       role_code: string;
     }
   ): Promise<{ invitation: InvitationRecord; token: string; link: string; temporary_password?: string }> {
-    await this.requireManager(workspaceId, actor.user_id);
-    if (!INVITABLE_ROLES.includes(input.role_code)) {
+    await this.requireManager(workspaceId, actor.member_id);
+    if (!await Role.exists({
+      ...invitationRoleFilter,
+      code: { $in: WORKSPACE_INVITATION_ROLE_CODES, $eq: input.role_code },
+    })) {
       throw new AppError(422, "validation_error", "Invalid role");
     }
     const email = input.email.trim().toLowerCase();
@@ -344,13 +359,13 @@ class WorkspaceController extends RestController<
       workspace_id: workspaceId,
       email,
       first_name: (input.first_name ?? "Invited").trim(),
-      last_name: (input.last_name ?? "User").trim(),
+      last_name: (input.last_name ?? "Member").trim(),
       role_code: input.role_code,
       token_hash: hashToken(token),
       temp_password_hash: await hashPassword(temporaryPassword),
       invited_by_name: actor.name ?? "The workspace owner",
       expires_at: new Date(Date.now() + getEnv().INVITATION_TTL_SECONDS * 1000),
-      invited_by: actor.user_id,
+      invited_by: actor.member_id,
     };
     await mongoose.connection.transaction(async (session) => {
       await Workspace.updateOne({ workspace_id: workspaceId }, { $currentDate: { updated_date: true } }, { session }).exec();
@@ -372,7 +387,7 @@ class WorkspaceController extends RestController<
     });
     const invitation = await invitationController.findInvitationById(invitationInput.invitation_id);
     if (!invitation) throw new AppError(500, "internal_error", "Invitation could not be loaded");
-    recordWorkspaceActivity(workspaceId, actor.user_id, "invitation.created", invitation.invitation_id);
+    recordWorkspaceActivity(workspaceId, actor.member_id, "invitation.created", invitation.invitation_id);
 
     return { invitation, token, link: this.invitationLink(token), ...(delivery === "link" && { temporary_password: temporaryPassword }) };
   }
@@ -402,7 +417,7 @@ class WorkspaceController extends RestController<
     }
   ) {
     const invitation = await this.usableInvitation(token);
-    if (await identityController.findUserByEmail(invitation.email)) {
+    if (await identityController.findMemberByEmail(invitation.email)) {
       throw new AppError(
         409,
         "conflict",
@@ -421,29 +436,29 @@ class WorkspaceController extends RestController<
     const role = await roleController.resolveRole(undefined, [
       invitation.role_code,
     ]);
-    const userId = randomBytes(12).toString("hex");
+    const memberId = randomBytes(12).toString("hex");
     await invitationController.activateInvitationAtomic({
       invitation_id: invitation.invitation_id,
       token_hash: invitation.token_hash,
       workspace_id: invitation.workspace_id,
-      user_id: userId,
-      user_id_value: randomUUID(),
+      member_id: memberId,
+      member_id_value: randomUUID(),
       email: invitation.email,
       first_name: input.first_name.trim() || invitation.first_name || "Invited",
-      last_name: input.last_name.trim() || invitation.last_name || "User",
+      last_name: input.last_name.trim() || invitation.last_name || "Member",
       role_code: invitation.role_code,
       role_id: role.role_id,
       role_name: role.role_name,
       passwordHash: await hashPassword(input.new_password),
     });
 
-    const user = await identityController.findUserById(userId);
-    if (!user) throw new AppError(500, "internal_error", "Activation failed");
+    const member = await identityController.findMemberById(memberId);
+    if (!member) throw new AppError(500, "internal_error", "Activation failed");
     const workspace = await this.findWorkspaceOr404(invitation.workspace_id);
-    recordWorkspaceActivity(workspace.workspace_id, user.user_id, "invitation.accepted", invitation.invitation_id);
+    recordWorkspaceActivity(workspace.workspace_id, member.member_id, "invitation.accepted", invitation.invitation_id);
     return {
       workspace,
-      auth: await identityController.issueAuthForUser(user),
+      auth: await identityController.issueAuthForMember(member),
     };
   }
 
@@ -462,7 +477,7 @@ class WorkspaceController extends RestController<
     if (
       await workspaceMembershipController.hasActiveMembership(
         invitation.workspace_id,
-        actor.user_id
+        actor.member_id
       )
     ) {
       throw new AppError(409, "conflict", "Already a member of this workspace");
@@ -471,17 +486,17 @@ class WorkspaceController extends RestController<
       invitation_id: invitation.invitation_id,
       token_hash: invitation.token_hash,
       workspace_id: invitation.workspace_id,
-      user_id: actor.user_id,
+      member_id: actor.member_id,
       role_code: invitation.role_code,
     });
     if (!accepted)
       throw new AppError(409, "conflict", "Invitation is no longer available");
-    recordWorkspaceActivity(invitation.workspace_id, actor.user_id, "invitation.accepted", invitation.invitation_id);
+    recordWorkspaceActivity(invitation.workspace_id, actor.member_id, "invitation.accepted", invitation.invitation_id);
     return this.findWorkspaceOr404(invitation.workspace_id);
   }
 
   public async listInvitations(actor: Actor, workspaceId: string) {
-    await this.requireManager(workspaceId, actor.user_id);
+    await this.requireManager(workspaceId, actor.member_id);
     const invitations = await invitationController.listInvitations(workspaceId);
     return invitations.map((invitation) => this.invitationView(invitation));
   }
@@ -491,7 +506,7 @@ class WorkspaceController extends RestController<
     workspaceId: string,
     invitationId: string
   ): Promise<{ invitation: InvitationRecord; link: string; token: string; temporary_password?: string }> {
-    await this.requireManager(workspaceId, actor.user_id);
+    await this.requireManager(workspaceId, actor.member_id);
     const invitation = await invitationController.findInvitationById(
       invitationId
     );
@@ -528,7 +543,7 @@ class WorkspaceController extends RestController<
       link: this.invitationLink(token),
       temporaryPassword,
     });
-    recordWorkspaceActivity(workspaceId, actor.user_id, "invitation.resent", invitationId);
+    recordWorkspaceActivity(workspaceId, actor.member_id, "invitation.resent", invitationId);
     return {
       invitation: updated,
       link: this.invitationLink(token),
@@ -542,7 +557,7 @@ class WorkspaceController extends RestController<
     workspaceId: string,
     invitationId: string
   ): Promise<void> {
-    await this.requireManager(workspaceId, actor.user_id);
+    await this.requireManager(workspaceId, actor.member_id);
     const invitation = await invitationController.findInvitationById(
       invitationId
     );
@@ -550,7 +565,7 @@ class WorkspaceController extends RestController<
       throw new AppError(404, "not_found", "Invitation not found");
     }
     await invitationController.revokeInvitation(invitationId);
-    recordWorkspaceActivity(workspaceId, actor.user_id, "invitation.revoked", invitationId);
+    recordWorkspaceActivity(workspaceId, actor.member_id, "invitation.revoked", invitationId);
   }
 }
 

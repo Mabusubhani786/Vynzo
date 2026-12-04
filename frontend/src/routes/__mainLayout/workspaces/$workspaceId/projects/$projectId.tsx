@@ -6,7 +6,7 @@ import {
   useRouter,
 } from "@tanstack/react-router"
 import { useCallback, useState } from "react"
-import { ArrowLeft, Plus, Settings2, Users } from "lucide-react"
+import { ArrowLeft, Plus, Settings2, Users as Members } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -35,7 +35,7 @@ import { listMembers } from "@/features/workspace/api.ts"
 import { previewTaskMove } from "@/features/project/board-order.ts"
 import { useBoardConnection } from "@/features/project/use-board-connection.ts"
 import { ApiError } from "@/lib/api.ts"
-import { getAuthUser } from "@/lib/auth.ts"
+import { getAuthMember } from "@/lib/auth.ts"
 import { workspaceRouteApi } from "../route.tsx"
 
 const projectViews = ["board", "overview", "activity", "productivity", "integrations"] as const
@@ -155,12 +155,12 @@ function ProjectBoard() {
   } = Route.useLoaderData()
   const { workspaceId, projectId } = Route.useParams()
   const workspace = workspaceRouteApi.useLoaderData()
-  const userId = getAuthUser()?.user_id
+  const memberId = getAuthMember()?.member_id
   const canAudit =
-    workspace.owner_user_id === userId ||
+    workspace.owner_member_id === memberId ||
     members.some(
       (member) =>
-        member.user_id === userId &&
+        member.member_id === memberId &&
         member.status === "active" &&
         ["OWNER", "ADMIN"].includes(member.role_code)
     )
@@ -218,7 +218,7 @@ function ProjectBoard() {
   const memberNames = new Map(
     members
       .filter((member) => member.status === "active")
-      .map((member) => [member.user_id, member.name])
+      .map((member) => [member.member_id, member.name])
   )
   const finish = async (
     action: Promise<unknown>,
@@ -317,7 +317,7 @@ function ProjectBoard() {
               setDetail({ type: "teams" })
             }}
           >
-            <Users data-icon="inline-start" aria-hidden="true" /> Teams
+            <Members data-icon="inline-start" aria-hidden="true" /> Teams
           </Button>
           {snapshot.can_manage ? (
             <Button

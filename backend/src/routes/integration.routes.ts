@@ -34,12 +34,12 @@ const hookBody = z.object({ url: z.url().max(2048) });
 const tags = ["Integrations"];
 const response = { 200: successSchema(z.unknown()), ...errorResponses(401, 403, 404, 409, 422, 429, 500) };
 const actor = (request: FastifyRequest) => {
-  if (!request.authUser) throw new AppError(401, "unauthorized", "Unauthorized");
-  return request.authUser;
+  if (!request.authMember) throw new AppError(401, "unauthorized", "Unauthorized");
+  return request.authMember;
 };
 
 export function registerIntegrationRoutes(app: FastifyInstance): void {
-  const preHandler = makeAuthenticate(identityController.findUserById);
+  const preHandler = makeAuthenticate(identityController.findMemberById);
   const root = "/api/v1/projects/:projectId";
   app.get(`${root}/integrations`, {
     preHandler, schema: { tags, params: project, response },
@@ -79,7 +79,7 @@ export function registerIntegrationRoutes(app: FastifyInstance): void {
     schema: {
       tags, params: project, body: importBody, response,
       summary: "Import top-level tasks into the destination project's primary board",
-      description: "Send the tasks list only. Each row needs active team and primary-board column IDs in the destination. Identical rows in the same order are safe to retry as the same user.",
+      description: "Send the tasks list only. Each row needs active team and primary-board column IDs in the destination. Identical rows in the same order are safe to retry as the same member.",
     },
   }, async (request) => ok(await integrations.importTasks(actor(request), project.parse(request.params).projectId,
     importBody.parse(request.body).tasks.map((item) => ({ ...item, ...(item.description === undefined ? { description: "" } : { description: item.description }) })))));

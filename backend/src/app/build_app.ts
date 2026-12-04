@@ -21,8 +21,8 @@ import { registerDomainRoutes } from "../routes/domain.routes.ts";
 import { registerMemberAccessRoutes } from "../routes/member_access.routes.ts";
 import { registerCollaborationRoutes } from "../routes/collaboration.routes.ts";
 import { registerProductivityRoutes } from "../routes/productivity.routes.ts";
-import { installCollaborationEvents, notifyUser } from "../controllers/collaboration.controller.ts";
-import { ProjectActivity, UserNotification } from "../schemas/collections/collaboration.schema.ts";
+import { installCollaborationEvents, notifyMember } from "../controllers/collaboration.controller.ts";
+import { ProjectActivity, MemberNotification } from "../schemas/collections/collaboration.schema.ts";
 import { ProjectEventOutbox, TaskRecurrence, WebhookDelivery } from "../schemas/collections/integration.schema.ts";
 import { startDueReminders } from "../controllers/productivity.notifications.ts";
 import { registerIntegrationRoutes } from "../routes/integration.routes.ts";
@@ -30,7 +30,7 @@ import { startIntegrationWorkers } from "../controllers/integration.controller.t
 import { installErrorHandler } from "../shared/errors/index.ts";
 import { logger } from "../shared/utils/logger.ts";
 import { installProjectSockets } from "../shared/realtime/socket.ts";
-import { errorSchema, fail, ok, successSchema } from "../shared/utils/response.ts";
+import { errorSchema, fail, ok, serializeDocumentIds, successSchema } from "../shared/utils/response.ts";
 
 export interface BuildAppOptions {
   checkDb?: () => boolean;
@@ -44,6 +44,9 @@ export const buildApp = async (options: BuildAppOptions = {}) => {
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
+  app.addHook("preSerialization", async (_request, _reply, payload) =>
+    serializeDocumentIds(payload),
+  );
 
   await app.register(helmet, { contentSecurityPolicy: false });
   await app.register(cors, {
@@ -135,9 +138,9 @@ export const buildApp = async (options: BuildAppOptions = {}) => {
   app.addHook("onClose", async () => { unsubscribeCollaboration(); });
   if (options.startWorkers) {
     await Promise.all([
-      ProjectActivity.init(), UserNotification.init(), ProjectEventOutbox.init(), TaskRecurrence.init(), WebhookDelivery.init(),
+      ProjectActivity.init(), MemberNotification.init(), ProjectEventOutbox.init(), TaskRecurrence.init(), WebhookDelivery.init(),
     ]);
-    const stopReminders = startDueReminders(notifyUser);
+    const stopReminders = startDueReminders(notifyMember);
     const stopIntegrations = startIntegrationWorkers();
     app.addHook("onClose", async () => { stopReminders(); stopIntegrations(); });
   }

@@ -55,7 +55,7 @@ export interface SavedView {
 }
 
 export interface MentionableMember {
-  user_id: string;
+  member_id: string;
   name: string;
 }
 

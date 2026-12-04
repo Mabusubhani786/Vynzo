@@ -5,7 +5,7 @@ export interface ITeam {
   name: string;
   description?: string;
   status: "active" | "archived";
-  member_ids: Array<{ user_id: string; role: "TEAM_LEAD" | "TEAM_MEMBER" }>;
+  member_ids: Array<{ member_id: string; role: "TEAM_LEAD" | "TEAM_MEMBER" }>;
   association_revision?: number;
 }
 
@@ -16,5 +16,5 @@ export interface TeamRecord {
   name: string;
   description?: string;
   status: "active" | "archived";
-  member_ids: Array<{ user_id: string; role: "TEAM_LEAD" | "TEAM_MEMBER" }>;
+  member_ids: Array<{ member_id: string; role: "TEAM_LEAD" | "TEAM_MEMBER" }>;
 }

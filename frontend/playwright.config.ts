@@ -15,7 +15,7 @@ export default defineConfig({
   webServer: [
     {
       cwd: "../backend",
-      command: `"${process.execPath}" --import tsx scripts/seed-roles.ts && "${process.execPath}" --import tsx src/server.ts`,
+      command: `"${process.execPath}" --import tsx scripts/database/seed.ts --roles-only && "${process.execPath}" --import tsx src/server.ts`,
       url: `${backendUrl}/api/v1/health`,
       env: {
         NODE_ENV: "test", MONGODB_URI: mongoUri, PORT: "4400", FRONTEND_ORIGIN: frontendUrl,

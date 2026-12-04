@@ -32,11 +32,11 @@ class ProjectMembershipController extends RestController<IProjectMembership> {
     );
     if (!workspace) return;
     const members = await identityController.resolveMembers(
-      memberships.map((membership) => membership.user_id),
+      memberships.map((membership) => membership.member_id),
       session,
     );
     for (const membership of memberships) {
-      const member = members.get(membership.user_id);
+      const member = members.get(membership.member_id);
       if (!member) continue;
       await ProjectMembership.updateOne(
         {

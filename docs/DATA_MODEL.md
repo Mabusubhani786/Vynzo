@@ -122,12 +122,12 @@ Collection names are **singular** with no trailing `s`; all keys are snake_case.
 
 Indexes: unique `(app_name, role_code)`; `(app_name, scope, is_active)`.
 
-### `user`
+### `member`
 
 Keys: `app_name` (default `vynzo`), `role_codes` (string[], default `["MEMBER"]`, references `role.role_code`), `name`, `email` (unique), `password` (bcrypt hash, never returned), `is_active`, `created_date`, `updated_date`.
 
-### `user_auth_token`
+### `member_auth_token`
 
-Keys: `app_name` (default `vynzo`), `user_id`, `token_hash` (SHA-256 of the refresh token, unique), `rotated_from`, `family_id`, `expires_at`, `revoked_at`, `device_info`, `ip_address`, `created_date`, `updated_date`. No raw token and no role snapshot is stored; roles are resolved from the user at request time.
+Keys: `app_name` (default `vynzo`), `member_id`, `token_hash` (SHA-256 of the refresh token, unique), `rotated_from`, `family_id`, `expires_at`, `revoked_at`, `device_info`, `ip_address`, `created_date`, `updated_date`. No raw token and no role snapshot is stored; roles are resolved from the user at request time.
 
-Indexes: unique `token_hash`; `(app_name, user_id)`; `expires_at`.
+Indexes: unique `token_hash`; `(app_name, member_id)`; `expires_at`.

@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import type { FastifyRequest } from "fastify";
 import mongoose from "mongoose";
 import RestController from "@/helper/rest.controller.ts";
-import { deriveRoleFields } from "@/helper/role_reference.helper.ts";
 import { getEnv } from "@/config/env.ts";
 import {
   hashPassword,
@@ -11,23 +10,21 @@ import {
 } from "@/shared/auth/password.ts";
 import { createRefreshToken, generateAccessToken, hashToken } from "@/shared/auth/token.ts";
 import { AppError } from "@/shared/errors/index.ts";
-import { User } from "@/schemas/collections/user.schema.ts";
+import { Member } from "@/schemas/collections/member.schema.ts";
 import type {
   IssuedAuth,
-  PublicUser,
-  UserRecord,
-} from "@/schemas/types/user.types.ts";
-import roleController from "./role.controller.ts";
-import userAuthTokenController from "./user_auth_token.controller.ts";
+  PublicMember,
+  MemberRecord,
+} from "@/schemas/types/member.types.ts";
+import memberAuthTokenController from "./member_auth_token.controller.ts";
 import workspaceController from "./workspace.controller.ts";
 import workspaceMembershipController from "./workspace_membership.controller.ts";
 
-const DEFAULT_ROLE_CODE = "EMPLOYEE";
 
-interface RawUser {
+interface RawMember {
   _id: mongoose.Types.ObjectId;
-  user_id: string;
-  workspace_id: string;
+  member_id: string;
+  workspace_id?: string | null;
   role_code?: string;
   role_id?: string;
   role_name?: string;
@@ -37,7 +34,7 @@ interface RawUser {
   first_name?: string;
   middle_name?: string;
   last_name?: string;
-  user_name?: string;
+  member_name?: string;
   avatar?: string;
   is_active?: boolean;
   password: string;
@@ -52,32 +49,32 @@ export interface Member {
   name: string;
 }
 
-class IdentityController extends RestController<UserRecord, Partial<UserRecord>> {
-  protected override readonly model = User;
+class IdentityController extends RestController<MemberRecord, Partial<MemberRecord>> {
+  protected override readonly model = Member;
 
   constructor() {
     super({
-      tableName: "user",
-      schema: "user",
+      tableName: "member",
+      schema: "member",
       lookupID: "_id",
     });
   }
 
-  private toUserRecord(doc: RawUser): UserRecord {
+  private toMemberRecord(doc: RawMember): MemberRecord {
     return {
       id: String(doc._id),
-      user_id: doc.user_id,
-      workspace_id: doc.workspace_id,
-      role_code: doc.role_code ?? DEFAULT_ROLE_CODE,
+      member_id: doc.member_id,
+      workspace_id: doc.workspace_id ?? "",
+      role_code: doc.role_code ?? "",
       role_id: doc.role_id ?? "",
-      role_name: doc.role_name ?? (doc.role_code ?? DEFAULT_ROLE_CODE),
+      role_name: doc.role_name ?? "",
       app_name: doc.app_name ?? "vynzo",
       name: doc.name ?? "",
       email: doc.email ?? "",
       first_name: doc.first_name,
       middle_name: doc.middle_name,
       last_name: doc.last_name,
-      user_name: doc.user_name,
+      member_name: doc.member_name,
       avatar: doc.avatar,
       is_active: doc.is_active ?? true,
       created_date: doc.created_date?.toISOString(),
@@ -103,13 +100,13 @@ class IdentityController extends RestController<UserRecord, Partial<UserRecord>>
   }
 
   protected override async preSave(
-    payload: UserRecord | Partial<UserRecord>,
+    payload: MemberRecord | Partial<MemberRecord>,
     _request: FastifyRequest,
     _operation: "create" | "update",
-  ): Promise<UserRecord | Partial<UserRecord>> {
+  ): Promise<MemberRecord | Partial<MemberRecord>> {
     const password = (payload as { password?: unknown }).password;
     if (typeof password !== "string" || isPasswordHashed(password)) return payload;
-    return { ...payload, password: await hashPassword(password) } as unknown as UserRecord | Partial<UserRecord>;
+    return { ...payload, password: await hashPassword(password) } as unknown as MemberRecord | Partial<MemberRecord>;
   }
 
   protected override async postSave(
@@ -120,46 +117,41 @@ class IdentityController extends RestController<UserRecord, Partial<UserRecord>>
     return this.stripPassword(await super.postSave(response, request, operation));
   }
 
-  findUserByEmail = async (email: string): Promise<UserRecord | null> => {
-    const doc = await User.findOne({ email }).select("+password").lean().exec();
-    return doc ? this.toUserRecord(doc as unknown as RawUser) : null;
+  findMemberByEmail = async (email: string): Promise<MemberRecord | null> => {
+    const doc = await Member.findOne({ email }).select("+password").lean().exec();
+    return doc ? this.toMemberRecord(doc as unknown as RawMember) : null;
   };
 
-  findUserById = async (id: string): Promise<UserRecord | null> => {
+  findMemberById = async (id: string): Promise<MemberRecord | null> => {
     if (!mongoose.Types.ObjectId.isValid(id)) return null;
-    const doc = await User.findById(id).select("+password").lean().exec();
-    return doc ? this.toUserRecord(doc as unknown as RawUser) : null;
+    const doc = await Member.findById(id).select("+password").lean().exec();
+    return doc ? this.toMemberRecord(doc as unknown as RawMember) : null;
   };
 
-  createUser = async (input: {
+  createMember = async (input: {
     name: string;
     email: string;
     passwordHash: string;
-    user_id: string;
+    member_id: string;
     workspace_id: string;
-  }, session?: mongoose.ClientSession): Promise<UserRecord> => {
-    const role = await roleController.resolveRole(undefined, [DEFAULT_ROLE_CODE]);
-    const derived = await deriveRoleFields(
-      {
-        name: input.name,
-        email: input.email,
-        user_name: input.email,
-        password: input.passwordHash,
-        user_id: input.user_id,
-        workspace_id: input.workspace_id,
-      },
-      role.role_id,
-    );
-    const doc = await new User(derived).save(session ? { session } : {});
-    return this.toUserRecord(doc.toObject() as unknown as RawUser);
+  }, session?: mongoose.ClientSession): Promise<MemberRecord> => {
+    const doc = await new Member({
+      name: input.name,
+      email: input.email,
+      member_name: input.email,
+      password: input.passwordHash,
+      member_id: input.member_id,
+      workspace_id: input.workspace_id,
+    }).save(session ? { session } : {});
+    return this.toMemberRecord(doc.toObject() as unknown as RawMember);
   };
 
-  updateUser = async (
+  updateMember = async (
     id: string,
     patch: { name?: string; updated_by?: string | undefined },
-  ): Promise<UserRecord | null> => {
+  ): Promise<MemberRecord | null> => {
     if (!mongoose.Types.ObjectId.isValid(id)) return null;
-    const doc = await User.findByIdAndUpdate(
+    const doc = await Member.findByIdAndUpdate(
       id,
       { $set: { ...(patch.name !== undefined ? { name: patch.name } : {}), ...(patch.updated_by !== undefined ? { updated_by: patch.updated_by } : {}) } },
       { new: true, runValidators: true },
@@ -167,27 +159,27 @@ class IdentityController extends RestController<UserRecord, Partial<UserRecord>>
       .select("+password")
       .lean()
       .exec();
-    return doc ? this.toUserRecord(doc as unknown as RawUser) : null;
+    return doc ? this.toMemberRecord(doc as unknown as RawMember) : null;
   };
 
   updatePasswordHash = async (id: string, passwordHash: string): Promise<void> => {
     if (!mongoose.Types.ObjectId.isValid(id)) return;
-    await User.updateOne({ _id: id }, { $set: { password: passwordHash } }).exec();
+    await Member.updateOne({ _id: id }, { $set: { password: passwordHash } }).exec();
   };
 
-  canonicalUserId = async (
+  canonicalMemberId = async (
     id: string,
     session: mongoose.ClientSession | undefined,
   ): Promise<string> => {
-    const conditions: Array<Record<string, unknown>> = [{ user_id: id }];
+    const conditions: Array<Record<string, unknown>> = [{ member_id: id }];
     if (mongoose.Types.ObjectId.isValid(id)) conditions.push({ _id: id });
-    let query = User.findOne({ $or: conditions }).select("user_id").lean();
+    let query = Member.findOne({ $or: conditions }).select("member_id").lean();
     if (session) query = query.session(session);
     const doc = await query.exec();
-    return doc ? String(doc.user_id) : id;
+    return doc ? String(doc.member_id) : id;
   };
 
-  /** Maps both canonical user_id and Mongo _id to { id: canonical user_id, name }. */
+  /** Maps both canonical member_id and Mongo _id to { id: canonical member_id, name }. */
   resolveMembers = async (
     ids: string[],
     session: mongoose.ClientSession | undefined,
@@ -195,70 +187,78 @@ class IdentityController extends RestController<UserRecord, Partial<UserRecord>>
     const unique = [...new Set(ids)].filter(Boolean);
     if (unique.length === 0) return new Map();
     const objectIds = unique.filter((id) => mongoose.Types.ObjectId.isValid(id));
-    const conditions: Array<Record<string, unknown>> = [{ user_id: { $in: unique } }];
+    const conditions: Array<Record<string, unknown>> = [{ member_id: { $in: unique } }];
     if (objectIds.length > 0) conditions.push({ _id: { $in: objectIds } });
-    let query = User.find({ $or: conditions }).select("user_id name user_name email").lean();
+    let query = Member.find({ $or: conditions }).select("member_id name member_name email").lean();
     if (session) query = query.session(session);
     const docs = await query.exec();
     const result = new Map<string, Member>();
     for (const doc of docs) {
       const member: Member = {
-        id: String(doc.user_id),
-        name: String(doc.name ?? doc.user_name ?? doc.email ?? "Unknown"),
+        id: String(doc.member_id),
+        name: String(doc.name ?? doc.member_name ?? doc.email ?? "Unknown"),
       };
-      result.set(String(doc.user_id), member);
+      result.set(String(doc.member_id), member);
       result.set(String(doc._id), member);
     }
     for (const id of unique) if (!result.has(id)) result.set(id, { id, name: "Unknown" });
     return result;
   };
 
-  toPublicUser(user: PublicUser): PublicUser {
+  async toPublicMember(member: Omit<PublicMember, "workspace_name">): Promise<PublicMember> {
+    const workspace = member.workspace_id
+      ? await workspaceController.getWorkspace(member, member.workspace_id).catch((error: unknown) => {
+          if (error instanceof AppError && (error.statusCode === 403 || error.statusCode === 404)) return null;
+          throw error;
+        })
+      : null;
     return {
-      id: user.id,
-      user_id: user.user_id,
-      workspace_id: user.workspace_id,
-      role_code: user.role_code,
-      role_id: user.role_id,
-      role_name: user.role_name,
-      app_name: user.app_name,
-      name: user.name,
-      email: user.email,
-      first_name: user.first_name,
-      middle_name: user.middle_name,
-      last_name: user.last_name,
-      user_name: user.user_name,
-      avatar: user.avatar,
-      is_active: user.is_active,
-      created_date: user.created_date,
-      updated_date: user.updated_date,
-      created_by: user.created_by,
-      updated_by: user.updated_by,
-      createdAt: user.createdAt,
+      id: member.id,
+      member_id: member.member_id,
+      workspace_id: member.workspace_id,
+      workspace_name: workspace?.name ?? "",
+      role_code: member.role_code,
+      role_id: member.role_id,
+      role_name: member.role_name,
+      app_name: member.app_name,
+      name: member.name,
+      email: member.email,
+      first_name: member.first_name,
+      middle_name: member.middle_name,
+      last_name: member.last_name,
+      member_name: member.member_name,
+      avatar: member.avatar,
+      is_active: member.is_active,
+      created_date: member.created_date,
+      updated_date: member.updated_date,
+      created_by: member.created_by,
+      updated_by: member.updated_by,
+      createdAt: member.createdAt,
     };
   }
 
   private async issueTokens(
-    user: UserRecord,
+    member: MemberRecord,
     familyId: string = randomUUID(),
     rotatedFrom: string | null = null,
     databaseSession?: mongoose.ClientSession,
   ): Promise<IssuedAuth> {
+    const publicMember = await this.toPublicMember(member);
     const access = generateAccessToken({
-      sub: user.id,
-      user_name: user.email,
-      user_data: {
-        user_id: user.user_id,
-        role_code: user.role_code,
-        role_id: user.role_id,
-        role_name: user.role_name,
-        name: user.name,
-        email: user.email,
+      sub: member.id,
+      member_name: member.email,
+      member_data: {
+        member_id: member.member_id,
+        role_code: member.role_code,
+        role_id: member.role_id,
+        role_name: member.role_name,
+        name: member.name,
+        email: member.email,
       },
     });
     const refresh = createRefreshToken();
-    await userAuthTokenController.createSession({
-      userId: user.id,
+    await memberAuthTokenController.createSession({
+      memberId: member.id,
       tokenHash: hashToken(refresh.token),
       expireDate: refresh.expiresAt,
       limit: getEnv().RATE_LIMIT_MAX,
@@ -267,7 +267,7 @@ class IdentityController extends RestController<UserRecord, Partial<UserRecord>>
       expiresAt: refresh.expiresAt,
     }, databaseSession);
     return {
-      user: this.toPublicUser(user),
+      member: publicMember,
       accessToken: access.token,
       refreshToken: refresh.token,
       refreshExpiresAt: refresh.expiresAt,
@@ -276,8 +276,8 @@ class IdentityController extends RestController<UserRecord, Partial<UserRecord>>
   }
 
   /** Used by invitation activation to issue the same session shape as login. */
-  issueAuthForUser(user: UserRecord): Promise<IssuedAuth> {
-    return this.issueTokens(user);
+  issueAuthForMember(member: MemberRecord): Promise<IssuedAuth> {
+    return this.issueTokens(member);
   }
 
   async register(input: {
@@ -286,69 +286,69 @@ class IdentityController extends RestController<UserRecord, Partial<UserRecord>>
     password: string;
   }): Promise<IssuedAuth> {
     const email = input.email.trim().toLowerCase();
-    if (await this.findUserByEmail(email)) {
+    if (await this.findMemberByEmail(email)) {
       throw new AppError(409, "conflict", "Account already exists");
     }
-    const userId = randomUUID();
+    const memberId = randomUUID();
     const workspaceId = randomUUID();
     const passwordHash = await hashPassword(input.password);
-    let user: UserRecord | undefined;
+    let member: MemberRecord | undefined;
     await mongoose.connection.transaction(async (session) => {
-      user = await this.createUser({
+      member = await this.createMember({
         name: input.name.trim(),
         email,
         passwordHash,
-        user_id: userId,
+        member_id: memberId,
         workspace_id: workspaceId,
       }, session);
       await workspaceController.insertWorkspace({
         app_name: "vynzo",
         workspace_id: workspaceId,
         name: `${input.name.trim()}'s Workspace`,
-        owner_user_id: userId,
+        owner_member_id: memberId,
       }, session);
       await workspaceMembershipController.addMembershipInSession(session, {
         workspace_id: workspaceId,
-        user_id: userId,
+        member_id: memberId,
         role_code: "OWNER",
       });
     });
-    if (!user) throw new AppError(500, "internal_error", "Account creation failed");
-    return this.issueTokens(user);
+    if (!member) throw new AppError(500, "internal_error", "Account creation failed");
+    return this.issueTokens(member);
   }
 
   async login(input: { email: string; password: string }): Promise<IssuedAuth> {
-    const user = await this.findUserByEmail(input.email.trim().toLowerCase());
-    if (!user?.is_active || !(await verifyPassword(input.password, user.passwordHash))) {
+    const member = await this.findMemberByEmail(input.email.trim().toLowerCase());
+    if (!member?.is_active || !(await verifyPassword(input.password, member.passwordHash))) {
       throw new AppError(401, "unauthorized", "Invalid credentials");
     }
-    return this.issueTokens(user);
+    return this.issueTokens(member);
   }
 
   async refresh(token: string): Promise<IssuedAuth> {
     const tokenHash = hashToken(token);
-    const session = await userAuthTokenController.findSessionByTokenHash(tokenHash);
+    const session = await memberAuthTokenController.findSessionByTokenHash(tokenHash);
     if (!session) throw new AppError(401, "unauthorized", "Unauthorized");
     if (session.revokedAt) {
       // A revoked token being replayed may mean it was stolen.
-      await userAuthTokenController.revokeFamily(session.familyId);
+      await memberAuthTokenController.revokeFamily(session.familyId);
       throw new AppError(401, "unauthorized", "Unauthorized");
     }
     if (session.expiresAt.getTime() <= Date.now()) {
-      await userAuthTokenController.revokeSession(session.id);
+      await memberAuthTokenController.revokeSession(session.id);
       throw new AppError(401, "unauthorized", "Unauthorized");
     }
-    const user = await this.findUserById(session.userId);
-    if (!user?.is_active) throw new AppError(401, "unauthorized", "Unauthorized");
+    const member = await this.findMemberById(session.memberId);
+    if (!member?.is_active) throw new AppError(401, "unauthorized", "Unauthorized");
     let result: IssuedAuth | undefined;
     await mongoose.connection.transaction(async (databaseSession) => {
       result = undefined;
-      if (await userAuthTokenController.revokeSession(session.id, databaseSession)) {
-        result = await this.issueTokens(user, session.familyId, tokenHash, databaseSession);
+      if (await memberAuthTokenController.revokeSession(session.id, databaseSession)) {
+        result = await this.issueTokens(member, session.familyId, tokenHash, databaseSession);
       }
     });
     if (!result) {
-      await userAuthTokenController.revokeFamily(session.familyId);
+      await memberAuthTokenController.revokeFamily(session.familyId);
       throw new AppError(401, "unauthorized", "Unauthorized");
     }
     return result;
@@ -356,29 +356,29 @@ class IdentityController extends RestController<UserRecord, Partial<UserRecord>>
 
   async logout(token: string): Promise<void> {
     if (!token) return;
-    const session = await userAuthTokenController.findSessionByTokenHash(hashToken(token));
-    if (session) await userAuthTokenController.revokeFamily(session.familyId);
+    const session = await memberAuthTokenController.findSessionByTokenHash(hashToken(token));
+    if (session) await memberAuthTokenController.revokeFamily(session.familyId);
   }
 
   async changePassword(
-    userId: string,
+    memberId: string,
     input: { current_password: string; new_password: string },
   ): Promise<void> {
-    const user = await this.findUserById(userId);
-    if (!user || !(await verifyPassword(input.current_password, user.passwordHash))) {
+    const member = await this.findMemberById(memberId);
+    if (!member || !(await verifyPassword(input.current_password, member.passwordHash))) {
       throw new AppError(401, "unauthorized", "Invalid credentials");
     }
-    await this.updatePasswordHash(userId, await hashPassword(input.new_password));
+    await this.updatePasswordHash(memberId, await hashPassword(input.new_password));
   }
 
-  async updateProfile(userId: string, patch: { name?: string }): Promise<PublicUser> {
-    const user = await this.findUserById(userId);
-    if (!user) throw new AppError(401, "unauthorized", "Unauthorized");
-    const updated = await this.updateUser(userId, {
+  async updateProfile(memberId: string, patch: { name?: string }): Promise<PublicMember> {
+    const member = await this.findMemberById(memberId);
+    if (!member) throw new AppError(401, "unauthorized", "Unauthorized");
+    const updated = await this.updateMember(memberId, {
       ...patch,
-      updated_by: user.user_name,
+      updated_by: member.member_name,
     });
-    return this.toPublicUser(updated ?? user);
+    return this.toPublicMember(updated ?? member);
   }
 }
 

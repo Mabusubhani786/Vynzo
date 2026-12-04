@@ -36,13 +36,13 @@ const taskMemberSchema = z.object({
   relation: z.enum(["assignee", "reporter"]),
 });
 
-const memberIdOf = (request: { authUser?: { user_id?: string } }): string => {
-  if (!request.authUser?.user_id) throw new AppError(401, "unauthorized", "Unauthorized");
-  return request.authUser.user_id;
+const memberIdOf = (request: { authMember?: { member_id?: string } }): string => {
+  if (!request.authMember?.member_id) throw new AppError(401, "unauthorized", "Unauthorized");
+  return request.authMember.member_id;
 };
 
 export const registerMemberAccessRoutes = (server: FastifyInstance): void => {
-  const authenticate = { preHandler: makeAuthenticate(identityController.findUserById) };
+  const authenticate = { preHandler: makeAuthenticate(identityController.findMemberById) };
 
   server.get(
     "/api/v1/members/me/workspaces",

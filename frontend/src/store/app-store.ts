@@ -1,8 +1,8 @@
 import { create } from "zustand";
 import { readSession } from "@/lib/session-token.ts";
 
-export interface SessionUser {
-  user_id: string;
+export interface SessionMember {
+  member_id: string;
   name: string;
   email: string;
   role_id: string;
@@ -11,23 +11,23 @@ export interface SessionUser {
 }
 
 interface AppState {
-  user: SessionUser | null;
+  member: SessionMember | null;
   hydrate: () => void;
   clear: () => void;
 }
 
 export const useAppStore = create<AppState>((set) => ({
-  user: null,
+  member: null,
   hydrate: () => {
     const session = readSession();
     if (!session) {
-      set({ user: null });
+      set({ member: null });
       return;
     }
-    const roleCode = session.user_data.role_code;
+    const roleCode = session.member_data.role_code;
     set({
-      user: {
-        user_id: session.user_id,
+      member: {
+        member_id: session.member_id,
         name: session.name,
         email: session.email,
         role_id: session.role_id,
@@ -38,5 +38,5 @@ export const useAppStore = create<AppState>((set) => ({
       },
     });
   },
-  clear: () => set({ user: null }),
+  clear: () => set({ member: null }),
 }));

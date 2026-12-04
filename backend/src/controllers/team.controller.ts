@@ -47,24 +47,24 @@ class TeamController extends RestController<ITeam> {
 
   async addTeamMember(
     team_id: string,
-    user_id: string,
+    member_id: string,
     role: "TEAM_LEAD" | "TEAM_MEMBER",
     session: ClientSession,
   ): Promise<void> {
     await Team.updateOne(
-      { team_id, "member_ids.user_id": user_id },
+      { team_id, "member_ids.member_id": member_id },
       { $set: { "member_ids.$.role": role } },
       { session },
     ).exec();
     await Team.updateOne(
-      { team_id, "member_ids.user_id": { $ne: user_id } },
-      { $push: { member_ids: { user_id, role } } },
+      { team_id, "member_ids.member_id": { $ne: member_id } },
+      { $push: { member_ids: { member_id, role } } },
       { session },
     ).exec();
   }
 
-  async removeTeamMember(team_id: string, user_id: string, session: ClientSession): Promise<void> {
-    await Team.updateOne({ team_id }, { $pull: { member_ids: { user_id } } }, { session }).exec();
+  async removeTeamMember(team_id: string, member_id: string, session: ClientSession): Promise<void> {
+    await Team.updateOne({ team_id }, { $pull: { member_ids: { member_id } } }, { session }).exec();
   }
 
   async listTeamMembers(team_id: string): Promise<TeamRecord["member_ids"]> {

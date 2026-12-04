@@ -3,8 +3,8 @@ import { getEnv } from "../../config/env.ts";
 
 interface TokenPayload {
   sub: string;
-  user_name: string;
-  user_data?: Record<string, unknown>;
+  member_name: string;
+  member_data?: Record<string, unknown>;
   type: "access" | "refresh";
   iat: number;
   exp: number;
@@ -58,8 +58,8 @@ const generateToken = (
 
 export const generateAccessToken = (payload: {
   sub: string;
-  user_name: string;
-  user_data?: Record<string, unknown>;
+  member_name: string;
+  member_data?: Record<string, unknown>;
 }): GeneratedToken => generateToken(payload, "access");
 
 /** Returns verified identity and expiry without exposing the token to long-lived sockets. */

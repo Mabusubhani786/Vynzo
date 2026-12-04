@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { IRole } from "@/schemas/types/role.types.ts";
 
 export const seedRoleSchema = z.strictObject({
-  _id: z.string().regex(/^[0-9a-fA-F]{24}$/).optional(),
+  id: z.int32().positive(),
   code: z.string().trim().min(2).max(50).transform((code) => code.toUpperCase()),
   name: z.string().trim().min(1).max(100),
   scope: z.enum(["workspace", "project", "team"]),
@@ -19,7 +19,10 @@ const appNameSchema = z
 
 const seedFileSchema = z.strictObject({
   app_name: appNameSchema.default("vynzo"),
-  roles: z.array(seedRoleSchema).min(1),
+  roles: z.array(seedRoleSchema).min(1).refine(
+    (roles) => new Set(roles.map(({ id }) => id)).size === roles.length,
+    "Role IDs must be unique",
+  ),
 });
 
 export type SeedRoleInput = z.infer<typeof seedRoleSchema>;
@@ -42,6 +45,7 @@ export const buildRoleUpserts = (seed: SeedFile): RoleUpsert[] =>
     filter: { app_name: seed.app_name, code: role.code },
     update: {
       $set: {
+        id: role.id,
         app_name: seed.app_name,
         code: role.code,
         name: role.name,

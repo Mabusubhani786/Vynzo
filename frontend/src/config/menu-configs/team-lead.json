@@ -51,7 +51,7 @@
         {
           "id": "teams",
           "title": "Teams",
-          "icon": "UsersRound",
+          "icon": "MembersRound",
           "to": "/workspaces/$workspaceId/teams",
           "shortcut": "View teams"
         },
@@ -65,7 +65,7 @@
         {
           "id": "members",
           "title": "Members",
-          "icon": "Users",
+          "icon": "Members",
           "to": "/workspaces/$workspaceId/members",
           "shortcut": "View members"
         }

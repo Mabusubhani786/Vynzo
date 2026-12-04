@@ -66,9 +66,9 @@ cd frontend && npm install
 cd ../backend && npm install
 ```
 
-Vynzo uses Mongoose with a MongoDB replica set. Prisma 6 mirrors the runtime collections. From `backend/`, run **`npm run prisma:setup`** to check collection coverage, validate the schema, generate the client, and initialize the runtime indexes for users, notifications, the webhook outbox and delivery receipts, and recurrences.
+Vynzo uses Mongoose with a MongoDB replica set. Prisma 6 mirrors the runtime collections. From `backend/`, run `npm run prisma:setup` when setting up the project or changing the Prisma schema. It checks collection coverage, validates the schema, pushes additive schema changes to MongoDB, runs the runtime index setup, and generates the client.
 
-Set `MONGODB_URI` for the API and use the same target for Prisma if you set `DATABASE_URL` explicitly. Mongoose owns runtime indexes, including sparse, partial, and TTL options. Reserve `npm run db:push` for isolated schema experiments. See the [database setup and rollout notes](tasks/modules/database.md#setup-and-rollout).
+Set `MONGODB_URI` for the API and use the same target for Prisma if you set `DATABASE_URL` explicitly. Mongoose owns runtime indexes, including sparse, partial, and TTL options. See the [backend script guide](backend/scripts/README.md) for explicit database operations.
 
 ### 3. Run development servers
 
@@ -85,6 +85,8 @@ Backend:
 cd backend
 npm run dev
 ```
+
+Run `npm run db:seed` on a local development database to load the system roles and sample data. Run `npm run verify` from `backend/` before submitting backend changes.
 
 ## Documentation
 
@@ -121,45 +123,16 @@ Planning, design, and implementation docs grounded in `PRD/Vynzo_PRD.md` and `PR
 ### Scope Note
 
 P0 core journey first: sign in -> workspace -> invite -> project -> initial team -> board -> task (team required) -> assign/move -> realtime. **Every project must have at least one Team, and every task must belong to a Team.** One-level subtasks are Release 2. Deployment infrastructure remains on hold until explicitly approved.
-### Role seed
+### Database schema and seed
 
-Pre-set roles live in `backend/src/seeds/roles.json`. Seed them from `backend/` before registering accounts on a fresh database.
-
-```bash
-npm run db:seed:roles                 # seeds app "vynzo" from the checked-in JSON
-npm run db:seed:roles -- --app team2  # seed a different app name
-npm run db:seed:roles -- --file ./my-roles.json
-```
-
-The command upserts by `(app_name, code)` and can be rerun. It uses the configured Mongoose connection.
-
-### Generic JSON seed
-
-Seed any registered collection from a JSON file with one command (run from `backend/`):
+Run from `backend/`.
 
 ```bash
-npm run db:seed -- --file src/modules/identity/seeds/user.json
-npm run db:seed -- --file src/modules/identity/seeds/user.json --app team2
+npm run prisma:setup
+npm run db:seed
 ```
 
-For the minimal seeded users only:
-
-```bash
-npm run db:seed:users
-```
-
-Registered collections: `role`, `user`. The file envelope is:
-
-```json
-{
-  "app_name": "vynzo",
-  "collection": "user",
-  "key_fields": ["app_name", "email"],
-  "documents": [{ "email": "admin@vynzo.local", "name": "Seed Admin", "password": "<bcrypt hash>", "role_codes": ["OWNER"], "is_active": true }]
-}
-```
-
-Documents are upserted on `key_fields` (`app_name` is injected from the envelope or `--app`) and the command is safe to re-run. Unknown keys and invalid values are rejected before any database write. Passwords must be **precomputed bcrypt hashes** — plaintext values fail validation. `user.json` contains the hash of a known development password; rotate it before using this seed anywhere shared or production-like.
+`db:seed` loads the system roles, sample members, and sample workspace. Use `npm run db:seed -- --roles-only` for a shared database. See the [backend script guide](backend/scripts/README.md).
 
 ### PRD demonstration
 

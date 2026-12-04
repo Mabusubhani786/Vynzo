@@ -3,7 +3,7 @@ import domainController from "@/controllers/domain.controller.ts";
 import { SavedView } from "@/schemas/collections/saved_view.schema.ts";
 import { TaskAttachment } from "@/schemas/collections/task_attachment.schema.ts";
 import { TaskChecklistItem } from "@/schemas/collections/task_checklist_item.schema.ts";
-import type { Actor } from "@/schemas/types/user.types.ts";
+import type { Actor } from "@/schemas/types/member.types.ts";
 import { AppError } from "@/shared/errors/index.ts";
 import { decodeAttachment } from "./productivity.rules.ts";
 
@@ -17,7 +17,7 @@ export async function requireProductivityTask(actor: Actor, taskId: string, writ
     throw new AppError(404, "not_found", "Task not found");
   }
   if (write) {
-    await domainController.requireProjectWrite(task.project_id, actor.user_id);
+    await domainController.requireProjectWrite(task.project_id, actor.member_id);
   } else {
     await domainController.getProject(actor, task.project_id);
   }
@@ -72,7 +72,7 @@ export const productivityController = {
       .exec();
     return files.map(({ uploader_id, ...file }) => ({
       ...file,
-      can_delete: uploader_id === actor.user_id,
+      can_delete: uploader_id === actor.member_id,
     }));
   },
 
@@ -92,7 +92,7 @@ export const productivityController = {
     await TaskAttachment.create({
       ...file,
       task_id: taskId,
-      uploader_id: actor.user_id,
+      uploader_id: actor.member_id,
       bytes,
     });
     return { ...file, can_delete: true };
@@ -112,14 +112,14 @@ export const productivityController = {
     const result = await TaskAttachment.deleteOne({
       task_id: taskId,
       attachment_id: attachmentId,
-      uploader_id: actor.user_id,
+      uploader_id: actor.member_id,
     }).exec();
     if (!result.deletedCount) throw new AppError(404, "not_found", "Attachment not found");
   },
 
   async listViews(actor: Actor, projectId: string) {
     await domainController.getProject(actor, projectId);
-    return SavedView.find({ project_id: projectId, user_id: actor.user_id })
+    return SavedView.find({ project_id: projectId, member_id: actor.member_id })
       .select(savedViewFields)
       .sort({ name: 1, view_id: 1 })
       .lean()
@@ -129,14 +129,14 @@ export const productivityController = {
   async createView(actor: Actor, projectId: string, name: string, filters: object) {
     await domainController.getProject(actor, projectId);
     const view = { view_id: randomUUID(), name, filters };
-    await SavedView.create({ ...view, project_id: projectId, user_id: actor.user_id });
+    await SavedView.create({ ...view, project_id: projectId, member_id: actor.member_id });
     return view;
   },
 
   async updateView(actor: Actor, projectId: string, viewId: string, name: string, filters: object) {
     await domainController.getProject(actor, projectId);
     const view = await SavedView.findOneAndUpdate(
-      { project_id: projectId, user_id: actor.user_id, view_id: viewId },
+      { project_id: projectId, member_id: actor.member_id, view_id: viewId },
       { $set: { name, filters } },
       { new: true, runValidators: true },
     ).select(savedViewFields).lean().exec();
@@ -148,7 +148,7 @@ export const productivityController = {
     await domainController.getProject(actor, projectId);
     const result = await SavedView.deleteOne({
       project_id: projectId,
-      user_id: actor.user_id,
+      member_id: actor.member_id,
       view_id: viewId,
     }).exec();
     if (!result.deletedCount) throw new AppError(404, "not_found", "Saved view not found");

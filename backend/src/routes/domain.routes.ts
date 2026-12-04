@@ -49,8 +49,8 @@ const taskBody = z.object({
 const columnBody = z.object({ name, is_done: z.boolean().optional() }).strict();
 
 function actorOf(request: FastifyRequest) {
-  if (!request.authUser) throw new AppError(401, "unauthorized", "Unauthorized");
-  return { user_id: request.authUser.user_id, email: request.authUser.email };
+  if (!request.authMember) throw new AppError(401, "unauthorized", "Unauthorized");
+  return { member_id: request.authMember.member_id, email: request.authMember.email };
 }
 
 function dates<T extends { start_date?: string | null | undefined; due_date?: string | null | undefined }>({ start_date, due_date, ...body }: T) {
@@ -63,7 +63,7 @@ function dates<T extends { start_date?: string | null | undefined; due_date?: st
 
 export const registerDomainRoutes = (app: FastifyInstance): void => {
   const server = app.withTypeProvider<ZodTypeProvider>();
-  const preHandler = makeAuthenticate(identityController.findUserById);
+  const preHandler = makeAuthenticate(identityController.findMemberById);
 
   server.post("/api/v1/workspaces/:workspaceId/projects", {
     preHandler,
@@ -153,8 +153,8 @@ export const registerDomainRoutes = (app: FastifyInstance): void => {
     preHandler, schema: { tags: ["Project"], summary: "List explicit project access grants", params: projectParams, response: list },
   }, async (request) => ok(await domainController.listProjectMembers(actorOf(request), request.params.projectId)));
 
-  const projectMemberParams = projectParams.extend({ userId: id });
-  server.put("/api/v1/projects/:projectId/members/:userId", {
+  const projectMemberParams = projectParams.extend({ memberId: id });
+  server.put("/api/v1/projects/:projectId/members/:memberId", {
     preHandler,
     schema: {
       tags: ["Project"], summary: "Grant explicit project access", params: projectMemberParams,
@@ -162,14 +162,14 @@ export const registerDomainRoutes = (app: FastifyInstance): void => {
       response: empty,
     },
   }, async (request) => {
-    await domainController.setProjectMember(actorOf(request), request.params.projectId, request.params.userId, request.body.role);
+    await domainController.setProjectMember(actorOf(request), request.params.projectId, request.params.memberId, request.body.role);
     return ok(null);
   });
 
-  server.delete("/api/v1/projects/:projectId/members/:userId", {
+  server.delete("/api/v1/projects/:projectId/members/:memberId", {
     preHandler, schema: { tags: ["Project"], summary: "Revoke explicit project access", params: projectMemberParams, response: empty },
   }, async (request) => {
-    await domainController.setProjectMember(actorOf(request), request.params.projectId, request.params.userId, null);
+    await domainController.setProjectMember(actorOf(request), request.params.projectId, request.params.memberId, null);
     return ok(null);
   });
 
@@ -324,17 +324,17 @@ export const registerDomainRoutes = (app: FastifyInstance): void => {
     preHandler,
     schema: {
       tags: ["Team"], summary: "Add or update a team member", params: teamParams,
-      body: z.object({ user_id: id, role: z.enum(["TEAM_LEAD", "TEAM_MEMBER"]).default("TEAM_MEMBER") }).strict(),
+      body: z.object({ member_id: id, role: z.enum(["TEAM_LEAD", "TEAM_MEMBER"]).default("TEAM_MEMBER") }).strict(),
       response: data,
     },
   }, async (request) => ok(await domainController.addTeamMember(
-    actorOf(request), request.params.teamId, request.body.user_id, request.body.role,
+    actorOf(request), request.params.teamId, request.body.member_id, request.body.role,
   )));
 
-  server.delete("/api/v1/teams/:teamId/members/:userId", {
+  server.delete("/api/v1/teams/:teamId/members/:memberId", {
     preHandler,
-    schema: { tags: ["Team"], summary: "Remove a team member", params: teamParams.extend({ userId: id }), response: data },
-  }, async (request) => ok(await domainController.removeTeamMember(actorOf(request), request.params.teamId, request.params.userId)));
+    schema: { tags: ["Team"], summary: "Remove a team member", params: teamParams.extend({ memberId: id }), response: data },
+  }, async (request) => ok(await domainController.removeTeamMember(actorOf(request), request.params.teamId, request.params.memberId)));
 
   server.get("/api/v1/projects/:projectId/teams", {
     preHandler, schema: { tags: ["Team"], summary: "List project teams", params: projectParams, response: list },

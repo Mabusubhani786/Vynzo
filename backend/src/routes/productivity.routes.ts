@@ -60,20 +60,20 @@ const savedView = viewInput.extend({ view_id: id });
 const tags = ["Project Productivity"];
 
 const actorOf = (request: FastifyRequest) => {
-  if (!request.authUser) throw new AppError(401, "unauthorized", "Unauthorized");
-  return { user_id: request.authUser.user_id, email: request.authUser.email };
+  if (!request.authMember) throw new AppError(401, "unauthorized", "Unauthorized");
+  return { member_id: request.authMember.member_id, email: request.authMember.email };
 };
 
 export function registerProductivityRoutes(app: FastifyInstance): void {
   const server = app.withTypeProvider<ZodTypeProvider>();
-  const preHandler = makeAuthenticate(identityController.findUserById);
+  const preHandler = makeAuthenticate(identityController.findMemberById);
 
   server.get("/api/v1/projects/:projectId/mentionable-members", {
     preHandler,
     schema: {
       tags,
       params: projectParam,
-      response: { 200: successSchema(z.array(z.object({ user_id: id, name: z.string() }))), ...errors },
+      response: { 200: successSchema(z.array(z.object({ member_id: id, name: z.string() }))), ...errors },
     },
   }, async (request) => ok(await listMentionableMembers(actorOf(request), request.params.projectId)));
 

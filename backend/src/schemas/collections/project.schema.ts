@@ -48,7 +48,7 @@ export const projectSchema = new mongoose.Schema<IProject>(
     visibility: { type: String, enum: ["private", "workspace"], default: "workspace" },
     start_date: { type: Date },
     target_date: { type: Date },
-    owner_user_id: { type: String, required: true },
+    owner_member_id: { type: String, required: true },
     team_ids: { type: [String], default: [] },
     primary_board_id: { type: String },
     primary_columns: { type: [columnSchema], default: undefined },

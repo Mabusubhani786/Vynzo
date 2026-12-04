@@ -13,7 +13,7 @@ import { changePassword } from "@/features/workspace/api.ts";
 export const Route = createFileRoute("/__mainLayout/settings")({ component: RouteComponent });
 
 function RouteComponent() {
-  const { user } = useAuth();
+  const { member } = useAuth();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [message, setMessage] = useState<string | null>(null);
@@ -44,11 +44,11 @@ function RouteComponent() {
         <FieldGroup>
           <Field>
             <FieldTitle>Name</FieldTitle>
-            <p className="text-sm">{user?.name ?? "—"}</p>
+            <p className="text-sm">{member?.name ?? "—"}</p>
           </Field>
           <Field>
             <FieldTitle>Email</FieldTitle>
-            <p className="text-sm">{user?.email ?? "—"}</p>
+            <p className="text-sm">{member?.email ?? "—"}</p>
           </Field>
         </FieldGroup>
       </Card>

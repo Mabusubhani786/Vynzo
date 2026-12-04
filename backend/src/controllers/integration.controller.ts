@@ -7,9 +7,9 @@ import { getEnv } from "@/config/env.ts";
 import { ProjectEventOutbox, ProjectKey, ProjectWebhook, TaskRecurrence, WebhookDelivery } from "@/schemas/collections/integration.schema.ts";
 import { ProjectActivity } from "@/schemas/collections/collaboration.schema.ts";
 import { Project } from "@/schemas/collections/project.schema.ts";
-import { User } from "@/schemas/collections/user.schema.ts";
+import { Member } from "@/schemas/collections/member.schema.ts";
 import { WorkspaceMembership } from "@/schemas/collections/workspace_membership.schema.ts";
-import type { Actor } from "@/schemas/types/user.types.ts";
+import type { Actor } from "@/schemas/types/member.types.ts";
 import { hashToken } from "@/shared/auth/token.ts";
 import { AppError } from "@/shared/errors/index.ts";
 import { logger } from "@/shared/utils/logger.ts";
@@ -72,7 +72,7 @@ async function exportProject(actor: Actor, projectId: string) {
 
 export const integrations = {
   async list(actor: Actor, projectId: string) {
-    await domainController.requireProjectManager(projectId, actor.user_id);
+    await domainController.requireProjectManager(projectId, actor.member_id);
     const [keys, hooks, recurrences] = await Promise.all([
       ProjectKey.find({ project_id: projectId }).select("key_id name -_id").lean().exec(),
       ProjectWebhook.find({ project_id: projectId }).select("hook_id url -_id").lean().exec(),
@@ -82,20 +82,20 @@ export const integrations = {
   },
 
   async createKey(actor: Actor, projectId: string, name: string) {
-    await domainController.requireProjectManager(projectId, actor.user_id);
+    await domainController.requireProjectManager(projectId, actor.member_id);
     const token = `vynzo_${randomBytes(32).toString("base64url")}`;
     const key_id = randomUUID();
-    await ProjectKey.create({ key_id, token_hash: hashToken(token), project_id: projectId, created_by: actor.user_id, name });
+    await ProjectKey.create({ key_id, token_hash: hashToken(token), project_id: projectId, created_by: actor.member_id, name });
     return { key_id, token };
   },
 
   async publicExport(token: string) {
     const key = await ProjectKey.findOne({ token_hash: hashToken(token) }).lean().exec();
-    const creator = key && await User.findOne({ user_id: key.created_by, is_active: { $ne: false } }).select("user_id").lean().exec();
+    const creator = key && await Member.findOne({ member_id: key.created_by, is_active: { $ne: false } }).select("member_id").lean().exec();
     if (!key || !creator) throw invalidKey();
     try {
-      await domainController.requireProjectManager(key.project_id, creator.user_id);
-      return await exportProject({ user_id: creator.user_id, email: "" }, key.project_id);
+      await domainController.requireProjectManager(key.project_id, creator.member_id);
+      return await exportProject({ member_id: creator.member_id, email: "" }, key.project_id);
     } catch (error) {
       if (error instanceof AppError && [403, 404].includes(error.statusCode)) throw invalidKey();
       throw error;
@@ -103,7 +103,7 @@ export const integrations = {
   },
 
   async createHook(actor: Actor, projectId: string, input: string) {
-    await domainController.requireProjectManager(projectId, actor.user_id);
+    await domainController.requireProjectManager(projectId, actor.member_id);
     const url = validateWebhookUrl(input, configuredOrigins());
     const secret = randomBytes(32).toString("base64url");
     const hook_id = randomUUID();
@@ -112,7 +112,7 @@ export const integrations = {
   },
 
   async createRecurrence(actor: Actor, projectId: string, input: ImportTask & { interval_days: number; next_run_at: string }) {
-    await domainController.requireProjectManager(projectId, actor.user_id);
+    await domainController.requireProjectManager(projectId, actor.member_id);
     const board = await domainController.getBoard(actor, projectId);
     if (!board.columns.some((column) => column.column_id === input.column_id) || !board.teams.some((team) => team.team_id === input.team_id)) {
       throw new AppError(422, "validation_error", "Select a primary-board column and an active project team");
@@ -120,12 +120,12 @@ export const integrations = {
     const starts = new Date(input.next_run_at);
     if (starts <= new Date()) throw new AppError(422, "validation_error", "First run must be in the future");
     const recurrence_id = randomUUID();
-    await TaskRecurrence.create({ ...input, recurrence_id, next_run_at: starts, project_id: projectId, created_by: actor.user_id });
+    await TaskRecurrence.create({ ...input, recurrence_id, next_run_at: starts, project_id: projectId, created_by: actor.member_id });
     return { recurrence_id };
   },
 
   async remove(actor: Actor, projectId: string, kind: "keys" | "webhooks" | "recurrences", id: string) {
-    await domainController.requireProjectManager(projectId, actor.user_id);
+    await domainController.requireProjectManager(projectId, actor.member_id);
     const result = kind === "keys" ? await ProjectKey.deleteOne({ key_id: id, project_id: projectId }).exec()
       : kind === "webhooks" ? await ProjectWebhook.deleteOne({ hook_id: id, project_id: projectId }).exec()
       : await TaskRecurrence.deleteOne({ recurrence_id: id, project_id: projectId }).exec();
@@ -136,7 +136,7 @@ export const integrations = {
   exportProject,
 
   async importTasks(actor: Actor, projectId: string, rows: ImportTask[]) {
-    await domainController.requireProjectManager(projectId, actor.user_id);
+    await domainController.requireProjectManager(projectId, actor.member_id);
     const { columns, teams } = await domainController.getBoard(actor, projectId);
     const columnIds = new Set(columns.map((column) => column.column_id));
     const teamIds = new Set(teams.map((team) => team.team_id));
@@ -145,12 +145,12 @@ export const integrations = {
         throw new AppError(422, "validation_error", "Each task requires a primary-board column and an active project team");
       }
     }
-    const digest = createHash("sha256").update(JSON.stringify([projectId, actor.user_id, rows])).digest("hex");
+    const digest = createHash("sha256").update(JSON.stringify([projectId, actor.member_id, rows])).digest("hex");
     const results = [];
     for (const [index, row] of rows.entries()) {
       const taskId = createHash("sha256").update(digest).update(String(index)).digest("hex").slice(0, 32);
       results.push(await domainController.createTask(actor, projectId, row, taskId, async (session) => {
-        await domainController.requireProjectManager(projectId, actor.user_id, session);
+        await domainController.requireProjectManager(projectId, actor.member_id, session);
       }));
     }
     return results;
@@ -158,8 +158,8 @@ export const integrations = {
 
   async audit(actor: Actor, workspaceId: string, limit: number, cursor?: AuditCursor) {
     const workspace = await workspaceController.getWorkspace(actor, workspaceId);
-    if (workspace.owner_user_id !== actor.user_id && !await WorkspaceMembership.exists({
-      workspace_id: workspaceId, user_id: actor.user_id, status: "active", role_code: "ADMIN",
+    if (workspace.owner_member_id !== actor.member_id && !await WorkspaceMembership.exists({
+      workspace_id: workspaceId, member_id: actor.member_id, status: "active", role_code: "ADMIN",
     })) {
       throw new AppError(403, "forbidden", "Workspace manager required");
     }
@@ -266,11 +266,11 @@ export async function generateRecurrences(now = new Date(), afterClaim?: (id: st
       if (!Number.isInteger(recurrence.interval_days) || recurrence.interval_days < 1 || recurrence.interval_days > 365) {
         throw new AppError(422, "validation_error", "Invalid recurrence interval");
       }
-      await domainController.createTask({ user_id: recurrence.created_by, email: "" }, recurrence.project_id, {
+      await domainController.createTask({ member_id: recurrence.created_by, email: "" }, recurrence.project_id, {
         title: recurrence.title, team_id: recurrence.team_id, column_id: recurrence.column_id,
       }, recurrenceTaskId(recurrence.recurrence_id, recurrence.next_run_at), async (session) => {
-        const activeCreator = await User.exists({ user_id: recurrence.created_by, is_active: { $ne: false } }).session(session);
-        if (!activeCreator) throw new AppError(403, "forbidden", "Inactive user");
+        const activeCreator = await Member.exists({ member_id: recurrence.created_by, is_active: { $ne: false } }).session(session);
+        if (!activeCreator) throw new AppError(403, "forbidden", "Inactive member");
         await domainController.requireProjectManager(recurrence.project_id, recurrence.created_by, session);
         const advanced = await TaskRecurrence.updateOne(claim, {
           $set: { next_run_at: new Date(recurrence.next_run_at.getTime() + recurrence.interval_days * day) },

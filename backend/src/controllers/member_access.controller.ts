@@ -20,7 +20,7 @@ class MemberAccessController extends RestController<IWorkspaceMember, Partial<IW
 
   async listWorkspaces(memberId: string) {
     const [source, rows] = await Promise.all([
-      workspaceController.listWorkspaces({ user_id: memberId, email: "" }),
+      workspaceController.listWorkspaces({ member_id: memberId, email: "" }),
       workspaceMemberController.listWorkspacesForMember(memberId),
     ]);
     const visible = new Map(source.filter((workspace) => workspace.status === "active").map((workspace) => [workspace.workspace_id, workspace]));
@@ -31,14 +31,14 @@ class MemberAccessController extends RestController<IWorkspaceMember, Partial<IW
   }
 
   async listProjects(memberId: string, workspaceId: string) {
-    const projects = await domainController.listProjects({ user_id: memberId, email: "" }, workspaceId);
+    const projects = await domainController.listProjects({ member_id: memberId, email: "" }, workspaceId);
     const visible = new Set(projects.map((project) => project.project_id));
     const rows = await projectMembershipController.listProjectsForMember(memberId, workspaceId);
     return rows.filter((row) => visible.has(row.project_id as string));
   }
 
   async listTasks(memberId: string, projectId: string) {
-    const tasks = await domainController.listTasks({ user_id: memberId, email: "" }, projectId);
+    const tasks = await domainController.listTasks({ member_id: memberId, email: "" }, projectId);
     const visible = new Map(tasks.map((task) => [task.task_id, task]));
     const rows = await taskMemberController.listTasksForMember(memberId, projectId);
     return rows.flatMap((row) => {

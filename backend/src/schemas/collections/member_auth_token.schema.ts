@@ -1,11 +1,11 @@
 import mongoose, { type Model } from "mongoose";
-import type { IUserAuthToken } from "@/schemas/types/user_auth_token.types.ts";
+import type { IMemberAuthToken } from "@/schemas/types/member_auth_token.types.ts";
 import { collectionOptions } from "./collection_options.ts";
 
-export const userAuthTokenSchema = new mongoose.Schema<IUserAuthToken>(
+export const memberAuthTokenSchema = new mongoose.Schema<IMemberAuthToken>(
   {
     app_name: { type: String, trim: true, default: "vynzo" },
-    user_id: { type: mongoose.Schema.Types.ObjectId, ref: "IdentityUser", required: true, index: true },
+    member_id: { type: mongoose.Schema.Types.ObjectId, ref: "IdentityMember", required: true, index: true },
     token_hash: { type: String, required: true, unique: true },
     expire_date: { type: Date },
     limit: { type: Number, default: 10 },
@@ -16,11 +16,11 @@ export const userAuthTokenSchema = new mongoose.Schema<IUserAuthToken>(
     device_info: { type: String, maxlength: 500 },
     ip_address: { type: String, maxlength: 45 },
   },
-  { ...collectionOptions, collection: "user_auth_token" },
+  { ...collectionOptions, collection: "member_auth_token" },
 );
 
-userAuthTokenSchema.index({ app_name: 1, user_id: 1 });
+memberAuthTokenSchema.index({ app_name: 1, member_id: 1 });
 
-export const UserAuthToken: Model<IUserAuthToken> =
-  (mongoose.models.UserAuthToken as Model<IUserAuthToken>) ||
-  mongoose.model<IUserAuthToken>("UserAuthToken", userAuthTokenSchema);
+export const MemberAuthToken: Model<IMemberAuthToken> =
+  (mongoose.models.MemberAuthToken as Model<IMemberAuthToken>) ||
+  mongoose.model<IMemberAuthToken>("MemberAuthToken", memberAuthTokenSchema);

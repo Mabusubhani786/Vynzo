@@ -1,5 +1,5 @@
 // Mirrors the existing Mongoose collections in src/schemas/collections.
-// shortcut: sparse/partial unique filters are not expressible in Prisma schema; manage those indexes in MongoDB directly.
+// Mongoose owns sparse, partial, and TTL indexes. Shared indexes use the same MongoDB names.
 
 generator client {
   provider = "prisma-client-js"
@@ -10,21 +10,21 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model User {
+model Member {
   id          String    @id @default(auto()) @map("_id") @db.ObjectId
   app_name    String    @default("vynzo")
-  user_id     String    @unique
-  workspace_id String
-  role_code   String    @default("EMPLOYEE")
+  member_id     String
+  workspace_id String   @default("")
+  role_code   String?
   role_id     String    @default("")
-  role_name   String    @default("Employee")
+  role_name   String?
   name        String?
-  email       String?   @unique
+  email       String?
   first_name  String?
   middle_name String?
   last_name   String?
-  // Mongoose keeps user_name sparse-unique; Prisma cannot express sparse indexes.
-  user_name   String?
+  // Mongoose keeps member_name sparse-unique; Prisma cannot express sparse indexes.
+  member_name   String?
   password    String
   avatar      String?
   is_active   Boolean   @default(true)
@@ -33,8 +33,8 @@ model User {
   created_date DateTime? @default(now())
   updated_date DateTime? @updatedAt
 
-  @@index([app_name, workspace_id])
-  @@map("user")
+  @@index([app_name, workspace_id], map: "app_name_1_workspace_id_1")
+  @@map("member")
 }
 
 model Workspace {
@@ -42,7 +42,7 @@ model Workspace {
   app_name       String    @default("vynzo")
   workspace_id   String
   name           String
-  owner_user_id  String
+  owner_member_id  String
   status         String    @default("active")
   description    String?
   image_data     String?
@@ -53,15 +53,16 @@ model Workspace {
   created_date   DateTime? @default(now())
   updated_date   DateTime? @updatedAt
 
-  @@unique([app_name, workspace_id])
-  @@index([app_name, owner_user_id])
+  @@unique([app_name, workspace_id], map: "app_name_1_workspace_id_1")
+  @@index([app_name, owner_member_id], map: "app_name_1_owner_member_id_1")
   @@map("workspace")
 }
 
 model Role {
   id           String    @id @default(auto()) @map("_id") @db.ObjectId
+  role_number  Int?      @map("id")
   app_name     String    @default("vynzo")
-  code         String    @unique
+  code         String
   name         String
   scope        String
   description  String?
@@ -72,20 +73,20 @@ model Role {
   created_date DateTime? @default(now())
   updated_date DateTime? @updatedAt
 
-  @@index([app_name, scope, is_active])
+  @@index([app_name, scope, is_active], map: "app_name_1_scope_1_is_active_1")
   @@map("role")
 }
 
 model Invitation {
   id                String    @id @default(auto()) @map("_id") @db.ObjectId
   app_name          String    @default("vynzo")
-  invitation_id     String    @unique
+  invitation_id     String @unique(map: "invitation_id_1")
   workspace_id      String
   email             String
   first_name        String
   last_name         String
   role_code         String
-  token_hash        String    @unique
+  token_hash        String @unique(map: "token_hash_1")
   temp_password_hash String
   invited_by_name   String
   expires_at        DateTime
@@ -95,7 +96,7 @@ model Invitation {
   created_date      DateTime? @default(now())
   updated_date      DateTime? @updatedAt
 
-  @@index([app_name, workspace_id, email])
+  @@index([app_name, workspace_id, email], map: "app_name_1_workspace_id_1_email_1")
   @@map("invitation")
 }
 
@@ -130,7 +131,7 @@ model Project {
   visibility      String    @default("workspace")
   start_date      DateTime?
   target_date     DateTime?
-  owner_user_id   String
+  owner_member_id   String
   team_ids        String[]  @default([])
   primary_board_id String?
   primary_columns ProjectColumn[]
@@ -140,10 +141,10 @@ model Project {
   created_date    DateTime? @default(now())
   updated_date    DateTime? @updatedAt
 
-  @@unique([app_name, project_id])
-  @@index([workspace_id, status])
-  @@index([primary_columns.column_id, status])
-  @@index([additional_boards.columns.column_id, status])
+  @@unique([app_name, project_id], map: "app_name_1_project_id_1")
+  @@index([workspace_id, status], map: "workspace_id_1_status_1")
+  @@index([primary_columns.column_id, status], map: "primary_columns.column_id_1_status_1")
+  @@index([additional_boards.columns.column_id, status], map: "additional_boards.columns.column_id_1_status_1")
   @@map("project")
 }
 
@@ -162,9 +163,9 @@ model ProjectMembership {
   created_date  DateTime? @default(now())
   updated_date  DateTime? @updatedAt
 
-  @@unique([app_name, workspace_id, project_id, member_id])
-  @@index([project_id, status])
-  @@index([member_id, workspace_id])
+  @@unique([app_name, workspace_id, project_id, member_id], map: "app_name_1_workspace_id_1_project_id_1_member_id_1")
+  @@index([project_id, status], map: "project_id_1_status_1")
+  @@index([member_id, workspace_id], map: "member_id_1_workspace_id_1")
   @@map("project_membership")
 }
 
@@ -192,15 +193,15 @@ model Task {
   created_date DateTime? @default(now())
   updated_date DateTime? @updatedAt
 
-  @@unique([app_name, task_id])
-  @@index([column_id, position])
-  @@index([project_id, team_id])
-  @@index([project_id, assignee_id])
+  @@unique([app_name, task_id], map: "app_name_1_task_id_1")
+  @@index([column_id, position], map: "column_id_1_position_1")
+  @@index([project_id, team_id], map: "project_id_1_team_id_1")
+  @@index([project_id, assignee_id], map: "project_id_1_assignee_id_1")
   @@map("task")
 }
 
 type TeamMember {
-  user_id String
+  member_id String
   role    String
 }
 
@@ -217,8 +218,8 @@ model Team {
   created_date DateTime?    @default(now())
   updated_date DateTime?    @updatedAt
 
-  @@unique([app_name, team_id])
-  @@index([workspace_id, status])
+  @@unique([app_name, team_id], map: "app_name_1_team_id_1")
+  @@index([workspace_id, status], map: "workspace_id_1_status_1")
   @@map("team")
 }
 
@@ -234,16 +235,16 @@ model TaskMember {
   created_date DateTime? @default(now())
   updated_date DateTime? @updatedAt
 
-  @@unique([member_id, task_id, relation])
-  @@index([member_id, project_id])
+  @@unique([member_id, task_id, relation], map: "member_id_1_task_id_1_relation_1")
+  @@index([member_id, project_id], map: "member_id_1_project_id_1")
   @@map("task_member")
 }
 
-model UserAuthToken {
+model MemberAuthToken {
   id           String    @id @default(auto()) @map("_id") @db.ObjectId
   app_name     String    @default("vynzo")
-  user_id      String    @db.ObjectId
-  token_hash   String    @unique
+  member_id      String    @db.ObjectId
+  token_hash   String @unique(map: "token_hash_1")
   expire_date  DateTime?
   limit        Int       @default(10)
   rotated_from String?
@@ -255,11 +256,11 @@ model UserAuthToken {
   created_date DateTime? @default(now())
   updated_date DateTime? @updatedAt
 
-  @@index([app_name, user_id])
-  @@index([user_id])
-  @@index([family_id])
-  @@index([expires_at])
-  @@map("user_auth_token")
+  @@index([app_name, member_id], map: "app_name_1_member_id_1")
+  @@index([member_id], map: "member_id_1")
+  @@index([family_id], map: "family_id_1")
+  @@index([expires_at], map: "expires_at_1")
+  @@map("member_auth_token")
 }
 
 model WorkspaceMember {
@@ -272,8 +273,8 @@ model WorkspaceMember {
   created_date  DateTime? @default(now())
   updated_date  DateTime? @updatedAt
 
-  @@unique([member_id, workspace_id])
-  @@index([workspace_id])
+  @@unique([member_id, workspace_id], map: "member_id_1_workspace_id_1")
+  @@index([workspace_id], map: "workspace_id_1")
   @@map("workspace_member")
 }
 
@@ -281,33 +282,33 @@ model WorkspaceMembership {
   id             String    @id @default(auto()) @map("_id") @db.ObjectId
   app_name       String    @default("vynzo")
   workspace_id   String
-  user_id        String
+  member_id        String
   role_code      String
   status         String    @default("active")
   created_date   DateTime? @default(now())
   updated_date   DateTime? @updatedAt
 
-  @@unique([app_name, workspace_id, user_id])
-  @@index([workspace_id, status])
+  @@unique([app_name, workspace_id, member_id], map: "app_name_1_workspace_id_1_member_id_1")
+  @@index([workspace_id, status], map: "workspace_id_1_status_1")
   @@map("workspace_membership")
 }
 
 model TaskChecklistItem {
   id           String    @id @default(auto()) @map("_id") @db.ObjectId
-  item_id      String    @unique
+  item_id      String @unique(map: "item_id_1")
   task_id      String
   title        String
   done         Boolean   @default(false)
   created_date DateTime? @default(now())
   updated_date DateTime? @updatedAt
 
-  @@index([task_id])
+  @@index([task_id], map: "task_id_1")
   @@map("task_checklist_item")
 }
 
 model TaskAttachment {
   id            String    @id @default(auto()) @map("_id") @db.ObjectId
-  attachment_id String    @unique
+  attachment_id String @unique(map: "attachment_id_1")
   task_id       String
   uploader_id   String
   name          String
@@ -317,21 +318,21 @@ model TaskAttachment {
   created_date  DateTime? @default(now())
   updated_date  DateTime? @updatedAt
 
-  @@index([task_id])
+  @@index([task_id], map: "task_id_1")
   @@map("task_attachment")
 }
 
 model SavedView {
   id           String    @id @default(auto()) @map("_id") @db.ObjectId
-  view_id      String    @unique
-  user_id      String
+  view_id      String @unique(map: "view_id_1")
+  member_id      String
   project_id   String
   name         String
   filters      Json
   created_date DateTime? @default(now())
   updated_date DateTime? @updatedAt
 
-  @@index([user_id, project_id])
+  @@index([member_id, project_id], map: "member_id_1_project_id_1")
   @@map("saved_view")
 }
 
@@ -372,7 +373,7 @@ type PlanningCapacity {
 
 model ProjectPlanning {
   id           String               @id @default(auto()) @map("_id") @db.ObjectId
-  project_id   String               @unique
+  project_id   String @unique(map: "project_id_1")
   revision     Int                  @default(0)
   sprints      PlanningSprint[]
   milestones   PlanningMilestone[]
@@ -388,7 +389,7 @@ model ProjectPlanning {
 
 model TaskComment {
   id           String    @id @default(auto()) @map("_id") @db.ObjectId
-  comment_id   String    @unique
+  comment_id   String @unique(map: "comment_id_1")
   task_id      String
   project_id   String
   author_id    String
@@ -397,13 +398,13 @@ model TaskComment {
   created_date DateTime?
   updated_date DateTime?
 
-  @@index([task_id, created_date(sort: Desc)])
+  @@index([task_id, created_date(sort: Desc)], map: "task_id_1_created_date_-1")
   @@map("task_comment")
 }
 
 model ProjectActivity {
   id           String   @id @default(auto()) @map("_id") @db.ObjectId
-  event_id     String   @unique
+  event_id     String @unique(map: "event_id_1")
   project_id   String?
   workspace_id String?
   type         String
@@ -413,16 +414,16 @@ model ProjectActivity {
   created_date DateTime?
   updated_date DateTime?
 
-  @@index([project_id, id(sort: Desc)])
-  @@index([workspace_id, id(sort: Desc)])
+  @@index([project_id, id(sort: Desc)], map: "project_id_1__id_-1")
+  @@index([workspace_id, id(sort: Desc)], map: "workspace_id_1__id_-1")
   @@map("project_activity")
 }
 
-model UserNotification {
+model MemberNotification {
   id              String    @id @default(auto()) @map("_id") @db.ObjectId
-  notification_id String    @unique
+  notification_id String @unique(map: "notification_id_1")
   event_id        String
-  user_id         String
+  member_id         String
   kind            String?   @default("task")
   project_id      String?
   workspace_id    String
@@ -433,35 +434,35 @@ model UserNotification {
   created_date    DateTime?
   updated_date    DateTime?
 
-  @@unique([user_id, event_id])
-  @@index([user_id, created_date(sort: Desc)])
-  @@map("user_notification")
+  @@unique([member_id, event_id], map: "member_id_1_event_id_1")
+  @@index([member_id, created_date(sort: Desc)], map: "member_id_1_created_date_-1")
+  @@map("member_notification")
 }
 
 model ProjectApiKey {
   id           String    @id @default(auto()) @map("_id") @db.ObjectId
-  key_id       String    @unique
-  token_hash   String    @unique
+  key_id       String @unique(map: "key_id_1")
+  token_hash   String @unique(map: "token_hash_1")
   project_id   String
   created_by   String
   name         String
   created_date DateTime?
   updated_date DateTime?
 
-  @@index([project_id])
+  @@index([project_id], map: "project_id_1")
   @@map("project_api_key")
 }
 
 model ProjectWebhook {
   id           String    @id @default(auto()) @map("_id") @db.ObjectId
-  hook_id      String    @unique
+  hook_id      String @unique(map: "hook_id_1")
   project_id   String
   url          String
   secret       String
   created_date DateTime?
   updated_date DateTime?
 
-  @@index([project_id])
+  @@index([project_id], map: "project_id_1")
   @@map("project_webhook")
 }
 
@@ -478,14 +479,14 @@ model WebhookDelivery {
   created_date DateTime?
   updated_date DateTime?
 
-  @@unique([hook_id, event_id])
-  @@index([next_at])
+  @@unique([hook_id, event_id], map: "hook_id_1_event_id_1")
+  @@index([next_at], map: "next_at_1")
   @@map("webhook_delivery")
 }
 
 model ProjectEventOutbox {
   id           String    @id @default(auto()) @map("_id") @db.ObjectId
-  event_id     String    @unique
+  event_id     String @unique(map: "event_id_1")
   project_id   String
   workspace_id String
   payload      String
@@ -500,13 +501,13 @@ model ProjectEventOutbox {
   created_date DateTime?
   updated_date DateTime?
 
-  @@index([finished_at, next_at])
+  @@index([finished_at, next_at], map: "finished_at_1_next_at_1")
   @@map("project_event_outbox")
 }
 
 model TaskRecurrence {
   id             String    @id @default(auto()) @map("_id") @db.ObjectId
-  recurrence_id  String    @unique
+  recurrence_id  String @unique(map: "recurrence_id_1")
   project_id     String
   created_by     String
   title          String
@@ -521,7 +522,7 @@ model TaskRecurrence {
   created_date   DateTime?
   updated_date   DateTime?
 
-  @@index([project_id])
-  @@index([next_run_at])
+  @@index([project_id], map: "project_id_1")
+  @@index([next_run_at], map: "next_run_at_1")
   @@map("task_recurrence")
 }

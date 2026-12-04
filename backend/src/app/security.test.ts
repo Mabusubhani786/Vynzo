@@ -10,17 +10,17 @@ afterAll(async () => { await app.close(); });
 
 describe("public route policy", () => {
   it("only registers scoped resource routes", () => {
-    expect(app.hasRoute({ method: "GET", url: "/api/v1/user-auth-token" })).toBe(false);
+    expect(app.hasRoute({ method: "GET", url: "/api/v1/member-auth-token" })).toBe(false);
     expect(app.hasRoute({ method: "GET", url: "/api/v1/workspaces" })).toBe(true);
   });
 
   it("delivers the refresh credential only through an HttpOnly cookie", async () => {
     vi.spyOn(identityController, "login").mockResolvedValue({
-      user: {
-        id: "id", user_id: "member", workspace_id: "workspace",
+      member: {
+        id: "id", member_id: "member", workspace_id: "workspace", workspace_name: "Workspace",
         role_id: "role", role_code: "EMPLOYEE", role_name: "Employee", app_name: "vynzo",
         name: "Member", email: "member@example.test", is_active: true, createdAt: "",
-      } as Awaited<ReturnType<typeof identityController.login>>["user"],
+      } as Awaited<ReturnType<typeof identityController.login>>["member"],
       accessToken: "test-access",
       refreshToken: "test-refresh",
       refreshExpiresAt: new Date(),

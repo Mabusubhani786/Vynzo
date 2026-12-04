@@ -1,7 +1,7 @@
 import domainController from "@/controllers/domain.controller.ts";
 import projectController from "@/controllers/project.controller.ts";
 import { ProjectPlanning } from "@/schemas/collections/project_planning.schema.ts";
-import type { Actor } from "@/schemas/types/user.types.ts";
+import type { Actor } from "@/schemas/types/member.types.ts";
 import type { TaskRecord } from "@/schemas/types/task.types.ts";
 import { AppError } from "@/shared/errors/index.ts";
 import { projectTransaction } from "@/shared/realtime/project-events.ts";
@@ -168,7 +168,7 @@ export function formatProjectWorkloadCsv({ rows }: Awaited<ReturnType<typeof get
 export async function updateProjectPlanning(actor: Actor, projectId: string, expected: number, change: PlanningChange) {
   const tasks = await domainController.listTasks(actor, projectId);
   return projectTransaction(async (session, record) => {
-    const project = await domainController.requireProjectManager(projectId, actor.user_id, session);
+    const project = await domainController.requireProjectManager(projectId, actor.member_id, session);
     const stored = await ProjectPlanning.findOne({ project_id: projectId }).session(session).lean().exec();
     const plan = filterPlanning(stored ? planSchema.parse(stored) : emptyPlan(), tasks, project.team_ids);
     if (plan.revision !== expected) throw stale();
@@ -198,7 +198,7 @@ export async function updateProjectPlanning(actor: Actor, projectId: string, exp
       : change.action === "delete_milestone" ? change.milestone_id
       : projectId;
     record(project.workspace_id, {
-      projectId, type: `planning.${change.action}`, resourceId, actorId: actor.user_id,
+      projectId, type: `planning.${change.action}`, resourceId, actorId: actor.member_id,
       version: plan.revision,
     });
     return plan;

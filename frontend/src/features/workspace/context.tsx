@@ -16,18 +16,18 @@ interface WorkspaceContextValue {
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
-  const userId = useAppStore((state) => state.user?.user_id ?? null);
-  const [snapshot, setSnapshot] = useState<{ userId: string | null; workspaces: Workspace[] } | null>(null);
+  const memberId = useAppStore((state) => state.member?.member_id ?? null);
+  const [snapshot, setSnapshot] = useState<{ memberId: string | null; workspaces: Workspace[] } | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const workspaces = snapshot?.userId === userId ? snapshot.workspaces : [];
-  const loading = Boolean(userId && snapshot?.userId !== userId);
+  const workspaces = snapshot?.memberId === memberId ? snapshot.workspaces : [];
+  const loading = Boolean(memberId && snapshot?.memberId !== memberId);
 
   const refresh = useCallback(async () => {
     await bootstrapAuth();
-    const requestUserId = useAppStore.getState().user?.user_id ?? null;
-    const items = requestUserId ? await listWorkspaces() : [];
-    if ((useAppStore.getState().user?.user_id ?? null) !== requestUserId) return;
-    setSnapshot({ userId: requestUserId, workspaces: items });
+    const requestMemberId = useAppStore.getState().member?.member_id ?? null;
+    const items = requestMemberId ? await listWorkspaces() : [];
+    if ((useAppStore.getState().member?.member_id ?? null) !== requestMemberId) return;
+    setSnapshot({ memberId: requestMemberId, workspaces: items });
     setSelectedId((current) =>
       current && items.some((item) => item.workspace_id === current)
         ? current
@@ -37,9 +37,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void Promise.resolve().then(refresh).catch(() => {
-      if ((useAppStore.getState().user?.user_id ?? null) === userId) setSnapshot({ userId, workspaces: [] });
+      if ((useAppStore.getState().member?.member_id ?? null) === memberId) setSnapshot({ memberId, workspaces: [] });
     });
-  }, [refresh, userId]);
+  }, [refresh, memberId]);
 
   const create = async (name: string) => {
     const workspace = await createWorkspace(name);
@@ -50,7 +50,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   return (
     <WorkspaceContext.Provider
-      value={{ workspaces, selectedId: loading || !userId ? null : selectedId, select: setSelectedId, create, refresh, loading }}
+      value={{ workspaces, selectedId: loading || !memberId ? null : selectedId, select: setSelectedId, create, refresh, loading }}
     >
       {children}
     </WorkspaceContext.Provider>
