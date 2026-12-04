@@ -1,9 +1,11 @@
 import { NoData } from "@/components/no-data.tsx";
+import { Badge } from "@/components/ui/badge";
 import type { ReactNode } from "react";
 import {
   Table,
   TableBody,
   TableCell,
+  TableCaption,
   TableHead,
   TableHeader,
   TableRow,
@@ -15,10 +17,11 @@ export function MemberList({ members, actions }: { members: Member[]; actions?: 
     return <NoData text="No members yet. Invite someone to get started." />;
   }
   return (
-    <div className="w-full overflow-x-auto rounded-lg border">
+    <div className="w-full min-w-0 rounded-xl border border-border bg-card">
       <Table>
+        <TableCaption className="sr-only">Workspace members</TableCaption>
         <TableHeader>
-          <TableRow>
+          <TableRow className="bg-muted/50">
             <TableHead>Member</TableHead>
             <TableHead>Role</TableHead>
             <TableHead>Status</TableHead>
@@ -28,9 +31,9 @@ export function MemberList({ members, actions }: { members: Member[]; actions?: 
         <TableBody>
           {members.map((member) => (
             <TableRow key={member.member_id}>
-              <TableCell>{member.name || member.member_id}</TableCell>
+              <TableCell className="min-w-32 whitespace-normal break-words font-medium">{member.name || member.member_id}</TableCell>
               <TableCell>{member.role_code}</TableCell>
-              <TableCell>{member.status}</TableCell>
+              <TableCell><Badge variant={member.status === "active" ? "secondary" : "outline"} className="capitalize">{member.status}</Badge></TableCell>
               {actions && <TableCell>{actions(member)}</TableCell>}
             </TableRow>
           ))}

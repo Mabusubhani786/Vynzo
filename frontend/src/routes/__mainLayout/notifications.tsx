@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { NoData } from "@/components/no-data";
+import { PageHeading } from "@/components/page-heading";
 import { notifications, readNotification } from "@/features/collaboration/api";
 
 export const Route = createFileRoute("/__mainLayout/notifications")({
@@ -30,8 +31,9 @@ function NotificationsPage() {
       setPending(undefined);
     }
   };
-  if (!items.length) return <NoData text="You’re all caught up." />;
-  return <div className="flex flex-col gap-3">
+  return <section className="flex flex-col gap-4" aria-labelledby="notifications-title">
+    <PageHeading id="notifications-title" title="Notifications" />
+    {!items.length && <NoData text="You’re all caught up." />}
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
     {items.map((item) => (
       <Card key={item.notification_id} className="flex-row flex-wrap items-center justify-between gap-3 p-4">
@@ -55,5 +57,5 @@ function NotificationsPage() {
         </Button>}
       </Card>
     ))}
-  </div>;
+  </section>;
 }

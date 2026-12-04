@@ -105,3 +105,9 @@ auth layout, sign-in, sign-up, validate, invitation accept, root, main layout/si
 
 ## Implementation status
 `design.md`, `index.css` and all listed screens are implemented. Future changes go through this document first, then `index.css`, then screens.
+
+## Dashboard and signed-in layout
+
+The signed-in shell uses a single content canvas with shared responsive gutters. Primary workspace pages use the same heading component, while the dashboard pairs a divided metric row with board status and project progress. The status chart uses real leaf task counts from the dashboard and includes a text equivalent. Project progress shows both completed and total tasks, with links to the project. Assigned, overdue, and recently updated work share a tabbed task queue.
+
+The dashboard stacks the chart panels when space is limited. It keeps the navy and champagne navigation and uses theme-aware chart colors. Empty, loading, and failed requests have dedicated states.

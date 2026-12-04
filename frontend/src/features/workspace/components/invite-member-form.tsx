@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
@@ -60,7 +60,9 @@ export function InviteMemberForm({ workspaceId, roles, onInvited }: Props) {
   };
 
   return (
-    <Card className="p-4 sm:p-5">
+    <Card className="border border-border ring-0 sm:[--card-spacing:--spacing(5)]">
+      <CardHeader><CardTitle><h2 className="vynzo-section-heading">Invite a member</h2></CardTitle></CardHeader>
+      <CardContent>
       <form onSubmit={submit} className="flex flex-col gap-3">
         <FieldGroup className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 sm:items-end">
           <Field>
@@ -110,6 +112,7 @@ export function InviteMemberForm({ workspaceId, roles, onInvited }: Props) {
           </Card>
         ) : null}
       </form>
+      </CardContent>
     </Card>
   );
 }

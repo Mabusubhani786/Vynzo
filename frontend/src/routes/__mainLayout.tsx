@@ -9,7 +9,7 @@ import {
   useParams,
   useRouterState,
 } from "@tanstack/react-router";
-import { Bell, Loader2, LogOut, SquareKanban } from "lucide-react";
+import { Bell, ChevronDown, Loader2, LogOut, SquareKanban } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Separator } from "@/components/ui/separator";
@@ -49,6 +49,7 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { getPageMeta } from "@/config/page-meta.ts";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/__mainLayout")({
   beforeLoad: ({ location }) => {
@@ -59,12 +60,13 @@ export const Route = createFileRoute("/__mainLayout")({
 
 function RouteComponent() {
   return (
-    <SidebarProvider style={{ "--sidebar-width": "13rem" } as React.CSSProperties}>
+    <SidebarProvider style={{ "--sidebar-width": "14rem" } as React.CSSProperties}>
+      <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-card focus:p-3">Skip to content</a>
       <AppSidebar />
-      <SidebarInset className="h-svh min-h-0 overflow-hidden">
+      <SidebarInset className="h-dvh min-h-0 min-w-0 overflow-hidden bg-background">
         <LayoutHeader />
-        <main className="m-2.5 min-h-0 flex-1 overflow-y-auto rounded-lg border border-border bg-card p-2.5">
-          <Outlet />
+        <main id="main-content" className="min-h-0 min-w-0 flex-1 overflow-y-auto" tabIndex={-1}>
+          <div className="vynzo-app-content"><Outlet /></div>
         </main>
       </SidebarInset>
     </SidebarProvider>
@@ -89,7 +91,7 @@ function AppSidebar() {
             <Link
               to="/home"
               aria-label="Vynzo home"
-              className="flex h-9 items-center gap-2 rounded-lg p-2 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:w-auto group-data-[collapsible=icon]:p-0"
+              className="flex min-h-11 items-center gap-2.5 rounded-lg px-2 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:w-auto group-data-[collapsible=icon]:p-0"
             >
               <Avatar size="sm">
                 <AvatarFallback className="bg-sidebar-primary text-sidebar-primary-foreground">
@@ -98,8 +100,7 @@ function AppSidebar() {
               </Avatar>
               {state === "expanded" && (
                 <div className="flex flex-col gap-0.5 leading-none">
-                  <span className="font-semibold">Vynzo</span>
-                  <span className="text-xs text-muted-foreground">Workspace</span>
+                  <span className="text-lg font-semibold tracking-tight">Vynzo</span>
                 </div>
               )}
             </Link>
@@ -122,12 +123,9 @@ function AppSidebar() {
           <SidebarMenuItem className="group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center">
             <Popover>
               <PopoverTrigger
-                openOnHover
-                delay={200}
-                closeDelay={200}
-                nativeButton={false}
+                aria-label="Account menu"
                 render={
-                  <div className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground group-data-[collapsible=icon]:w-auto group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0" />
+                  <button type="button" className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-left text-sm font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent group-data-[collapsible=icon]:w-auto group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0" />
                 }
               >
                 <Avatar size="sm">
@@ -138,11 +136,12 @@ function AppSidebar() {
                 {state === "expanded" && (
                   <div className="flex min-w-0 flex-col gap-0.5 leading-none">
                     <span className="truncate font-semibold">{storeMember?.name ?? "Member"}</span>
-                    <span className="truncate text-xs text-muted-foreground">
+                    <span className="truncate text-xs text-sidebar-foreground/75">
                       {storeMember?.email ?? "Not signed in"}
                     </span>
                   </div>
                 )}
+                {state === "expanded" && <ChevronDown className="ml-auto size-4 shrink-0" aria-hidden="true" />}
               </PopoverTrigger>
               <PopoverContent side="right" align="start" sideOffset={8} className="p-2">
                 <div className="flex flex-col gap-1">
@@ -160,9 +159,6 @@ function AppSidebar() {
                     </div>
                   </div>
                   <Separator />
-                  <Button variant="ghost" size="sm" type="button" className="w-full justify-start">
-                    Profile
-                  </Button>
                   <Button variant="ghost" size="sm" className="w-full justify-start" render={<Link to="/settings" />}>
                     Settings
                   </Button>
@@ -226,6 +222,7 @@ function SidebarLinks({ label, links, workspaceId }: {
                       onClick={() => { if (isMobile) setOpenMobile(false); }}
                     />}
                     tooltip={title}
+                    className="min-h-9"
                     isActive={Boolean(matchRoute({ ...destination, fuzzy: !exact }))}
                   >
                     <Icon aria-hidden="true" />
@@ -247,26 +244,24 @@ function LayoutHeader() {
   const workspaceId = useParams({ strict: false, select: (params) => params.workspaceId });
   const { workspaces, select } = useWorkspaces();
   const navigate = useNavigate();
+  const dashboard = pathname === "/home" || pathname === "/";
   return (
-    <header className="flex min-h-12 shrink-0 items-center gap-2 border-b border-border bg-background px-4 py-2">
-      <h1 className="sr-only">{title}</h1>
-      <SidebarTrigger />
+    <header className="flex min-h-13 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border bg-card px-4 py-1.5 sm:px-6">
+      <SidebarTrigger className="size-11 sm:size-8" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <Breadcrumb>
-          <BreadcrumbList>
-            <BreadcrumbItem>
-              <BreadcrumbLink render={<Link to="/home" />}>Home</BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            <BreadcrumbItem>
-              <BreadcrumbPage>{title}</BreadcrumbPage>
-            </BreadcrumbItem>
+          <BreadcrumbList className="flex-nowrap">
+            {!dashboard && <>
+              <BreadcrumbItem><BreadcrumbLink render={<Link to="/home" />}>Home</BreadcrumbLink></BreadcrumbItem>
+              <BreadcrumbSeparator />
+            </>}
+            <BreadcrumbItem className="min-w-0"><BreadcrumbPage className="truncate">{dashboard ? "Dashboard" : title}</BreadcrumbPage></BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
-        <p className="truncate text-xs text-muted-foreground">{tagline}</p>
+        {!dashboard && <p className="hidden truncate text-xs text-muted-foreground sm:block">{tagline}</p>}
       </div>
       {workspaces.length > 1 && (
-        <NativeSelect aria-label="Switch workspace" className="max-w-32 sm:max-w-48" value={workspaceId ?? ""} onChange={(event) => {
+        <NativeSelect aria-label="Switch workspace" className="order-last w-full [&_select]:h-11 sm:order-none sm:w-auto sm:max-w-48 sm:[&_select]:h-8" value={workspaceId ?? ""} onChange={(event) => {
           const id = event.target.value;
           if (id) {
             select(id);
@@ -277,10 +272,10 @@ function LayoutHeader() {
           {workspaces.map((workspace) => <NativeSelectOption key={workspace.workspace_id} value={workspace.workspace_id}>{workspace.name}</NativeSelectOption>)}
         </NativeSelect>
       )}
-      <Link to="/notifications" className={buttonVariants({ variant: "ghost", size: "icon" })} aria-label="Notifications">
+      <Link to="/notifications" className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "size-11 sm:size-8")} aria-label="Notifications">
         <Bell aria-hidden="true" />
       </Link>
-      <ThemeToggle />
+      <ThemeToggle className="size-11 sm:size-8" />
     </header>
   );
 }

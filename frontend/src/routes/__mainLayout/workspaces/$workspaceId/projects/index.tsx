@@ -2,6 +2,7 @@ import { useState } from "react"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { PageHeading } from "@/components/page-heading"
 import {
   Dialog,
   DialogContent,
@@ -44,15 +45,8 @@ function WorkspaceProjectsPage() {
   const navigate = useNavigate()
 
   return (
-    <section className="flex flex-col gap-5" aria-labelledby="projects-title">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2
-          id="projects-title"
-          className="text-xl font-semibold tracking-tight"
-        >
-          Projects
-        </h2>
-        {capabilities.can_create ? (
+    <section className="flex flex-col gap-6" aria-labelledby="projects-title">
+      <PageHeading id="projects-title" title="Projects" action={capabilities.can_create ? (
           <Dialog open={creating} onOpenChange={setCreating}>
             <DialogTrigger render={<Button />}>
               <Plus data-icon="inline-start" aria-hidden="true" /> New project
@@ -77,8 +71,7 @@ function WorkspaceProjectsPage() {
               />
             </DialogContent>
           </Dialog>
-        ) : null}
-      </div>
+        ) : null} />
       <ProjectList projects={projects} />
     </section>
   )

@@ -5,6 +5,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { PageHeading } from "@/components/page-heading";
 import { InviteMemberForm } from "@/features/workspace/components/invite-member-form.tsx";
 import { MemberList } from "@/features/workspace/components/member-list.tsx";
 import { readSession } from "@/lib/session-token.ts";
@@ -55,10 +56,8 @@ function MembersPage() {
   };
 
   return (
-    <div className="flex flex-col gap-5">
-      <div>
-        <h2 className="font-semibold tracking-tight">Members</h2>
-      </div>
+    <section aria-labelledby="members-title" className="flex flex-col gap-6">
+      <PageHeading id="members-title" title="Members" />
       {canInvite && <InviteMemberForm workspaceId={workspaceId} roles={roles} onInvited={() => void refresh()} />}
       {error || invitations === null ? (
         <Alert variant="destructive">
@@ -124,6 +123,6 @@ function MembersPage() {
           </div>
         );
       } })} />
-    </div>
+    </section>
   );
 }

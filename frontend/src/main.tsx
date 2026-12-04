@@ -9,7 +9,11 @@ import { WorkspaceProvider } from "@/features/workspace/context.tsx"
 
 import "./index.css"
 
-const router = createRouter({ routeTree })
+const router = createRouter({
+  routeTree,
+  scrollRestoration: true,
+  scrollToTopSelectors: ["#main-content"],
+})
 
 declare module "@tanstack/react-router" {
   interface Register {

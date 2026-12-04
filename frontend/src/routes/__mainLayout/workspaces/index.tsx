@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { PageHeading } from "@/components/page-heading";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useWorkspaces } from "@/features/workspace/context.tsx";
@@ -39,15 +40,17 @@ function RouteComponent() {
 
   if (loading) {
     return (
-      <div role="status" className="flex min-h-full items-center justify-center text-sm text-muted-foreground">
-        Loading…
+      <div className="flex flex-col gap-5">
+        <PageHeading title="Workspaces" />
+        <p role="status" className="text-sm text-muted-foreground">Loading workspaces…</p>
       </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-6">
-          {canCreate ? (
+      <PageHeading title="Workspaces" description="Choose a workspace to view its projects and members." />
+      {canCreate ? (
         <Card>
           <form onSubmit={onSubmit} className="flex flex-col gap-3 p-4 sm:p-5">
             <FieldGroup>

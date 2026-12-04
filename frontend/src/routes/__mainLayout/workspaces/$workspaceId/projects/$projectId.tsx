@@ -288,12 +288,12 @@ function ProjectBoard() {
       </Link>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h2
+          <h1
             id="project-title"
-            className="text-2xl font-semibold tracking-tight break-words"
+            className="vynzo-page-heading break-words"
           >
             {project.name}
-          </h2>
+          </h1>
           {project.description ? (
             <p className="mt-1 max-w-prose text-sm break-words text-muted-foreground">
               {project.description}

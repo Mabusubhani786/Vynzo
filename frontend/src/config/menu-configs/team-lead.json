@@ -8,7 +8,7 @@
       "items": [
         {
           "id": "home",
-          "title": "Home",
+          "title": "Dashboard",
           "icon": "House",
           "to": "/home"
         },
