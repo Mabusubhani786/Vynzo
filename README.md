@@ -50,12 +50,14 @@ See [`PRD/Vynzo_Technology_Stack.md`](./PRD/Vynzo_Technology_Stack.md) for the t
 Copy env templates and fill required values:
 
 ```bash
-cp backend/.env.example backend/.env
-cp frontend/.env.example frontend/.env
+test -f backend/.env || cp backend/.env.example backend/.env
+test -f frontend/.env || cp frontend/.env.example frontend/.env
 ```
 
-- `backend/.env`: set MongoDB/JWT values. Keep `PORT=4000` and `FRONTEND_ORIGIN=http://localhost:5173` so the local frontend is allowed by CORS.
+- `backend/.env`: set MongoDB/JWT values. Keep `PORT=4000` and `FRONTEND_ORIGIN=http://localhost:5173` so the local frontend is allowed by CORS. `INVITATION_DELIVERY=link` works without SMTP credentials in local development.
 - `frontend/.env`: `VITE_API_URL=http://localhost:4000` (already set in the tracked template). The browser sends the refresh cookie to this exact origin — use `localhost`, not `127.0.0.1`, unless the backend uses the same host.
+
+Set invitation delivery in `backend/.env`. To send email, use `INVITATION_DELIVERY=email` and configure your SMTP credentials there. If you change the backend port, update `VITE_API_URL` in `frontend/.env` to match.
 
 With both dev servers running (`http://localhost:5173` and `http://localhost:4000`), sign-in/sign-up, `/api/v1/auth/refresh`, and sign-out work without further configuration. The backend API contract is served at `http://localhost:4000/docs` in non-production.
 
