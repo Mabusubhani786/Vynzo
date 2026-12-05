@@ -46,16 +46,27 @@ test("a manager persists subtasks, attachments, saved views and sprint work", as
   await detail.getByRole("button", { name: "Close" }).click();
 
   await page.getByRole("tab", { name: "Planning", exact: true }).click();
-  await page.getByLabel("Search tasks").fill("Deploy");
+  await page.getByLabel("Search tasks").fill("Deploy release");
+  await page.getByLabel("Team", { exact: true }).selectOption({ label: "Engineering" });
+  await page.getByLabel("Status", { exact: true }).selectOption({ label: "To Do" });
+  await page.getByLabel("Priority", { exact: true }).selectOption({ label: "Medium" });
+  await page.getByLabel("Due date", { exact: true }).selectOption("unscheduled");
+  await expect(page.getByText("No tasks match these filters.")).toBeVisible();
+  await page.getByLabel("Due date", { exact: true }).selectOption("scheduled");
+  await expect(page.getByRole("tabpanel", { name: "Task list" }).getByRole("button", { name: "Deploy release" })).toBeVisible();
   await page.getByLabel("View name").fill("Deployment tasks");
   await page.getByRole("button", { name: "Save view" }).click();
   await expect(page.getByText("View saved.")).toBeVisible();
   await page.reload();
   await page.getByRole("tab", { name: "Planning", exact: true }).click();
   await page.getByLabel("Saved view").selectOption({ label: "Deployment tasks" });
-  await expect(page.getByLabel("Search tasks")).toHaveValue("Deploy");
+  await expect(page.getByLabel("Search tasks")).toHaveValue("Deploy release");
+  await expect(page.getByLabel("Priority", { exact: true })).toHaveValue("medium");
+  await expect(page.getByLabel("Due date", { exact: true })).toHaveValue("scheduled");
   await page.getByRole("tab", { name: "Calendar" }).click();
   await expect(page.getByRole("tabpanel", { name: "Calendar" }).getByRole("button", { name: "Deploy release" }).filter({ visible: true })).toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page.getByLabel("Search tasks")).toHaveValue("");
 
   await page.getByRole("tab", { name: "Delivery plan" }).click();
   await page.getByLabel("Sprint name").fill("Release sprint");

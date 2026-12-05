@@ -62,6 +62,7 @@
 
 - A fresh `npm ci` install passed all 28 Vitest tests across nine files, the backend build, generated OpenAPI, 24 Prisma mappings and the Prisma schema check. The MongoDB-dependent suites ran against a disposable replica set.
 - Chrome 150.0.7871.125 and Brave 150.1.92.144 each passed all seven journeys. The shared board test restores focus after a rejected keyboard move and after a persisted cross-column move. It also verifies live comments, demotion to Viewer and removal while a task is open. The inbox case exercises keyboard retry and pagination at 320 px with dark and reduced-motion preferences.
+- The follow-up MongoDB integration run used a multi-host connection string and verified permission checks when project demotion commits during a comment request. The focused Chrome board journey passed three consecutive runs after the focus follow-up. Board and Task List coverage now includes combined filters and clearing them.
 - The frontend production build and three ordering tests passed. Lint reported zero errors and 19 pre-existing Fast Refresh warnings. React Doctor reported no diagnostics in 12 changed files. The final local run could not retrieve the remote score.
 - On macOS 12, Playwright rejected both Firefox and WebKit installs. Independent browser engines, assistive technology, 200% zoom, contrast and the complete owner/member/viewer viewport matrix remain open.
 

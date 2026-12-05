@@ -114,8 +114,14 @@ describe.runIf(Boolean(uri))("database delivery and legacy safety", () => {
 
   it("migrates representative pre-rename data without changing identities and can safely rerun", async () => {
     const name = `vynzo_renames_${randomUUID().replaceAll("-", "")}`;
-    const target = new URL(uri!);
-    target.pathname = `/${name}`;
+    const source = new mongoose.mongo.MongoClient(uri!).options.credentials?.source;
+    // Preserve multi-host seed lists and the original URI's implicit authentication database.
+    const [connection, ...options] = uri!.split("?");
+    const target = connection!.replace(/^(mongodb(?:\+srv)?:\/\/[^/]+)(?:\/.*)?$/, `$1/${name}`);
+    const query = new URLSearchParams(options.join("?"));
+    if (source && ![...query.keys()].some((key) => key.toLowerCase() === "authsource")) {
+      query.set("authSource", source);
+    }
     const db = mongoose.connection.getClient().db(name);
     const account = await db.collection("user").insertOne({ user_id: "legacy-member", user_name: "legacy", password: "fixture-hash" });
     const session = await db.collection("user_auth_token").insertOne({ user_id: "legacy-member", token_hash: "fixture-token-hash" });
@@ -131,7 +137,7 @@ describe.runIf(Boolean(uri))("database delivery and legacy safety", () => {
     });
     const migrate = (...args: string[]) => run(process.execPath, [
       "--import", "tsx", "scripts/maintenance/migrate-member-names.ts", ...args,
-    ], { env: { ...process.env, MONGODB_URI: target.toString() } });
+    ], { env: { ...process.env, MONGODB_URI: `${target}?${query}` } });
 
     try {
       const preview = await migrate();

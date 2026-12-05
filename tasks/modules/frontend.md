@@ -95,4 +95,5 @@ Use the [UI design plan](ui-design.md) for layouts and states and the [coverage 
 
 ### FE-12 — Complete search and filter acceptance
 
-- [ ] Exercise the implemented project Board and Task List search/filter combinations across status, priority, assignee, team and due state. Include no results, clearing filters, archived or private work and viewer access. Confirm saved views remain personal and accessible in their project. Check that the dashboard and project counts agree on scoped fixtures and refresh as specified. Track broader search under the deferred roadmap.
+- [x] Exercise combined Board search, status, team, priority, unassigned and due-state filters. Exercise combined Task List filters, no results, clearing filters and restoring filters from a saved view.
+- [ ] Cover assigned-member Task List filtering, archived and private work, and Viewer access. Confirm saved views remain personal and accessible in their project. Check that dashboard and project counts agree on scoped fixtures and refresh as specified. Track broader search under the deferred roadmap.

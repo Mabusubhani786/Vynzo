@@ -183,7 +183,22 @@ test("owner onboards, invites a member, and shares a live persisted project boar
     const search = page.getByRole("searchbox", { name: "Search project tasks" });
     await search.fill("another task");
     await expect(page.getByText("No tasks match these filters.")).toBeVisible();
+    await search.fill("prepare");
+    const boardFilters = [
+      ["status", "In Progress"], ["team", "Engineering"], ["priority", "Medium"],
+      ["assignee", "Unassigned"], ["due date", "No due date"],
+    ];
+    for (const [name, label] of boardFilters) {
+      await page.getByLabel(`Filter by ${name}`).selectOption({ label });
+    }
+    await expect(inProgress).toBeVisible();
+    await page.getByLabel("Filter by due date").selectOption("overdue");
+    await expect(page.getByText("No tasks match these filters.")).toBeVisible();
+    for (const [name] of boardFilters) {
+      await page.getByLabel(`Filter by ${name}`).selectOption("");
+    }
     await search.clear();
+    await expect(inProgress).toBeVisible();
     await page.getByRole("button", { name: /Prepare release/ }).click();
     await member.getByRole("button", { name: /Prepare release/ }).click();
     await page.getByLabel("Add a comment").fill("Ready for review");

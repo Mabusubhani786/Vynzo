@@ -818,7 +818,7 @@ class DomainController {
     return taskController.listTasks(projectId);
   }
 
-  private async taskInTransaction(actor: Actor, taskId: string, session: ClientSession, deleting = false) {
+  async taskInTransaction(actor: Actor, taskId: string, session: ClientSession, deleting = false) {
     const task = await taskController.findTask(taskId, session);
     if (!task || task.status !== "active" || task.deleted_at) throw missing("Task");
     const access = await this.projectAccess(task.project_id, actor.member_id, session);

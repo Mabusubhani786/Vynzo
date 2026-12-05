@@ -125,10 +125,12 @@ See [PRD coverage](../prd-coverage.md). Use existing Fastify prehandlers, Zod in
 - [x] Keep the stable event ID and per-recipient uniqueness. Coordinate DB-06 to retry notice creation after commit without blocking a successful task action. Recheck recipient access at delivery and linked-resource open. Preserve existing inbox item types and same-user mark-read scope.
 - [ ] Verify each added event, no record after rollback, retry without duplicate, delivery after restart, and revoked-user denial. Update OpenAPI if the response changes.
 
+Comment writes now check task access inside the transaction and use the same lock as project role changes. The MongoDB integration fixture confirms that a comment started before a demotion is denied when the demotion commits first. [Domain integration tests](../../backend/src/controllers/domain.integration.test.ts)
+
 ### BE-13 — Verify bounded and observable read paths
 
 - [x] Inventory project, task, activity, inbox and planning reads. Document defaults and caps and identify full snapshots that need workload measurements. Coordinate with DB-07 before changing queries or indexes. Preserve full-board reconciliation.
-- [x] Expose the server-generated `X-Request-Id` on responses and through CORS. The frontend preserves it on `ApiError`, and the Fastify regression verifies a validation response and diagnostic share an ID. [API contract](../../docs/API_CONTRACT.md)
+- [x] Expose the server-generated `X-Request-Id` on responses and through CORS. The frontend preserves it on `ApiError`. A local validation response and its log diagnostic shared the same server-generated ID. [API contract](../../docs/API_CONTRACT.md)
 - [ ] Record representative staging request counts, response sizes and latency. Confirm health, authorization and validation failures can be distinguished without logging credentials or private content. Use the release gate in QA-03.
 
 **Local read measurements.** Fastify injection on a disposable MongoDB replica set, using one project with 120 tasks and 30 sequential requests per surface. Figures are local milliseconds and uncompressed response bytes.

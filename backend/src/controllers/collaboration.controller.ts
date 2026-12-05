@@ -30,14 +30,6 @@ async function activeTask(taskId: string) {
   return task;
 }
 
-async function taskFor(actor: Actor, taskId: string, write = false) {
-  const task = await activeTask(taskId);
-  const project = write
-    ? await domainController.requireProjectWrite(task.project_id, actor.member_id)
-    : await domainController.getProject(actor, task.project_id);
-  return { task, project };
-}
-
 export async function notifyMember(input: Notice): Promise<void> {
   const project = await domainController.getProject({ member_id: input.memberId, email: "" }, input.projectId)
     .catch((error: unknown) => {
@@ -95,15 +87,16 @@ export const inboxPageSize = 100;
 
 export const collaboration = {
   async comments(actor: Actor, taskId: string, before?: string) {
-    await taskFor(actor, taskId);
+    const task = await activeTask(taskId);
+    await domainController.getProject(actor, task.project_id);
     return TaskComment.find({ task_id: taskId, ...(before && { _id: { $lt: new mongoose.Types.ObjectId(before) } }) })
       .sort({ _id: -1 }).limit(50).lean().exec();
   },
 
   async addComment(actor: Actor, taskId: string, content: string) {
-    const { task, project } = await taskFor(actor, taskId, true);
     const commentId = randomUUID();
     const comment = await projectTransaction(async (session, record) => {
+      const { task, project } = await domainController.taskInTransaction(actor, taskId, session);
       const [created] = await TaskComment.create([{ comment_id: commentId, task_id: taskId, project_id: task.project_id,
         author_id: actor.member_id, author_name: actor.name || "Member", content }], { session });
       const participants = [...new Set([task.reporter_id, task.assignee_id])].filter(
@@ -118,9 +111,9 @@ export const collaboration = {
   },
 
   async changeComment(actor: Actor, taskId: string, commentId: string, content?: string) {
-    const { task, project } = await taskFor(actor, taskId, true);
     const filter = { task_id: taskId, comment_id: commentId, author_id: actor.member_id };
     const result = await projectTransaction(async (session, record) => {
+      const { task, project } = await domainController.taskInTransaction(actor, taskId, session);
       const changed = content === undefined
         ? await TaskComment.findOneAndDelete(filter, { session }).lean().exec()
         : await TaskComment.findOneAndUpdate(filter, { $set: { content } }, { new: true, session }).lean().exec();

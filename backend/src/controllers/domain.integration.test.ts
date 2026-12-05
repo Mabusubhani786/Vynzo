@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import mongoose from "mongoose";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { Project } from "@/schemas/collections/project.schema.ts";
 import { Task } from "@/schemas/collections/task.schema.ts";
 import { Workspace } from "@/schemas/collections/workspace.schema.ts";
@@ -131,5 +131,44 @@ describe.runIf(Boolean(uri))("project, board, and team-owned tasks", () => {
     await expect(collaboration.addComment(member, task.task_id, "Viewer note")).rejects.toMatchObject({ statusCode: 403 });
     await domain.setProjectMember(owner, projectId, member.member_id, null);
     await expect(domain.getBoard(member, projectId, additional!.board_id)).rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  it("rechecks comment permission when a competing demotion commits first", async () => {
+    const project = await domain.createProject(owner, {
+      workspace_id: workspaceId, name: "Comment access", initial_team_name: "Design", visibility: "private",
+    });
+    const projectId = project.project_id;
+    await domain.setProjectMember(owner, projectId, member.member_id, "MEMBER");
+    const board = await domain.getBoard(owner, projectId);
+    const task = await domain.createTask(owner, projectId, {
+      title: "Review brief", team_id: board.teams[0]!.team_id, column_id: board.columns[0]!.column_id,
+    });
+    const lockStarted = Promise.withResolvers<void>();
+    const continueWrite = Promise.withResolvers<void>();
+    const updateProject = Project.updateOne.bind(Project);
+    const lock = vi.spyOn(Project, "updateOne").mockImplementationOnce((...args) => {
+      lockStarted.resolve();
+      const query = updateProject(...args);
+      const execute = query.exec.bind(query);
+      query.exec = async () => {
+        await continueWrite.promise;
+        return execute();
+      };
+      return query;
+    });
+    const comment = collaboration.addComment(member, task.task_id, "In-flight comment");
+    const result = comment.then(() => null, (error: unknown) => error);
+    try {
+      const first = await Promise.race([lockStarted.promise.then(() => "lock"), result]);
+      expect(first).toBe("lock");
+      await domain.setProjectMember(owner, projectId, member.member_id, "VIEWER");
+      continueWrite.resolve();
+      expect(await result).toMatchObject({ statusCode: 403 });
+      expect(await collaboration.comments(member, task.task_id)).toEqual([]);
+    } finally {
+      continueWrite.resolve();
+      lock.mockRestore();
+      await result;
+    }
   });
 });

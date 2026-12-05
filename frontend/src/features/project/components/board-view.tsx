@@ -49,12 +49,18 @@ export function BoardView({
   useLayoutEffect(() => {
     const taskId = keyboardMove.current
     if (!taskId) return
-    if (document.activeElement === document.body) {
+    const restoreFocus = () => {
+      if (document.activeElement !== document.body) return
       boardRef.current?.querySelector<HTMLButtonElement>(
         `[data-task-card="${CSS.escape(taskId)}"]`
       )?.focus()
     }
-    if (!isMoving) keyboardMove.current = null
+    restoreFocus()
+    const frame = requestAnimationFrame(() => {
+      restoreFocus()
+      if (!isMoving) keyboardMove.current = null
+    })
+    return () => cancelAnimationFrame(frame)
   }, [isMoving, visibleTasks])
 
   const finishDrag = () => {
