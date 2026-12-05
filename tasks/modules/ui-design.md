@@ -53,6 +53,7 @@
 
 - [ ] Inbox uses a readable row with type, title, timestamp and a distinct unread indicator. Keep Open and Mark read independently keyboard accessible. Use safe unavailable feedback for stale targets. Activity rows show actor, action, resource and time, with plain text for missing/private targets.
 - [ ] Members separates active memberships and pending invitations. Show email, role and status; expose change role, resend, revoke and remove in row actions. Confirm access-changing actions. On mobile, stack row metadata without hiding actions.
+- [x] Stack activity timestamps at phone widths, allow long activity labels and invitation addresses to wrap, and keep invite actions and inbox metadata available when they wrap.
 - [x] Workspace Settings separates editable details and Audit export; reserve a destructive section for authorized actions that actually exist. Project settings groups details, member grants and custom roles. Distinguish pending, success, empty export and authorization failure. Check against FE-05 and FE-09.
 
 ## UI-06 — Productivity, Planning and Integrations

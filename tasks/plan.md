@@ -23,7 +23,7 @@ Use the [module-wise pending checklist](todo.md#pending-work-by-module) to find 
 
 ## PRD implementation status
 
-The latest work adds cursor-based inbox history, request correlation, safe workspace fetch retry, read-only Viewer comments, and keyboard focus restoration after moves. Signup grants immediate access as approved for this release. The updated [to-do list](todo.md) records verified implementation and remaining staging, accessibility, and roadmap checks.
+The latest work adds cursor-based inbox history, request correlation, safe workspace fetch retry, read-only Viewer comments, and keyboard focus restoration after moves. Signup grants immediate access, and the shipped role and membership policy governs this release. The follow-up adds recoverable invitation validation, board filter restoration, live workspace role reconciliation, activity history preservation and explicit planning states. The updated [to-do list](todo.md) records verified implementation and remaining staging, accessibility, and roadmap checks.
 
 ## Delivery order
 
@@ -33,6 +33,7 @@ The latest work adds cursor-based inbox history, request correlation, safe works
 | 2 · Complete core acceptance | Exercise account and invitation states, permissions, Board/Overview/Team Work, search, inbox/activity and scoped realtime recovery. Use UI-01 as the viewport and theme baseline and apply the agreed account and inbox behavior. | FE-05, FE-08, FE-09, FE-12, BE-12, BE-15, BE-16, SO-05, UI-01–UI-05, UI-07, QA-01, QA-02 | Owner/member/viewer journeys, keyboard and responsive evidence, consistency checks for writes and notices, and denial of old links and live updates after revocation. |
 | 3 · Staging sign-off blocked | Confirm the database target and ingress topology when staging is available. Rehearse legacy data handling, verify delivery channels, and capture read-path and operational evidence. Start staging preparation in parallel once the target is available. | E12, DB-09, SO-04, BE-13, QA-03 | Staging migration and cleanup results, REST and Socket.IO delivery, SMTP and webhook receipts, read measurements and request correlation. Include cross-instance delivery if multiple API instances are deployed. |
 | 4 · Finish roadmap acceptance | Exercise the implemented productivity, planning and integration states using the existing roadmap inventory. | FE-10, UI-06, QA-04, QA-07 | Record loading, empty, denied, success and failure outcomes. Review each release gate and keep proposed roadmap scope pending a product decision. |
+| Parallel · Dependency remediation | Track the remaining transport and schema-tooling advisories. | QA-08 | Repeat the audit after a compatible dependency fix. Verify the browser transport, backend build and MongoDB schema tooling. |
 
 ## Implementation decisions
 

@@ -62,6 +62,7 @@ All four existing Playwright specs passed twice on a disposable MongoDB replica 
 ### SO-05 — Reconcile scoped UI after access changes and retries
 
 - [x] Reuse existing project change signals for BE-10 summaries and BE-11 labels. Overview refetches on the existing client revision and label edits use the versioned task update event.
+- [x] Reconcile project permissions immediately when a workspace role changes. The server rechecks project access, sends a payload-free signal to sockets that retain access and disconnects sockets that lose it. The client refreshes scoped REST data. Chrome verifies Admin promotion and demotion without a manual reload.
 - [ ] Cover duplicate/out-of-order events, a committed comment, membership removal while viewing a task and a stale rejected write. After reconnect, reconcile with REST and retain board/team filters. A removed client receives no further private events and old deep links produce safe unavailable feedback.
 - [ ] Validate through the staging ingress under SO-04. Run multi-instance cases only if that is the chosen deployment topology.
 

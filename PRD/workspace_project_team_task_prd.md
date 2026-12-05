@@ -724,9 +724,9 @@ when the following scenarios pass:
 
 ## 14. Open Questions and Decisions Required
 
-**Current release decision, December 5, 2026.** Signup grants immediate access. The email verification clauses in criteria 1 and 7 are outside this release. Invitees retain link acceptance and account activation or sign-in. See the [current role and invitation rules](../docs/SECURITY_PERMISSIONS.md#current-workspace-and-project-rules) for the implemented answers to OQ-01–OQ-10.
+**Current release decision, December 5, 2026.** Signup grants immediate access. The email verification clauses in criteria 1 and 7 are outside this release. Invitees use link acceptance and account activation or sign-in. The shipped role and membership rules govern this release wherever the PRDs differ. Criterion 11 follows the workspace-level team roster and separate private project access checks. Criterion 14 requires an accountable team and permits an unassigned individual. Criterion 15 applies when an individual is assigned. See the [approved role and invitation rules](../docs/SECURITY_PERMISSIONS.md#current-workspace-and-project-rules) for OQ-01–OQ-10.
 
-These items remain unresolved and should be finalized with stakeholders:
+These questions are retained for traceability. The current release uses the linked dispositions.
 
   -----------------------------------------------------------------------
   ID                      Open question           Why it matters

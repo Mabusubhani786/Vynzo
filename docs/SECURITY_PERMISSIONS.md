@@ -39,7 +39,9 @@ Registration grants immediate access and creates the first workspace. Existing i
 
 ### Current workspace and project rules
 
-| Workspace/project PRD question | Current behavior |
+The December 5 release decision retains the shipped role and membership rules in the table below. Workspace invitation and role change controls offer Admin (`ADMIN`) and Member (`EMPLOYEE`). A project uses a separate optional explicit grant. Existing Viewer memberships remain read-only where workspace and project access allow reading.
+
+| Workspace/project PRD question | Release policy |
 |---|---|
 | OQ-01 · Workspace administrators | An owner can appoint multiple admins. A membership holds one workspace role. |
 | OQ-02 · Project Managers and teams | An active explicit project-manager grant allows creating another project in the workspace, including that project’s initial team. Standalone team creation and management follow the workspace role and team-lead rules. |
@@ -52,7 +54,9 @@ Registration grants immediate access and creates the first workspace. Existing i
 | OQ-09 · Required create fields | A workspace and team need a name. A project needs a name and one existing or new initial team. A task needs a title, column, and eligible team. |
 | OQ-10 · Role combinations | A workspace membership and project grant each hold one role in their scope. Team roles are assigned separately. |
 
-Viewers can read discussions on tasks they can access. Comment creation, editing, and deletion require task write access, and editing or deleting a comment requires authorship.
+Viewers can read discussions on tasks they can access. Comment creation, editing, and deletion require task write access, and editing or deleting a comment requires authorship. An owner’s workspace role grants project management and task writing within that workspace. Assigning an individual still requires eligible team membership and project access.
+
+Invitees with an existing account sign in with the invited address and accept the link. New invitees complete their profile and set a password during activation. Self-service password recovery requires a separate product scope decision.
 
 ### Policy Evaluation Order
 

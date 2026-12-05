@@ -45,7 +45,11 @@ export function ProjectPlanningPanel({ projectId, teams, versionKey, revision = 
           ? { ...result, plan: active.plan }
           : result);
       },
-      (cause: unknown) => { if (current) setError(cause instanceof Error ? cause.message : "Unable to load planning."); },
+      (cause: unknown) => {
+        if (!current) return;
+        if (cause instanceof ApiError && [401, 403, 404].includes(cause.status)) setSnapshot(null);
+        setError("Unable to load planning.");
+      },
     );
     return () => { current = false; };
   }, [projectId, retry, versionKey, revision]);

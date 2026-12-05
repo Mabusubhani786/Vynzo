@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Plus } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -11,6 +11,7 @@ import { BoardView } from "./board-view.tsx"
 
 interface Props {
   boardId: string
+  filterStorageKey: string
   boards: ProjectBoardSummary[]
   columns: Column[]
   teams: Team[]
@@ -31,8 +32,26 @@ interface Props {
   onMove(task: Task, columnId: string, position: number): void
 }
 
+const emptyFilters = { search: "", team: "", column: "", priority: "", assignee: "", due: "" }
+type BoardFilters = typeof emptyFilters
+
+function readFilters(key: string): BoardFilters {
+  try {
+    const stored = JSON.parse(sessionStorage.getItem(key) ?? "null") as Partial<BoardFilters> | null
+    const filters = { ...emptyFilters }
+    for (const field of Object.keys(filters) as (keyof BoardFilters)[]) {
+      const value = stored?.[field]
+      if (typeof value === "string") filters[field] = value
+    }
+    return filters
+  } catch {
+    return emptyFilters
+  }
+}
+
 export function ProjectBoardPanel({
   boardId,
+  filterStorageKey,
   boards,
   columns,
   teams,
@@ -52,15 +71,25 @@ export function ProjectBoardPanel({
   onColumnSettings,
   onMove,
 }: Props) {
-  const [search, setSearch] = useState("")
-  const [teamFilter, setTeamFilter] = useState("")
-  const [columnFilter, setColumnFilter] = useState("")
-  const [priorityFilter, setPriorityFilter] = useState("")
-  const [assigneeFilter, setAssigneeFilter] = useState("")
-  const [dueFilter, setDueFilter] = useState("")
+  const [filters, setFilters] = useState(() => readFilters(filterStorageKey))
+  useEffect(() => {
+    try {
+      if (Object.values(filters).some(Boolean)) sessionStorage.setItem(filterStorageKey, JSON.stringify(filters))
+      else sessionStorage.removeItem(filterStorageKey)
+    } catch {
+      // Filters remain usable when browser storage is unavailable.
+    }
+  }, [filterStorageKey, filters])
+  const update = (field: keyof BoardFilters) => (value: string) =>
+    setFilters((previous) => ({ ...previous, [field]: value }))
+  const { search } = filters
+  const teamFilter = teams.some((team) => team.team_id === filters.team) ? filters.team : ""
+  const columnFilter = columns.some((column) => column.column_id === filters.column) ? filters.column : ""
+  const priorityFilter = priorities.find((priority) => priority === filters.priority) ?? ""
+  const assigneeFilter = filters.assignee === "unassigned" || memberNames.has(filters.assignee) ? filters.assignee : ""
+  const dueFilter = filters.due === "overdue" || filters.due === "none" ? filters.due : ""
   const query = search.trim().toLowerCase()
-  const now = new Date()
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`
+  const today = new Date().toISOString().slice(0, 10)
   const completed = new Set(
     columns.filter((column) => column.is_done).map((column) => column.column_id)
   )
@@ -137,12 +166,12 @@ export function ProjectBoardPanel({
           placeholder="Search tasks…"
           className="max-w-72 min-w-28 flex-1"
           value={search}
-          onChange={(event) => setSearch(event.target.value)}
+          onChange={(event) => update("search")(event.target.value)}
         />
         <Filter
           label="Filter by status"
           value={columnFilter}
-          onChange={setColumnFilter}
+          onChange={update("column")}
           options={[
             ["", "All statuses"],
             ...columns.map<[string, string]>((column) => [
@@ -154,7 +183,7 @@ export function ProjectBoardPanel({
         <Filter
           label="Filter by team"
           value={teamFilter}
-          onChange={setTeamFilter}
+          onChange={update("team")}
           options={[
             ["", "All teams"],
             ...teams.map<[string, string]>((team) => [team.team_id, team.name]),
@@ -163,7 +192,7 @@ export function ProjectBoardPanel({
         <Filter
           label="Filter by priority"
           value={priorityFilter}
-          onChange={setPriorityFilter}
+          onChange={update("priority")}
           options={[
             ["", "All priorities"],
             ...priorities.map<[string, string]>((priority) => [
@@ -175,7 +204,7 @@ export function ProjectBoardPanel({
         <Filter
           label="Filter by assignee"
           value={assigneeFilter}
-          onChange={setAssigneeFilter}
+          onChange={update("assignee")}
           options={[
             ["", "All assignees"],
             ["unassigned", "Unassigned"],
@@ -185,13 +214,18 @@ export function ProjectBoardPanel({
         <Filter
           label="Filter by due date"
           value={dueFilter}
-          onChange={setDueFilter}
+          onChange={update("due")}
           options={[
             ["", "All due dates"],
             ["overdue", "Overdue"],
             ["none", "No due date"],
           ]}
         />
+        {isFiltered ? (
+          <Button type="button" variant="ghost" onClick={() => setFilters(emptyFilters)}>
+            Clear filters
+          </Button>
+        ) : null}
         <div className="ml-auto flex items-center gap-2">
           <Badge
             variant={status === "Synced" ? "secondary" : "outline"}

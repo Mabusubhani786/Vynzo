@@ -52,7 +52,7 @@ export const Route = createFileRoute(
   loaderDeps: ({ search }) => ({ board: search.board, task: search.task }),
   loader: async ({ params: { workspaceId, projectId }, deps }) => {
     const project = await getProject(projectId)
-    if (!project || project.workspace_id !== workspaceId) throw notFound()
+    if (!project || project.workspace_id !== workspaceId) throw notFound({ routeId: "__root__" })
     const linkedTask =
       deps.task && !deps.board
         ? await getTask(deps.task).catch((error) => {
@@ -107,6 +107,7 @@ export const Route = createFileRoute(
 
 function ProjectLoadError({ error, reset }: { error: Error; reset(): void }) {
   const router = useRouter()
+  const { workspaceId } = Route.useParams()
   return (
     <Alert variant="destructive">
       <AlertDescription className="flex flex-wrap items-center gap-3">
@@ -124,6 +125,9 @@ function ProjectLoadError({ error, reset }: { error: Error; reset(): void }) {
         >
           Try again
         </Button>
+        <Link className="vynzo-link" to="/workspaces/$workspaceId/projects" params={{ workspaceId }}>
+          Projects
+        </Link>
       </AlertDescription>
     </Alert>
   )
@@ -135,9 +139,10 @@ function ProjectDetailRoute() {
   const { projectId } = Route.useParams()
   const { snapshot } = Route.useLoaderData()
   const { task } = Route.useSearch()
+  const memberId = getAuthMember()?.member_id
   return (
     <ProjectBoard
-      key={`${projectId}:${snapshot.board.board_id}:${task ?? ""}`}
+      key={`${memberId}:${projectId}:${snapshot.board.board_id}:${task ?? ""}`}
     />
   )
 }
@@ -174,10 +179,17 @@ function ProjectBoard() {
   const [preview, setPreview] = useState<Task[] | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
-  const refresh = useCallback(() => router.invalidate(), [router])
+  const refresh = useCallback(() => router.invalidate({ sync: true }), [router])
   const { status, revision } = useBoardConnection(projectId, refresh)
   const canManageColumns = snapshot.can_manage_columns ?? snapshot.can_manage
   const canDeleteTasks = snapshot.can_delete_tasks ?? snapshot.can_manage
+  if (
+    (detail?.type === "new-task" && !snapshot.can_write) ||
+    (detail?.type === "column" && !canManageColumns) ||
+    ((detail?.type === "board" || detail?.type === "project") && !snapshot.can_manage)
+  ) {
+    setDetail(null)
+  }
   const activeBoard = boards.find(
     (board) => board.board_id === snapshot.board.board_id
   )
@@ -190,7 +202,7 @@ function ProjectBoard() {
     void navigate({
       to: "/workspaces/$workspaceId/projects/$projectId",
       params: { workspaceId, projectId },
-      search: (current) => ({ ...current, task: taskId, ...(boardId ? { board: boardId } : {}) }),
+      search: (current) => ({ ...current, task: taskId, board: boardId }),
     })
   }
   const switchBoard = (boardId?: string) =>
@@ -332,7 +344,7 @@ function ProjectBoard() {
         </div>
       </div>
       {linkedTaskId && !linkedTask ? (
-        <Alert variant="destructive">
+        <Alert variant="destructive" role="alert">
           <AlertDescription>This task is no longer available.</AlertDescription>
         </Alert>
       ) : null}
@@ -354,6 +366,7 @@ function ProjectBoard() {
         <TabsContent value="board" className="flex min-w-0 flex-col gap-4">
           <ProjectBoardPanel
             boardId={snapshot.board.board_id}
+            filterStorageKey={`vynzo:board-filters:${memberId}:${projectId}:${snapshot.board.board_id}`}
             boards={boards}
             columns={columns}
             teams={snapshot.teams}

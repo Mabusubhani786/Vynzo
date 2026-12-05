@@ -4,7 +4,7 @@ Rechecked December 5, 2026 against `9bd453d`. The [main PRD](../PRD/Vynzo_PRD.md
 
 | PRD | Present implementation and remaining work | Owner |
 |---|---|---|
-| §3 Roles and access | Workspace and project checks exist. The workspace capability and create endpoint allow active, explicit project managers to create projects in the same workspace. Owners retain role changes. Admins may remove regular members. Resolve the remaining differences in owner rights, role names and task assignment rules across the PRDs. | BE-09, BE-15, FE-05 |
+| §3 Roles and access | Workspace and project checks exist. The workspace capability and create endpoint allow active, explicit project managers to create projects in the same workspace. Owners retain role changes. Admins may remove regular members. The approved release policy retains shipped owner rights, role names, team eligibility and optional individual assignment. | BE-09, BE-15, FE-05 |
 | §§4, 5.1 · Identity and navigation | Register, sign in, refresh, logout, profile settings, onboarding and private route guards exist. Immediate signup access is approved for this release, and the legacy verification URL redirects. Verify expiry and direct links across the remaining browser and role matrix. | BE-15, FE-05, UI-01, QA-01 |
 | §§5.2–5.3 · Workspace and invitations | Creation, switching, membership changes and expiring invitations exist. Workspace settings support name, description, and a private PNG/JPEG image up to 256 KB. Verify actual email delivery on staging. | FE-05, BE-12, BE-14, QA-03 |
 | §5.4 and Flow 12 · Projects | List, create/edit, archive, members, dates and visibility exist. The shareable Overview tab shows scoped status counts, recent and overdue work, and activity. | BE-10, FE-06, UI-03 |
@@ -23,7 +23,7 @@ Extend the existing app shell and add Overview and Team work within the current 
 
 ## Priority and dependencies
 
-- P0 protects signed-in workspace access, permissions, task ownership, ordering, realtime and release safety. BE-09 records the current capability policy. BE-15 owns the remaining cross-PRD decisions. Local QA-02 and staging preparation can proceed in parallel.
+- P0 protects signed-in workspace access, permissions, task ownership, ordering, realtime and release safety. BE-09 records the current capability policy. BE-15 records the cross-PRD decision and tracks future password recovery scope. Local QA-02 and staging preparation can proceed in parallel.
 - P1 completes the remaining UI state and event verification for existing Overview, Team Work, labels, activity and notices. Pair FE-08 with UI-04 and FE-09 with BE-12 and UI-05.
 - P2 completes acceptance for implemented productivity, planning and integrations. Workspace imagery is already implemented. Broader analytics, advanced search and a fuller Gantt remain scope decisions.
 

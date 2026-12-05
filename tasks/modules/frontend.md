@@ -61,6 +61,7 @@ Use the [UI design plan](ui-design.md) for layouts and states and the [coverage 
 - [ ] Audit `src/routes/__authLayout/`, `src/routes/invitations/$token.tsx`, the signed-in shell, workspace members/settings and account settings against UI-02/UI-05. Use the existing auth redirect and refresh paths. Keep form errors tied to fields and give missing, stale and denied requests a safe way back.
 - [x] Apply approved BE-09 capabilities consistently in page actions and navigation. Verify invite/resend/revoke, workspace switch, direct links and last-owner/current-user safeguards. Add workspace image controls only after BE-14 and DB-08 define the contract.
 - [x] Preserve immediate signup access. The [former verification route](../../frontend/src/routes/__authLayout/validate.tsx) redirects to sign-in or the signed-in dashboard, with both paths covered in Chrome.
+- [x] Separate invitation validation failures from invalid links, offer keyboard retry and safe navigation, and tie rejected temporary passwords to their field. Invitation validation resets when the token changes.
 
 ### FE-06 — Build the project Overview
 
@@ -76,18 +77,21 @@ Use the [UI design plan](ui-design.md) for layouts and states and the [coverage 
 
 - [x] Wire BE-11 labels through the existing project task API types and task detail forms under `src/features/project/`. Render text labels on cards without crowding long titles. Preserve all other fields during a labels-only update.
 - [x] Restore keyboard focus after a successful cross-column move and after rollback on a conflict. Chrome covers both paths and confirms persistence on reload and live delivery.
-- [ ] Finish the UI-04 loading, empty, viewer, offline and touch matrix, including label clearing and restoring the selected board and filters.
+- [x] Keep the selected board in the route and restore filters per member and board for the current browser tab. Clear filters with one action and ignore unavailable filter options.
+- [ ] Finish the UI-04 loading, empty, viewer, offline and touch matrix, including label clearing and secondary-board restoration on a physical touch device.
 
 ### FE-09 — Complete collaboration states
 
 - [ ] Verify `src/routes/__mainLayout/notifications.tsx` and `src/features/collaboration/project-activity.tsx` against UI-05. Where BE-12 adds supported event types, reuse the existing notice and activity components and handle generic fallbacks.
 - [ ] Confirm independent mark-read state, safe unavailable links after access changes and readable activity for removed resources. Verify a new comment renders for a second authorized session.
 - [x] Wire inbox history to the BE-16 cursor. Chrome covers retry, an empty page with older history, a last page and returning to the newest page. The invitation journey covers individual mark-read.
+- [x] Keep inbox mark-read operations independent and distinguish Task and Invitation rows. Revalidate the selected activity page during a live refresh, preserve its cursor and back navigation, and clear activity on access errors.
 
 ### FE-10 — Verify roadmap surfaces and close UI gaps
 
 - [ ] Audit `src/features/productivity/` and `src/features/integrations/` with UI-06. Preserve current settings audit export and paginated history. For each landed roadmap feature, record loading, empty, permission-denied, and write success/failure evidence.
 - [ ] Record confirmed gaps in QA-04 before expanding scope. Verify planning selections survive live refresh, personal views remain private, recurring controls reflect lifecycle state, and import retry retains a single persisted task.
+- [x] Distinguish Task List and Calendar loading, empty and retry states. Present project-wide results after the planning response and discard stale data when project access is lost.
 
 ### FE-11 — Investigate intermittent route fetch failures
 
@@ -96,4 +100,5 @@ Use the [UI design plan](ui-design.md) for layouts and states and the [coverage 
 ### FE-12 — Complete search and filter acceptance
 
 - [x] Exercise combined Board search, status, team, priority, unassigned and due-state filters. Exercise combined Task List filters, no results, clearing filters and restoring filters from a saved view.
+- [x] Support Unassigned in Task List and Calendar filters and preserve it in personal saved views.
 - [ ] Cover assigned-member Task List filtering, archived and private work, and Viewer access. Confirm saved views remain personal and accessible in their project. Check that dashboard and project counts agree on scoped fixtures and refresh as specified. Track broader search under the deferred roadmap.

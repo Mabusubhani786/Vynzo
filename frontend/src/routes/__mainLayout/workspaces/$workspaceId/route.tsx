@@ -22,10 +22,10 @@ export const Route = createFileRoute("/__mainLayout/workspaces/$workspaceId")({
       getWorkspace(params.workspaceId),
       listMembers(params.workspaceId),
     ]).catch((error: unknown) => {
-      if (error instanceof ApiError && (error.status === 403 || error.status === 404)) throw notFound()
+      if (error instanceof ApiError && (error.status === 403 || error.status === 404)) throw notFound({ routeId: "__root__" })
       throw error
     })
-    if (!workspace) throw notFound()
+    if (!workspace) throw notFound({ routeId: "__root__" })
     const memberId = getAuthMember()?.member_id
     const navigationRole = workspace.owner_member_id === memberId ? "OWNER"
       : members.find((member) => member.member_id === memberId && member.status === "active")?.role_code

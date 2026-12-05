@@ -45,7 +45,7 @@ export function ProjectOverview({ projectId, revision, onOpenTask }: {
               </p>
               <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {overview.statusBuckets.map((bucket) => (
-                  <li key={`${bucket.board_id}:${bucket.column_id}`} className="rounded-md border p-3 text-sm">
+                  <li key={`${bucket.board_id}:${bucket.column_id}`} className="min-w-0 rounded-md border p-3 text-sm wrap-anywhere">
                     <span className="block text-muted-foreground">{bucket.board_name}</span>
                     {bucket.name} <strong>{bucket.count}</strong>
                   </li>
@@ -62,10 +62,10 @@ export function ProjectOverview({ projectId, revision, onOpenTask }: {
             <CardContent>
               {overview.activity.length ? <ul className="divide-y">
                 {overview.activity.map((entry) => (
-                  <li key={entry.event_id} className="py-2 text-sm">
+                  <li key={entry.event_id} className="py-2 text-sm wrap-anywhere">
                     {entry.actor_name ?? "A project member"} · {entry.type.replace(/[._]/g, " ")}
                     {entry.resource?.kind === "task" && entry.resource.available && entry.resource_id ? (
-                      <Button variant="link" onClick={() => onOpenTask(entry.resource_id!)}>{entry.resource.label}</Button>
+                      <Button variant="link" className="h-auto max-w-full whitespace-normal wrap-anywhere" onClick={() => onOpenTask(entry.resource_id!)}>{entry.resource.label}</Button>
                     ) : entry.resource?.label ? ` · ${entry.resource.label}` : ""}
                   </li>
                 ))}

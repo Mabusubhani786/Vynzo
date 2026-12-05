@@ -105,7 +105,10 @@ test("an existing account sees one invitation notice and can mark it read", asyn
     await expect(notice).toBeVisible();
     await expect(invitee.getByText("Unread", { exact: true })).toHaveCount(0);
 
+    await invitee.route(/\/api\/v1\/invitations\/[^/?]+$/, (route) => route.abort("failed"), { times: 1 });
     await invitee.goto(link);
+    await expect(invitee.getByText("Unable to check this invitation. Try again.")).toBeVisible();
+    await invitee.getByRole("button", { name: "Try again" }).press("Enter");
     await invitee.getByRole("button", { name: "Accept invitation" }).click();
     await expect(invitee).toHaveURL(workspaceUrl);
     await invitee.goto("/notifications");
@@ -159,7 +162,10 @@ test("owner onboards, invites a member, and shares a live persisted project boar
 
     await page.getByRole("button", { name: "New task" }).click();
     await page.getByLabel("Title", { exact: true }).fill("Prepare release");
+    const taskCreated = page.waitForResponse((response) =>
+      response.request().method() === "POST" && response.url().endsWith("/tasks"));
     await page.getByRole("button", { name: "Create task" }).click();
+    const { task_id: taskId } = (await (await taskCreated).json()).data as { task_id: string };
     await expect(member.getByRole("button", { name: /Prepare release/ })).toBeVisible();
     const taskCard = page.getByRole("button", { name: /Prepare release/ });
     const inProgress = page.getByRole("region", { name: "In Progress" }).getByRole("button", { name: /Prepare release/ });
@@ -194,10 +200,11 @@ test("owner onboards, invites a member, and shares a live persisted project boar
     await expect(inProgress).toBeVisible();
     await page.getByLabel("Filter by due date").selectOption("overdue");
     await expect(page.getByText("No tasks match these filters.")).toBeVisible();
-    for (const [name] of boardFilters) {
-      await page.getByLabel(`Filter by ${name}`).selectOption("");
-    }
-    await search.clear();
+    await page.reload();
+    await expect(search).toHaveValue("prepare");
+    await expect(page.getByLabel("Filter by due date")).toHaveValue("overdue");
+    await expect(page.getByText("No tasks match these filters.")).toBeVisible();
+    await page.getByRole("button", { name: "Clear filters" }).click();
     await expect(inProgress).toBeVisible();
     await page.getByRole("button", { name: /Prepare release/ }).click();
     await member.getByRole("button", { name: /Prepare release/ }).click();
@@ -219,12 +226,63 @@ test("owner onboards, invites a member, and shares a live persisted project boar
     await expect(member.getByRole("button", { name: "Post comment" })).toHaveCount(0);
     await expect(member.getByText("Ready for review", { exact: true })).toBeVisible();
 
-    const oldTaskUrl = member.url();
-    const removal = await page.request.delete(`${api}/api/v1${new URL(workspaceUrl).pathname}/members/${memberId}`, { headers });
+    const workspaceMembershipUrl = `${api}/api/v1${new URL(workspaceUrl).pathname}/members/${memberId}`;
+    const workspacePromotion = await page.request.patch(workspaceMembershipUrl, { headers, data: { role_code: "ADMIN" } });
+    expect(workspacePromotion.ok()).toBe(true);
+    await expect(member.getByRole("button", { name: "Post comment" })).toBeVisible();
+    await member.getByRole("dialog", { name: "Task details" }).getByRole("button", { name: "Close" }).click();
+    await member.getByRole("button", { name: "Project settings" }).click();
+    await expect(member.getByRole("dialog", { name: "Project settings" })).toBeVisible();
+    const workspaceDemotion = await page.request.patch(workspaceMembershipUrl, { headers, data: { role_code: "EMPLOYEE" } });
+    expect(workspaceDemotion.ok()).toBe(true);
+    await expect(member.getByRole("dialog", { name: "Project settings" })).toHaveCount(0);
+    await member.getByRole("button", { name: /Prepare release/ }).click();
+    await expect(member.getByRole("button", { name: "Post comment" })).toHaveCount(0);
+    await expect(member.getByText("Ready for review", { exact: true })).toBeVisible();
+
+    const oldTaskUrl = new URL(member.url());
+    oldTaskUrl.searchParams.set("task", taskId);
+    const removal = await page.request.delete(workspaceMembershipUrl, { headers });
     expect(removal.ok()).toBe(true);
     await expect(member.getByText("Ready for review", { exact: true })).toHaveCount(0);
-    await member.goto(oldTaskUrl);
+    await member.goto(oldTaskUrl.toString());
     await expect(member.getByRole("heading", { name: "Page unavailable" })).toBeVisible();
+
+    const olderRow = { id: "000000000000000000000001", event_id: "older", type: "task.updated",
+      occurred_at: new Date().toISOString(), resource: { kind: "task", label: "Earlier task", available: false } };
+    const recentRows = Array.from({ length: 50 }, (_, index) => ({ ...olderRow,
+      id: (index + 2).toString(16).padStart(24, "0"), event_id: String(index),
+      resource: { ...olderRow.resource, label: `Recent task ${index}` },
+    }));
+    const olderRequested = Promise.withResolvers<void>();
+    const finishEarlier = Promise.withResolvers<void>();
+    await page.route("**/api/v1/projects/*/activity*", async (route) => {
+      const earlier = new URL(route.request().url()).searchParams.has("before");
+      if (earlier) {
+        olderRequested.resolve();
+        await finishEarlier.promise;
+      }
+      await route.fulfill({
+        headers: { "Access-Control-Allow-Origin": new URL(page.url()).origin, "Access-Control-Allow-Credentials": "true" },
+        json: { data: earlier ? [olderRow] : recentRows },
+      });
+    });
+    await page.getByRole("dialog", { name: "Task details" }).getByRole("button", { name: "Close" }).click();
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.getByRole("tab", { name: "Activity" }).click();
+    try {
+      await page.getByRole("button", { name: "Earlier activity" }).click();
+      await olderRequested.promise;
+      await expect(page.getByText("Loading activity…")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Earlier activity" })).toHaveCount(0);
+    } finally {
+      finishEarlier.resolve();
+    }
+    await expect(page.getByText(/Earlier task/)).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Earlier activity" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Newest activity" }).press("Enter");
+    await expect(page.getByText(/Recent task 0$/)).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   } finally {
     await memberContext.close();
   }

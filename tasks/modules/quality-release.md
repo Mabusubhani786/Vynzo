@@ -17,7 +17,8 @@
 
 ### QA-02 — Validate authorization and consistency
 
-- [ ] List trust boundaries for browser/REST, socket room, MongoDB, invite email and outbound hooks. Verify tenant isolation and role transitions across REST, totals, outbox recipients, files, audit and Socket.IO. Confirm credential handling, request limits and safe errors/logs using test credentials.
+- [x] Document the browser/REST, Socket.IO, MongoDB, email and webhook boundaries in [delivery boundaries](#delivery-boundaries).
+- [ ] Verify the full tenant-isolation and role-transition matrix across REST, totals, outbox recipients, files, audit and Socket.IO. Confirm credential handling, request limits and safe errors/logs using test credentials.
 - [ ] Rehearse same-version task moves, stale planning revisions, rollback silence, repeated imports, notice deduplication and reconnect. Confirm eligible-team invariants and leaf totals across board/team changes. Record outcomes against BE-09–BE-12, DB-05–DB-07 and SO-05.
 - [ ] Reconcile the [API security checklist](../../docs/SECURITY_PERMISSIONS.md#api-security-checklist) with route and integration evidence. Cover input validation, refresh rotation/reuse and logout, rate limits, upload validation, safe denial/error responses, and redaction across logs, Socket.IO, notices and exports. Record dependency audit results where available and link the evidence for tenant isolation.
 
@@ -48,6 +49,12 @@
 - [ ] Use the [acceptance index](../acceptance-index.md) to reconcile each source criterion with tracked tests, focused evidence or an open module task. Audit both PRD acceptance lists and the master release definition. Where evidence exists only in a temporary fixture, record how to rerun it or add tracked coverage for the critical regression.
 - [ ] Update each sprint and release gate after reviewing its exit criteria and linked evidence. Keep R1–R4 sign-off open wherever required evidence or a product decision is still pending.
 
+### QA-08 — Resolve remaining dependency advisories
+
+- [x] Audit both lockfiles with `npm audit --omit=dev`. Update Vite to 8.1.6 and shadcn to 4.23.1, apply compatible transitive updates, and scope the existing backend `ws` 8.23.1 version to the frontend Engine.IO client. The npm frontend production-dependency audit reports zero advisories.
+- [x] Apply the compatible `minimatch` update and scope the Effect 3.22.1 patch to Prisma tooling on the backend.
+- [ ] Resolve three remaining high-severity backend dependency entries in the `deepmerge-ts` → `@prisma/config` → `prisma` chain. The audit suggests replacing Prisma with a major version outside the release’s MongoDB connector line. Test any compatibility fix against the MongoDB schema, index and migration workflows.
+
 ## Local acceptance evidence
 
 | PRD §15 | Local evidence | Remaining coverage |
@@ -65,6 +72,17 @@
 - The follow-up MongoDB integration run used a multi-host connection string and verified permission checks when project demotion commits during a comment request. The focused Chrome board journey passed three consecutive runs after the focus follow-up. Board and Task List coverage now includes combined filters and clearing them.
 - The frontend production build and three ordering tests passed. Lint reported zero errors and 19 pre-existing Fast Refresh warnings. React Doctor reported no diagnostics in 12 changed files. The final local run could not retrieve the remote score.
 - On macOS 12, Playwright rejected both Firefox and WebKit installs. Independent browser engines, assistive technology, 200% zoom, contrast and the complete owner/member/viewer viewport matrix remain open.
+
+### Follow-up implementation and remaining verification
+
+Clean installs of both lockfiles passed the backend build, 28 backend tests, OpenAPI and all 24 Prisma collection mappings, Prisma validation, the frontend build and three existing ordering checks. The final Chrome run passed seven journeys after the dependency changes. Brave passed seven journeys on the same application code before the final scoped dependency overrides. Lint reported zero errors and 19 existing Fast Refresh warnings. React Doctor reported no new local diagnostics. No unit tests were added or changed.
+
+| Module | Local evidence | Open verification |
+|---|---|---|
+| Account and invitations | Chrome retries invitation validation and verifies existing-account acceptance. The approved PRD records immediate entry and the shipped role policy. | Expired and wrong-account UI across roles and viewports, plus SMTP on staging. |
+| Board and planning | Existing browser journeys cover board filter restoration after reload, saved unassigned filtering, persisted moves and planning operations. | Physical touch, independent browser engines, broader dashboard/read-only planning and archived/denied combinations. |
+| Realtime and collaboration | Chrome covers workspace Admin promotion and demotion, closure of an open settings dialog, project Viewer demotion, live comments and old task links after removal. Activity history has cursor navigation and is checked at 320 px. | Deployed ingress, the broader replay/reconnect matrix, and complete activity-event evidence. |
+| Browser accessibility | Chrome exercises keyboard retry and move focus, and scoped 320 px reflow. | Full screen-reader, zoom, contrast and responsive state matrix. |
 
 ## Delivery boundaries
 

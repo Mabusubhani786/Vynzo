@@ -152,8 +152,9 @@ Comment writes now check task access inside the transaction and use the same loc
 
 ### BE-15 — Resolve account and role requirements across the two PRDs
 
-- [ ] Record the product decision for email verification, the owner’s create/assign and member-management rights, the project and team creation roles, the role vocabulary, and whether a task requires an individual assignee. Start from the [owner menu decisions](../../PRD/owner-menus/OWNER_MENUS.md#decisions-needed-before-menu-rollout) and the [current PRD permission matrix](../../PRD/Vynzo_PRD.md). Use the decision to identify changes to server policy and invitations before changing menu availability.
-- [ ] Record the current behavior and approved disposition for each of [OQ-01–OQ-10](../../PRD/workspace_project_team_task_prd.md#14-open-questions-and-decisions-required). Include Admin cardinality, Project Manager and Team Lead permissions, removal cascades from workspace/project to team, Admin creation scope, task reassignment, invitation lifecycle, required create fields and same-scope role combinations. Include invited profile completion and whether account recovery belongs in the release. Reuse any policy that is already agreed, and record discrepancies explicitly.
+- [x] Retain the shipped role and membership rules where the PRDs differ. The [approved policy](../../docs/SECURITY_PERMISSIONS.md#current-workspace-and-project-rules) covers owner rights, Admin and Member vocabulary, standalone and project team eligibility, assignment and invited profile completion.
+- [x] Record approved dispositions for [OQ-01–OQ-10](../../PRD/workspace_project_team_task_prd.md#14-open-questions-and-decisions-required), including the acceptance criteria affected by immediate signup, team membership, and optional individual assignment.
+- [ ] Confirm whether self-service password recovery belongs in a future release. The PRD calls for protecting recovery but provides no scoped recovery journey or acceptance criteria.
 - [x] Keep immediate signup access as approved for this release. The old verification URL now redirects, and the workspace/project PRD records the decision. [Release requirement](../../PRD/workspace_project_team_task_prd.md)
 
 ### BE-16 — Resolve inbox history pagination

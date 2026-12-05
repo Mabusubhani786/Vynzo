@@ -5,6 +5,7 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ApiError } from "@/lib/api";
 import {
   deleteSavedView, listMentionableMembers, listSavedViews, saveView,
   type MentionableMember, type ProductivityColumn, type ProductivityTask,
@@ -36,7 +37,8 @@ function matches(task: PlanningTask, filters: WorkFilters, today: string, isDone
   if (filters.team_id && filters.team_id !== task.team_id) return false;
   if (filters.column_id && filters.column_id !== task.column_id) return false;
   if (filters.priority && filters.priority !== task.priority) return false;
-  if (filters.assignee_id && filters.assignee_id !== task.assignee_id) return false;
+  if (filters.assignee_id === "unassigned" && task.assignee_id) return false;
+  if (filters.assignee_id && filters.assignee_id !== "unassigned" && filters.assignee_id !== task.assignee_id) return false;
   if (filters.due === "overdue") return Boolean(task.due_date && task.due_date.slice(0, 10) < today && !isDone);
   if (filters.due === "scheduled") return Boolean(task.due_date);
   if (filters.due === "unscheduled") return !task.due_date;
@@ -56,6 +58,7 @@ function ProjectProductivity({ projectId, tasks, teams, columns, onOpenTask, can
   const [selectedView, setSelectedView] = useState("");
   const [name, setName] = useState("");
   const [error, setError] = useState("");
+  const [workError, setWorkError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -63,7 +66,7 @@ function ProjectProductivity({ projectId, tasks, teams, columns, onOpenTask, can
   const columnsById = new Map(projectColumns.map((column) => [column.column_id, column]));
   const teamsById = new Map(teams.map((team) => [team.team_id, team.name]));
   const today = dateKey(new Date());
-  const filtered = (projectWork?.tasks ?? tasks).filter((task) =>
+  const filtered = (projectWork?.tasks ?? []).filter((task) =>
     matches(task, filters, today, columnsById.get(task.column_id)?.is_done ?? false));
   const versionKey = tasks.map((task) => `${task.task_id}:${task.version}`).join(",");
 
@@ -73,18 +76,35 @@ function ProjectProductivity({ projectId, tasks, teams, columns, onOpenTask, can
       (result) => { if (current) setViews(result); },
       (cause: unknown) => { if (current) setError(cause instanceof Error ? cause.message : "Unable to load saved views."); },
     );
-    listMentionableMembers(projectId).then(
-      (result) => { if (current) setMembers(result); },
-      (cause: unknown) => { if (current) setError(cause instanceof Error ? cause.message : "Unable to load project members."); },
-    );
     return () => { current = false; };
   }, [projectId, retry]);
 
   useEffect(() => {
     let current = true;
+    listMentionableMembers(projectId).then(
+      (result) => { if (current) setMembers(result); },
+      (cause: unknown) => {
+        if (!current) return;
+        if (cause instanceof ApiError && [401, 403, 404].includes(cause.status)) setMembers([]);
+        setError("Unable to load project members.");
+      },
+    );
+    return () => { current = false; };
+  }, [projectId, retry, revision]);
+
+  useEffect(() => {
+    let current = true;
     getPlanning(projectId).then(
-      (result) => { if (current) setProjectWork(result); },
-      (cause: unknown) => { if (current) setError(cause instanceof Error ? cause.message : "Unable to load project work."); },
+      (result) => {
+        if (!current) return;
+        setProjectWork(result);
+        setWorkError("");
+      },
+      (cause: unknown) => {
+        if (!current) return;
+        if (cause instanceof ApiError && [401, 403, 404].includes(cause.status)) setProjectWork(null);
+        setWorkError("Unable to load project work.");
+      },
     );
     return () => { current = false; };
   }, [projectId, retry, versionKey, revision]);
@@ -134,10 +154,12 @@ function ProjectProductivity({ projectId, tasks, teams, columns, onOpenTask, can
   return (
     <section className="flex flex-col gap-4 border-t pt-5" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`} className="text-lg font-semibold">Project views</h2>
-      {error && (
+      {(error || workError) && (
         <Alert variant="destructive" role="alert"><AlertDescription>
-          {error}
-          <Button type="button" variant="outline" size="sm" onClick={() => { setError(""); setRetry((count) => count + 1); }}>Retry</Button>
+          {error || workError}
+          <Button type="button" variant="outline" size="sm" onClick={() => {
+            setError(""); setWorkError(""); setRetry((count) => count + 1);
+          }}>Retry</Button>
         </AlertDescription></Alert>
       )}
       <div className="flex flex-col gap-3 rounded-lg border p-4">
@@ -166,6 +188,11 @@ function ProjectProductivity({ projectId, tasks, teams, columns, onOpenTask, can
           <Field><FieldLabel htmlFor={`${id}-assignee`}>Assignee</FieldLabel>
             <NativeSelect id={`${id}-assignee`} name="assignee" value={filters.assignee_id ?? ""} onChange={(event) => updateFilter("assignee_id", event.target.value)}>
               <NativeSelectOption value="">All assignees</NativeSelectOption>
+              <NativeSelectOption value="unassigned">Unassigned</NativeSelectOption>
+              {filters.assignee_id && filters.assignee_id !== "unassigned" &&
+                !members.some(({ member_id }) => member_id === filters.assignee_id) && (
+                  <NativeSelectOption value={filters.assignee_id}>Unavailable assignee</NativeSelectOption>
+                )}
               {members.map((member) => <NativeSelectOption key={member.member_id} value={member.member_id}>{member.name}</NativeSelectOption>)}
             </NativeSelect>
           </Field>
@@ -215,20 +242,26 @@ function ProjectProductivity({ projectId, tasks, teams, columns, onOpenTask, can
           <TabsTrigger value="planning">Delivery plan</TabsTrigger>
         </TabsList>
         <TabsContent value="list" className="pt-2">
-          {filtered.length === 0 ? <p className="text-muted-foreground">No tasks match these filters.</p> : (
+          {!projectWork && !workError && <p role="status" className="text-muted-foreground">Loading project tasks…</p>}
+          {projectWork && (filtered.length === 0 ? (
+            <p className="text-muted-foreground">{projectWork.tasks.length ? "No tasks match these filters." : "There are no tasks in this project."}</p>
+          ) : (
             <ul className="divide-y border-y">
               {filtered.map((task) => (
                 <li key={task.task_id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
-                  <span className="min-w-0 flex-1 wrap-break-word"><TaskTitle task={task} onOpenTask={onOpenTask} /></span>
-                  <span className="text-muted-foreground">{teamsById.get(task.team_id) ?? "Team"}</span>
-                  <span className="text-muted-foreground">{columnsById.get(task.column_id)?.name ?? "No status"}</span>
+                  <span className="min-w-0 flex-1 wrap-anywhere"><TaskTitle task={task} onOpenTask={onOpenTask} /></span>
+                  <span className="max-w-full wrap-anywhere text-muted-foreground">{teamsById.get(task.team_id) ?? "Team"}</span>
+                  <span className="max-w-full wrap-anywhere text-muted-foreground">{columnsById.get(task.column_id)?.name ?? "No status"}</span>
                   {task.due_date && <time dateTime={task.due_date}>{dayFormat.format(new Date(task.due_date))}</time>}
                 </li>
               ))}
             </ul>
-          )}
+          ))}
         </TabsContent>
-        <TabsContent value="calendar" className="pt-2"><ProjectCalendar tasks={filtered} onOpenTask={onOpenTask} /></TabsContent>
+        <TabsContent value="calendar" className="pt-2">
+          {!projectWork && !workError && <p role="status" className="text-muted-foreground">Loading project calendar…</p>}
+          {projectWork && <ProjectCalendar tasks={filtered} onOpenTask={onOpenTask} />}
+        </TabsContent>
         <TabsContent value="planning" className="pt-2">
           <ProjectPlanningPanel projectId={projectId} teams={teams} canManage={canManage} onOpenTask={onOpenTask}
             versionKey={versionKey} revision={revision} />

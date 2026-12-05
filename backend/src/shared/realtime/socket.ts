@@ -115,7 +115,8 @@ export function installProjectSockets(app: FastifyInstance): void {
     void memberRoom.fetchSockets().then((sockets) => Promise.all(sockets.map(async (socket) => {
       const { subject, projectId } = socket.data.identity as SocketIdentity;
       try {
-        if (!await authorize(subject, projectId)) socket.disconnect(true);
+        if (await authorize(subject, projectId)) socket.emit("project:access-changed");
+        else socket.disconnect(true);
       } catch {
         socket.disconnect(true);
         logger.warn("Board socket membership recheck unavailable");

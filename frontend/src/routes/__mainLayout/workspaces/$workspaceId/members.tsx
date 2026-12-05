@@ -69,13 +69,13 @@ function MembersPage() {
           <h3 className="text-sm font-semibold">Invitations</h3>
           {invitations.map((invitation) => (
             <Card key={invitation.invitation_id} className="flex flex-wrap items-center justify-between gap-3 p-4">
-              <div className="flex flex-col gap-1">
-                <p className="text-sm font-medium">{invitation.email}</p>
+              <div className="flex min-w-0 flex-1 basis-52 flex-col gap-1">
+                <p className="wrap-anywhere text-sm font-medium">{invitation.email}</p>
                 <p className="text-xs text-muted-foreground">
                   {invitation.first_name} {invitation.last_name} · {invitation.role_code} · by {invitation.invited_by_name}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Badge variant={invitation.status === "pending" ? "secondary" : "outline"}>
                   {invitation.status}
                 </Badge>

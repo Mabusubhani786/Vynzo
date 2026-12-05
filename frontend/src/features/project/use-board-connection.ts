@@ -95,11 +95,15 @@ export function useBoardConnection(
     )
     const offline = () => setStatus("Offline")
     socket.io.on("reconnect_failed", offline)
+    socket.on("project:access-changed", () => void reloadBoard())
     socket.on(
       "project:changed",
       (event: { eventId: string; projectId: string }) => {
         if (event.projectId !== projectId || eventIds.has(event.eventId)) return
-        if (eventIds.size >= 100) eventIds.clear()
+        if (eventIds.size >= 100) {
+          const oldest = eventIds.values().next().value
+          if (oldest !== undefined) eventIds.delete(oldest)
+        }
         eventIds.add(event.eventId)
         void reloadBoard()
       }

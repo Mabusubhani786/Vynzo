@@ -150,6 +150,8 @@ Room join requires server authZ. Events emitted only after persistence.
 
 Event types: `task.created`, `task.updated`, `task.moved`, `task.deleted`, `column.created`, `column.updated`, `column.reordered`, `column.deleted`, `comment.created`, `membership.changed`.
 
+Workspace role changes also trigger `project:access-changed` with no payload for affected sockets that retain project access. Clients refetch their scoped project data and controls. Sockets that lose access are disconnected.
+
 ## Error Codes
 
 | HTTP | Code | When |
