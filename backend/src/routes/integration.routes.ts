@@ -109,7 +109,6 @@ export function registerIntegrationRoutes(app: FastifyInstance): void {
     if (page.next) {
       const query = new URLSearchParams({ limit: String(limit), before: page.next });
       reply.header("Link", `</api/v1/workspaces/${encodeURIComponent(workspaceId)}/audit?${query}>; rel="next"`);
-      reply.header("Access-Control-Expose-Headers", "Link");
     }
     return ok(page.rows);
   });

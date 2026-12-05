@@ -52,7 +52,7 @@ export const Route = createFileRoute(
   loaderDeps: ({ search }) => ({ board: search.board, task: search.task }),
   loader: async ({ params: { workspaceId, projectId }, deps }) => {
     const project = await getProject(projectId)
-    if (project.workspace_id !== workspaceId) throw notFound()
+    if (!project || project.workspace_id !== workspaceId) throw notFound()
     const linkedTask =
       deps.task && !deps.board
         ? await getTask(deps.task).catch((error) => {

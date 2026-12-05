@@ -127,8 +127,19 @@ See [PRD coverage](../prd-coverage.md). Use existing Fastify prehandlers, Zod in
 
 ### BE-13 — Verify bounded and observable read paths
 
-- [ ] Inventory project, task, activity, inbox and planning reads. Document defaults and caps for list reads, stable cursors where users need history, and the request IDs exposed by error envelopes. Coordinate DB-07 before adding indexes. Keep large-board writes and reads bounded without breaking full-board reconciliation.
+- [x] Inventory project, task, activity, inbox and planning reads. Document defaults and caps and identify full snapshots that need workload measurements. Coordinate with DB-07 before changing queries or indexes. Preserve full-board reconciliation.
+- [x] Expose the server-generated `X-Request-Id` on responses and through CORS. The frontend preserves it on `ApiError`, and the Fastify regression verifies a validation response and diagnostic share an ID. [API contract](../../docs/API_CONTRACT.md)
 - [ ] Record representative staging request counts, response sizes and latency. Confirm health, authorization and validation failures can be distinguished without logging credentials or private content. Use the release gate in QA-03.
+
+**Local read measurements.** Fastify injection on a disposable MongoDB replica set, using one project with 120 tasks and 30 sequential requests per surface. Figures are local milliseconds and uncompressed response bytes.
+
+| Surface | p50 | p95 | p99 | Bytes |
+|---|---:|---:|---:|---:|
+| Dashboard | 11.9 | 17.2 | 170.4 | 9,651 |
+| Board | 10.5 | 12.5 | 15.1 | 68,721 |
+| Overview | 9.3 | 11.7 | 15.0 | 6,446 |
+| Tasks | 9.3 | 10.3 | 11.6 | 67,296 |
+| Planning | 11.8 | 14.4 | 32.2 | 46,229 |
 
 ### BE-14 — Close optional workspace and team metadata gaps
 
@@ -136,3 +147,13 @@ See [PRD coverage](../prd-coverage.md). Use existing Fastify prehandlers, Zod in
 - [x] Confirm the workspace image storage and access policy before adding an image contract. Record that decision in the plan. If included, verify types, size limits, update/remove, and cross-workspace read denial with DB-08 and FE-05.
 
 **PRD local read bounds.** Overview returns ten overdue tasks, ten recent tasks and five activity entries. Team Work returns 50 task rows per cursor page. Activity returns 50 entries, inbox 100 and workspace audit up to 1,000 per page. Board and planning reads remain scoped snapshots for reconciliation. Their production volume, payload size and latency still need staging measurements. The error logs carry Fastify request IDs and redact session credentials.
+
+### BE-15 — Resolve account and role requirements across the two PRDs
+
+- [ ] Record the product decision for email verification, the owner’s create/assign and member-management rights, the project and team creation roles, the role vocabulary, and whether a task requires an individual assignee. Start from the [owner menu decisions](../../PRD/owner-menus/OWNER_MENUS.md#decisions-needed-before-menu-rollout) and the [current PRD permission matrix](../../PRD/Vynzo_PRD.md). Use the decision to identify changes to server policy and invitations before changing menu availability.
+- [ ] Record the current behavior and approved disposition for each of [OQ-01–OQ-10](../../PRD/workspace_project_team_task_prd.md#14-open-questions-and-decisions-required). Include Admin cardinality, Project Manager and Team Lead permissions, removal cascades from workspace/project to team, Admin creation scope, task reassignment, invitation lifecycle, required create fields and same-scope role combinations. Include invited profile completion and whether account recovery belongs in the release. Reuse any policy that is already agreed, and record discrepancies explicitly.
+- [x] Keep immediate signup access as approved for this release. The old verification URL now redirects, and the workspace/project PRD records the decision. [Release requirement](../../PRD/workspace_project_team_task_prd.md)
+
+### BE-16 — Resolve inbox history pagination
+
+- [x] Implement the [PRD history pagination requirement](../../PRD/Vynzo_PRD.md#1315-scalability-strategy) with an indexed, exclusive ObjectId cursor. Keep the array response and expose the next page through the HTTP `Link` header. The integration fixture reaches older authorized notices across a fully filtered page. [Database integration test](../../backend/src/controllers/database.integration.test.ts)

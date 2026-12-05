@@ -32,12 +32,14 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
   readonly details: ApiFieldDetail[];
+  readonly requestId?: string;
 
-  constructor(status: number, code: string, message: string, details: unknown[] = []) {
+  constructor(status: number, code: string, message: string, details: unknown[] = [], requestId?: string) {
     super(message);
     this.status = status;
     this.code = code;
     this.details = details.filter(isFieldDetail);
+    this.requestId = requestId;
   }
 }
 
@@ -69,7 +71,13 @@ const execute = async <T>(path: string, options: RequestInit, mode: ResponseMode
   });
 
   if (mode === "blob" && response.ok) return await response.blob() as T;
-  const payload = (await response.json().catch(() => null)) as
+  const requestId = response.headers.get("X-Request-Id") ?? undefined;
+  const payload = (await response.json().catch(() => {
+    if (response.ok && response.status !== 204) {
+      throw new ApiError(response.status, "invalid_response", "The server returned an incomplete response. Try again.", [], requestId);
+    }
+    return null;
+  })) as
     | { data?: T; error?: ApiErrorBody; message?: string; error_details?: string | Omit<ApiErrorBody, "message"> }
     | null;
 
@@ -80,10 +88,11 @@ const execute = async <T>(path: string, options: RequestInit, mode: ResponseMode
       payload?.error?.code ?? (typeof details === "string" ? details : details?.code) ?? "unknown",
       payload?.error?.message ?? payload?.message ?? "Something went wrong",
       payload?.error?.details ?? (typeof details === "object" ? details?.details : undefined),
+      requestId,
     );
   }
 
-  const data = payload?.data ?? payload;
+  const data = payload && Object.hasOwn(payload, "data") ? payload.data : payload;
   return (mode === "with-headers" ? { data, headers: response.headers } : data) as T;
 };
 

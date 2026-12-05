@@ -436,6 +436,7 @@ model MemberNotification {
 
   @@unique([member_id, event_id], map: "member_id_1_event_id_1")
   @@index([member_id, created_date(sort: Desc)], map: "member_id_1_created_date_-1")
+  @@index([member_id, id(sort: Desc)], map: "member_id_1__id_-1")
   @@map("member_notification")
 }
 

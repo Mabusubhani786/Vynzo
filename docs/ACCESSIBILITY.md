@@ -36,7 +36,7 @@ Target: **WCAG 2.2 AA** for web app (desktop/mobile browsers).
 
 ### Board/Drag-and-Drop
 - DnD not sole interaction: provide "Move to column..." menu/button per task.
-- dnd-kit keyboard sensors enabled.
+- The board provides arrow-key movement on task cards and explicit move controls in task details.
 - Drop target/position announced where possible; focus managed after move.
 - Column/task counts exposed as text.
 

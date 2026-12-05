@@ -7,11 +7,13 @@
 | Sprint | S4 |
 | Release | R1 — Core collaborative workspace |
 | Priority | P0 |
-| Status | `[ ]` |
+| Status | `[~]` |
 | Flows | F6 |
 | Features | F-10 |
 | Depends on | S3 |
 | Blocks | S5 |
+
+See the [acceptance index](../../tasks/acceptance-index.md#sprints-s00s18) for implementation evidence and the tasks that own the remaining checks.
 
 ## Goal
 

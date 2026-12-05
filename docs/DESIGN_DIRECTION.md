@@ -68,7 +68,7 @@ Use semantic tokens; avoid raw hex in components.
 ## Component Patterns
 
 - **Buttons:** primary for one main action per area; secondary/ghost for others; destructive red only for confirmed destructive.
-- **Forms:** React Hook Form + Zod; field-level errors; disabled submit while pending; preserve input on failure.
+- **Forms:** React forms, server-side Zod contracts and field-level errors; disabled submit while pending; preserve input on failure.
 - **Tables/lists:** TanStack Table for advanced group/task views; simple lists for MVP.
 - **Dialogs/sheets:** confirm destructive actions; task detail in sheet on desktop, full screen on mobile.
 - **Feedback:** toast for success/failure; inline status for sync/conflict; skeletons for loading.

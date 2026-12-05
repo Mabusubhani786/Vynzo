@@ -20,7 +20,7 @@ Deliver Vynzo's P0 core journey reliably: **Sign in -> Create workspace -> Invit
 - Env/config validation, structured errors, Pino logger, health checks.
 - Zod schemas and response envelope conventions.
 - Auth baseline: register/login/me/logout/refresh with persisted revocable refresh sessions.
-- Frontend app providers: TanStack Query, API client, auth bootstrap, route guards, toast/error states.
+- Frontend app providers: TanStack Router loaders, API client, auth bootstrap, route guards, toast/error states.
 
 ### Files/areas
 - Backend: `src/app/*`, `src/modules/identity/*`, `src/shared/*`, `src/config/*`
@@ -47,7 +47,7 @@ Deliver Vynzo's P0 core journey reliably: **Sign in -> Create workspace -> Invit
 - Column/task CRUD, required Team validation, assignee eligibility checks, task versioning.
 - Move/reorder endpoint with expected version and conflict response.
 - Board UI, task detail sheet, create/edit/assign/delete with required Team.
-- dnd-kit with keyboard alternative; optimistic update + rollback.
+- Board drag-and-drop with keyboard controls, optimistic update and rollback.
 
 ### Acceptance
 - Task CRUD persists with required Team; DnD persists order; stale version returns conflict and UI reconciles.
@@ -85,7 +85,7 @@ Deliver Vynzo's P0 core journey reliably: **Sign in -> Create workspace -> Invit
 
 ## Phase 6 - Release 2+
 
-- One-level subtasks, leaf-work-item group progress, Tiptap, attachments, reminders/calendar, BullMQ/Redis/email provider, advanced reporting. Deployment infra remains on hold until approved.
+- One-level subtasks, leaf-task progress, attachments, reminders/calendar and planning reports. The MongoDB outbox handles durable delivery. Rich text and advanced reporting require a scope decision. Deployment infrastructure remains on hold until approved.
 
 ## Cross-Cutting Checklist
 

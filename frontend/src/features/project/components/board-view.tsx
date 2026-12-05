@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import type { DragEvent, KeyboardEvent } from "react"
 import { Ellipsis, GripVertical, Plus } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -38,11 +38,24 @@ export function BoardView({
 }: Props) {
   const [dragging, setDragging] = useState<string | null>(null)
   const [dropTarget, setDropTarget] = useState<string | null>(null)
+  const boardRef = useRef<HTMLDivElement>(null)
+  const keyboardMove = useRef<string | null>(null)
   const allowDrag =
     canWrite &&
     !isMoving &&
     visibleTasks.length === tasks.filter((task) => !task.parent_task_id).length
   const teamNames = new Map(teams.map((team) => [team.team_id, team.name]))
+
+  useLayoutEffect(() => {
+    const taskId = keyboardMove.current
+    if (!taskId) return
+    if (document.activeElement === document.body) {
+      boardRef.current?.querySelector<HTMLButtonElement>(
+        `[data-task-card="${CSS.escape(taskId)}"]`
+      )?.focus()
+    }
+    if (!isMoving) keyboardMove.current = null
+  }, [isMoving, visibleTasks])
 
   const finishDrag = () => {
     setDragging(null)
@@ -78,25 +91,27 @@ export function BoardView({
     )
     const ordered = tasksInColumn(tasks, task.column_id)
     const position = ordered.findIndex((item) => item.task_id === task.task_id)
+    const move = (targetColumn: string, targetPosition: number) => {
+      event.preventDefault()
+      keyboardMove.current = task.task_id
+      onMove(task, targetColumn, targetPosition)
+    }
     if (event.key === "ArrowRight" && columnIndex < columns.length - 1) {
-      event.preventDefault()
       const target = columns[columnIndex + 1]
-      onMove(task, target.column_id, tasksInColumn(tasks, target.column_id).length)
+      move(target.column_id, tasksInColumn(tasks, target.column_id).length)
     } else if (event.key === "ArrowLeft" && columnIndex > 0) {
-      event.preventDefault()
       const target = columns[columnIndex - 1]
-      onMove(task, target.column_id, tasksInColumn(tasks, target.column_id).length)
+      move(target.column_id, tasksInColumn(tasks, target.column_id).length)
     } else if (event.key === "ArrowUp" && position > 0) {
-      event.preventDefault()
-      onMove(task, task.column_id, position - 1)
+      move(task.column_id, position - 1)
     } else if (event.key === "ArrowDown" && position < ordered.length - 1) {
-      event.preventDefault()
-      onMove(task, task.column_id, position + 1)
+      move(task.column_id, position + 1)
     }
   }
 
   return (
     <div
+      ref={boardRef}
       role="region"
       aria-label="Project board"
       tabIndex={0}
@@ -195,9 +210,10 @@ export function BoardView({
                     ) : null}
                     <button
                       type="button"
+                      data-task-card={task.task_id}
                       onClick={() => onOpen(task)}
                       onKeyDown={(event) => moveByKeyboard(event, task)}
-                      aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown"
+                      aria-keyshortcuts={allowDrag ? "ArrowLeft ArrowRight ArrowUp ArrowDown" : undefined}
                       className="grid min-w-0 flex-1 gap-2 rounded-md p-1 text-left hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <span className="min-w-0 text-sm font-medium break-words">

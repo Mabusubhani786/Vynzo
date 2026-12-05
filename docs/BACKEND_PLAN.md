@@ -2,43 +2,9 @@
 
 ## Current State
 
-- Fastify 5 + TS ESM + Mongoose 7.
-- Existing routes: `/ping`, `/health`, `/jwt_user/*`, `/users/*`, `/roles/*`.
-- Generic REST controller/helper pattern exists; domain modules for workspace/project/board/task/collaboration not implemented.
-- No Zod validation, no centralized authZ, no Socket.IO, no OpenAPI export, no tests.
+Fastify and TypeScript expose the REST API under `/api/v1`. Route modules validate inputs and response shapes with Zod. Controllers own domain operations, Mongoose owns runtime persistence and indexes, and Prisma 6 mirrors the MongoDB schema for tooling. Shared auth, errors and realtime logic are under `backend/src/shared/`.
 
-## Target Architecture
-
-Modular monolith. REST is authoritative; Socket.IO emits confirmed events; MongoDB is source of truth.
-
-```text
-backend/src/
-  app/                    # fastify build, plugins, hooks
-  config/
-  modules/
-    identity/             # users, auth, sessions
-    workspace/            # workspaces, memberships, invitations
-    project/              # projects, project memberships
-    group/                # groups, project-group assoc (post-P0 increment)
-    board/                # boards, columns
-    task/                 # tasks, moves, ordering, subtasks later
-    collaboration/        # comments, activity
-    notification/         # notifications
-  shared/
-    auth/
-    errors/
-    validation/
-    permissions/
-    realtime/
-    utils/
-  infrastructure/
-    db/
-    realtime/
-    queue/                # later
-    email/                # later
-  workers/                # later
-  server.ts
-```
+REST is authoritative. Socket.IO publishes change signals after persistence, and MongoDB stores the durable outbox. The [OpenAPI snapshot](openapi/openapi.json), the [database guide](DATABASE.md) and the [acceptance index](../tasks/acceptance-index.md) describe the current surface. The [backend task ledger](../tasks/modules/backend.md) tracks work still open.
 
 ## Domain Model (MVP + planned)
 

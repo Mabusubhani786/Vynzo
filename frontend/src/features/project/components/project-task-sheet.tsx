@@ -125,6 +125,7 @@ export function ProjectTaskSheet({
                 taskId={detail.task.task_id}
                 projectId={projectId}
                 revision={revision}
+                canWrite={snapshot.can_write}
               />
             </TaskForm>
           ) : detail?.type === "new-task" ? (

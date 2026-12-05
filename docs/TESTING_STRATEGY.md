@@ -12,8 +12,8 @@ Aligned with PRD section 16 and Tech Stack section 8. Deployment infra on hold; 
 
 | Level | Tools | Scope | Target |
 |---|---|---|---|
-| Unit | Vitest | Pure logic: permissions, validators, position ordering, version/conflict, progress calc | Fast, many |
-| Component | Vitest + React Testing Library + user-event | Forms, task card/detail, board states, permission-gated UI | Key UI behavior |
+| Unit | Backend Vitest, frontend Node test runner | Validators, ordering and planning rules | Fast checks |
+| UI behavior | Playwright | Forms, task detail, board states and permission-gated UI | Key browser paths |
 | Integration/API | Vitest + Fastify `inject()` | Auth, RBAC, CRUD, validation, 401/403/404/409/422 | Core backend contracts |
 | Realtime | Socket.IO client in Vitest | Auth handshake, room join deny/allow, confirmed events, dedupe/reconnect | Collaboration safety |
 | E2E | Playwright | Critical user journeys across browser sessions | P0 smoke + regression |
@@ -54,7 +54,7 @@ Aligned with PRD section 16 and Tech Stack section 8. Deployment infra on hold; 
 
 - Isolated factories/fixtures: user, workspace, membership, project, board, column, task.
 - Mock external services (email provider) behind interface.
-- MSW for frontend API states.
+- Use Playwright route fixtures for browser error and recovery states where an API fixture is useful.
 - No flaky sleeps; wait for conditions/events.
 - Cover negative paths, not only happy path.
 

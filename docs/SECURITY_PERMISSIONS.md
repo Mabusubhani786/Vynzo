@@ -23,6 +23,8 @@ Grounded in PRD sections 3,7,10 and Tech Stack sections 4,9.
 | Logout | Revoke current refresh session; clear cookie |
 | Protected route | Require valid access token; resolve active user/session state |
 
+Registration grants immediate access and creates the first workspace. Existing invitation links remain the way invitees prove possession of the invitation. The legacy `/validate` URL redirects to sign-in or the signed-in dashboard. Email verification is outside this release.
+
 ## Authorization Model
 
 **Deny by default.** Check server-side on every request and Socket.IO join.
@@ -34,6 +36,23 @@ Grounded in PRD sections 3,7,10 and Tech Stack sections 4,9.
 | Workspace | Owner, Admin, Member, Viewer | Owner full; Admin limited (no owner transfer/delete unless explicit) |
 | Project | Project Manager, Member, Viewer | Scoped to project membership |
 | Team | Team Lead, Team Member | Supplements, does not replace workspace/project permissions |
+
+### Current workspace and project rules
+
+| Workspace/project PRD question | Current behavior |
+|---|---|
+| OQ-01 · Workspace administrators | An owner can appoint multiple admins. A membership holds one workspace role. |
+| OQ-02 · Project Managers and teams | An active explicit project-manager grant allows creating another project in the workspace, including that project’s initial team. Standalone team creation and management follow the workspace role and team-lead rules. |
+| OQ-03 · Team Leads and invitations | A team lead can manage the team roster from eligible active workspace members. Workspace invitations require Owner or Admin. A team association does not grant private project access. |
+| OQ-04 · Workspace member removal | The workspace membership is marked removed. The active workspace membership check blocks inherited project and team access, including Socket.IO joins. The membership change is recorded. |
+| OQ-05 · Project access removal | The explicit project grant is marked removed. An eligible workspace member can still access workspace-visible projects through workspace policy. The grant change leaves the workspace team roster intact. |
+| OQ-06 · Admin creation | Workspace admins can create projects and teams. Workspace role changes are owner-only. Admins can remove regular members. |
+| OQ-07 · Reassignment | Task writers can assign or clear an individual assignee. A new assignee needs an eligible team membership and project access. The task always has an accountable team. |
+| OQ-08 · Invitation lifecycle | Invitations expire after 48 hours by default. Pending invitations can be revoked or resent. Resend replaces the credential, and successful acceptance consumes the invitation. |
+| OQ-09 · Required create fields | A workspace and team need a name. A project needs a name and one existing or new initial team. A task needs a title, column, and eligible team. |
+| OQ-10 · Role combinations | A workspace membership and project grant each hold one role in their scope. Team roles are assigned separately. |
+
+Viewers can read discussions on tasks they can access. Comment creation, editing, and deletion require task write access, and editing or deleting a comment requires authorship.
 
 ### Policy Evaluation Order
 

@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { collaboration } from "@/controllers/collaboration.controller.ts";
+import { collaboration, inboxPageSize } from "@/controllers/collaboration.controller.ts";
 import identityController from "@/controllers/identity.controller.ts";
 import { makeAuthenticate } from "@/shared/auth/authenticate.ts";
 import { AppError } from "@/shared/errors/index.ts";
@@ -84,8 +84,17 @@ export function registerCollaborationRoutes(app: FastifyInstance): void {
       response: { ...response, 200: successSchema(z.array(activity)) } },
   }, async (request) => ok(await collaboration.activity(actor(request), projectParam.parse(request.params).projectId, cursor.parse(request.query).before)));
   app.get("/api/v1/notifications", {
-    preHandler, schema: { tags: ["Collaboration"], response: { ...response, 200: successSchema(z.array(notice)) } },
-  }, async (request) => ok(await collaboration.notifications(actor(request))));
+    preHandler, schema: {
+      tags: ["Collaboration"], querystring: cursor,
+      description: `Scans up to ${inboxPageSize} of the caller's notices. Follow the next Link header even if access filtering leaves the page empty.`,
+      response: { ...response, 200: successSchema(z.array(notice)) },
+    },
+  }, async (request, reply) => {
+    const { notices, next } = await collaboration.notifications(actor(request), cursor.parse(request.query).before);
+    reply.header("Cache-Control", "no-store");
+    if (next) reply.header("Link", `</api/v1/notifications?before=${next}>; rel="next"`);
+    return ok(notices);
+  });
   app.patch("/api/v1/notifications/:notificationId/read", {
     preHandler, schema: { tags: ["Collaboration"], params: notificationParam, response },
   }, async (request) => ok(await collaboration.readNotification(actor(request), notificationParam.parse(request.params).notificationId)));

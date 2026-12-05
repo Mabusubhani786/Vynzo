@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { promisify } from "node:util";
 import mongoose from "mongoose";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "@/app/build_app.ts";
@@ -20,6 +22,7 @@ import { generateRecurrences, integrations, queueWebhookDeliveries } from "./int
 import { recurrenceTaskId } from "./integration.rules.ts";
 
 const uri = process.env.VYNZO_TEST_MONGODB_URI;
+const run = promisify(execFile);
 const register = (name: string) => identity.register({
   name, email: `${randomUUID()}@example.test`, password: "vynzo-fixture-password",
 });
@@ -44,12 +47,12 @@ describe.runIf(Boolean(uri))("database delivery and legacy safety", () => {
   });
 
   async function projectFixture() {
-    const { member: owner } = await register("Owner");
+    const { member: owner, accessToken } = await register("Owner");
     const project = await domain.createProject(owner, {
       workspace_id: owner.workspace_id, name: "Database fixture", initial_team_name: "Engineering",
     });
     const board = await domain.getBoard(owner, project.project_id);
-    return { owner, project, taskInput: {
+    return { owner, accessToken, project, taskInput: {
       title: "Database task", team_id: board.teams[0]!.team_id, column_id: board.columns[0]!.column_id,
     } };
   }
@@ -104,6 +107,94 @@ describe.runIf(Boolean(uri))("database delivery and legacy safety", () => {
         url: `/api/v1/invitations/${resend.json().data.token}/accept`, headers: auth(recipient.accessToken) });
       expect(accept.statusCode).toBe(200);
       expect((await getNotices(recipient.accessToken)).json().data.map((row: { kind: string }) => row.kind)).toEqual(["task"]);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("migrates representative pre-rename data without changing identities and can safely rerun", async () => {
+    const name = `vynzo_renames_${randomUUID().replaceAll("-", "")}`;
+    const target = new URL(uri!);
+    target.pathname = `/${name}`;
+    const db = mongoose.connection.getClient().db(name);
+    const account = await db.collection("user").insertOne({ user_id: "legacy-member", user_name: "legacy", password: "fixture-hash" });
+    const session = await db.collection("user_auth_token").insertOne({ user_id: "legacy-member", token_hash: "fixture-token-hash" });
+    await db.collection("user").createIndex({ user_id: 1 }, { unique: true, sparse: true });
+    await db.collection("workspace").insertOne({ workspace_id: "legacy-workspace", owner_user_id: "legacy-member" });
+    await db.collection("project").insertOne({ project_id: "legacy-project", owner_user_id: "legacy-member" });
+    await db.collection("workspace_membership").insertOne({ workspace_id: "legacy-workspace", user_id: "legacy-member" });
+    await db.collection("team").insertOne({ team_id: "legacy-team", member_ids: [{ user_id: "legacy-member", role: "TEAM_LEAD" }] });
+    await db.collection("saved_view").insertOne({ view_id: "legacy-view", user_id: "legacy-member" });
+    await db.collection("user_notification").insertOne({ notification_id: "legacy-notice", user_id: "legacy-member" });
+    await db.collection("project_event_outbox").insertOne({
+      event_id: "legacy-event", notice_payload: JSON.stringify([{ userId: "legacy-member", title: "Fixture" }]),
+    });
+    const migrate = (...args: string[]) => run(process.execPath, [
+      "--import", "tsx", "scripts/maintenance/migrate-member-names.ts", ...args,
+    ], { env: { ...process.env, MONGODB_URI: target.toString() } });
+
+    try {
+      const preview = await migrate();
+      expect(preview.stdout).toContain("user → member");
+      expect(await db.collection("user").countDocuments()).toBe(1);
+      await migrate("--apply", name);
+      expect(await db.collection("member").findOne({ _id: account.insertedId }))
+        .toMatchObject({ member_id: "legacy-member", member_name: "legacy", password: "fixture-hash" });
+      expect(await db.collection("member_auth_token").findOne({ _id: session.insertedId }))
+        .toMatchObject({ member_id: "legacy-member", token_hash: "fixture-token-hash" });
+      for (const collection of ["workspace", "project"]) {
+        expect(await db.collection(collection).findOne()).toMatchObject({ owner_member_id: "legacy-member" });
+      }
+      for (const collection of ["workspace_membership", "saved_view", "member_notification"]) {
+        expect(await db.collection(collection).findOne()).toMatchObject({ member_id: "legacy-member" });
+      }
+      expect(await db.collection("team").findOne()).toMatchObject({ member_ids: [{ member_id: "legacy-member", role: "TEAM_LEAD" }] });
+      expect(await db.collection("project_event_outbox").findOne()).toMatchObject({
+        notice_payload: JSON.stringify([{ title: "Fixture", memberId: "legacy-member" }]),
+      });
+      expect((await migrate()).stdout).toContain("Team documents: 0. Pending notice batches: 0.");
+      await migrate("--apply", name);
+      expect(await db.collection("member").countDocuments()).toBe(1);
+      await db.collection("user").insertOne({ user_id: "another-legacy-member" });
+      await expect(migrate("--apply", name)).rejects.toMatchObject({
+        stderr: expect.stringContaining("Both user and member exist and the target contains data."),
+      });
+      expect(await db.collection("user").countDocuments()).toBe(1);
+      expect(await db.collection("member").countDocuments()).toBe(1);
+    } finally {
+      await db.dropDatabase();
+    }
+  }, 30_000);
+
+  it("lets a member reach older authorized notices across an empty page", async () => {
+    const { owner, accessToken, project, taskInput } = await projectFixture();
+    const task = await domain.createTask(owner, project.project_id, taskInput);
+    const fields = {
+      member_id: owner.member_id, project_id: project.project_id,
+      workspace_id: project.workspace_id, kind: "task", title: "Inbox history",
+    };
+    const oldNotice = await MemberNotification.create({ ...fields, task_id: task.task_id, notification_id: randomUUID(), event_id: randomUUID() });
+    await MemberNotification.insertMany(Array.from({ length: 100 }, () => ({
+      ...fields, task_id: "deleted-task", notification_id: randomUUID(), event_id: randomUUID(),
+    })));
+    const app = await buildApp();
+    try {
+      const headers = { authorization: `Bearer ${accessToken}`, origin: "http://localhost:5173" };
+      const page = await app.inject({ url: "/api/v1/notifications", headers });
+      expect(page.statusCode).toBe(200);
+      expect(page.headers["access-control-expose-headers"]).toContain("Link");
+      expect(page.json().data).toEqual([]);
+      const older = String(page.headers.link).match(/<([^>]+)>/)?.[1];
+      expect(older).toMatch(/^\/api\/v1\/notifications\?before=[a-f0-9]{24}$/);
+      const newNotice = await MemberNotification.create({ ...fields, task_id: task.task_id, notification_id: randomUUID(), event_id: randomUUID() });
+      const next = await app.inject({ url: older!, headers });
+      expect(next.json().data).toEqual([expect.objectContaining({ notification_id: oldNotice.notification_id })]);
+      expect(next.headers.link).toBeUndefined();
+      const latest = await app.inject({ url: "/api/v1/notifications", headers });
+      expect(latest.json().data).toEqual([expect.objectContaining({ notification_id: newNotice.notification_id })]);
+      await Task.updateOne({ task_id: task.task_id }, { $set: { deleted_at: new Date() } });
+      const afterDeletion = await app.inject({ url: older!, headers });
+      expect(afterDeletion.json().data).toEqual([]);
     } finally {
       await app.close();
     }

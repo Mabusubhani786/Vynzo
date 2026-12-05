@@ -7,11 +7,13 @@
 | Sprint | S15 |
 | Release | R3 — Project planning |
 | Priority | P2 |
-| Status | `[ ]` |
+| Status | `[~]` |
 | Flows | F12 |
 | Features | F-25 |
 | Depends on | S14 |
 | Blocks | S16 |
+
+See the [acceptance index](../../tasks/acceptance-index.md#sprints-s00s18) for implementation evidence and the tasks that own the remaining checks.
 
 ## Goal
 

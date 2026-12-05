@@ -6,6 +6,7 @@ import { Task } from "@/schemas/collections/task.schema.ts";
 import { Workspace } from "@/schemas/collections/workspace.schema.ts";
 import { WorkspaceMembership } from "@/schemas/collections/workspace_membership.schema.ts";
 import domain from "./domain.controller.ts";
+import { collaboration } from "./collaboration.controller.ts";
 
 const uri = process.env.VYNZO_TEST_MONGODB_URI;
 const owner = { member_id: "owner", email: "owner@example.test" };
@@ -123,6 +124,11 @@ describe.runIf(Boolean(uri))("project, board, and team-owned tasks", () => {
       column_id: primary.columns[0]!.column_id, position: 0, expected_version: task.version,
     })).rejects.toMatchObject({ statusCode: 404 });
     await expect(domain.saveProjectRole(owner, projectId, role!.role_id, null)).rejects.toMatchObject({ statusCode: 409 });
+    const comment = await collaboration.addComment(owner, task.task_id, "Owner's release note");
+    await domain.setProjectMember(owner, projectId, member.member_id, "VIEWER");
+    expect(await collaboration.comments(member, task.task_id))
+      .toMatchObject([{ comment_id: comment.comment_id, content: "Owner's release note" }]);
+    await expect(collaboration.addComment(member, task.task_id, "Viewer note")).rejects.toMatchObject({ statusCode: 403 });
     await domain.setProjectMember(owner, projectId, member.member_id, null);
     await expect(domain.getBoard(member, projectId, additional!.board_id)).rejects.toMatchObject({ statusCode: 404 });
   });

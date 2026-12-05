@@ -1,4 +1,4 @@
-import { request } from "@/lib/api";
+import { request, requestWithHeaders } from "@/lib/api";
 
 export interface Comment {
   id: string;
@@ -71,7 +71,14 @@ export const deleteComment = (taskId: string, commentId: string) => request<null
 export const projectActivity = (projectId: string, before?: string) => request<Activity[]>(
   `/api/v1/projects/${projectId}/activity${before ? `?before=${encodeURIComponent(before)}` : ""}`,
 );
-export const notifications = () => request<Notification[]>("/api/v1/notifications");
+export async function notifications(before?: string) {
+  const path = "/api/v1/notifications";
+  const { data, headers } = await requestWithHeaders<Notification[]>(
+    before ? `${path}?before=${encodeURIComponent(before)}` : path,
+  );
+  const next = headers.get("Link")?.match(/^<\/api\/v1\/notifications\?before=([a-f\d]{24})>;\s*rel="next"$/i)?.[1];
+  return { items: data, next };
+}
 export const readNotification = (id: string) => request<null>(
   `/api/v1/notifications/${id}/read`, { method: "PATCH" },
 );

@@ -2,73 +2,32 @@
 
 ## Current State
 
-- Vite 8 + React 19 + TS ~6, TanStack Router, Tailwind 4, shadcn/Base UI, theme provider.
-- Routes exist for auth (`sign-in`, `sign-up`, `validate`) and main layout placeholders (`home`, `about`, `settings`).
-- No API client, server-state cache, realtime client, workspace/project/board domain UI, or tests.
+Vite, React, TypeScript, TanStack Router, Tailwind and shadcn/Base UI power the app. Feature modules under `frontend/src/features/` own product UI and API calls. `frontend/src/lib/api.ts` handles authenticated REST, and `use-board-connection.ts` handles Socket.IO refresh. Route loaders own initial server state. Local state handles forms and panel interactions, and Zustand holds shared session and workspace state.
 
-## Target Architecture
-
-```text
-frontend/src/
-  app/                  # app bootstrap/providers
-  routes/               # TanStack Router file routes
-  features/
-    auth/
-    workspaces/
-    projects/
-    board/
-    tasks/
-    groups/             # post-P0 increment
-    comments/           # P1
-    notifications/      # P1
-    activity/           # P1
-  components/
-    ui/                 # shadcn/base primitives
-    layout/
-    common/
-  hooks/
-  lib/
-    api/                # fetch wrapper, endpoint functions
-    realtime/           # socket.io-client
-    query/              # TanStack Query client/keys
-    validation/         # zod schemas/shared contracts
-  stores/               # zustand UI-only state
-  types/
-  test/
-```
-
-## Key Decisions
-
-| Area | Decision | Why |
-|---|---|---|
-| Server state | TanStack Query | Cache, mutation lifecycle, invalidation, loading/error states. |
-| UI state | Zustand (small) | Workspace switcher, panel open, filters; no duplicated server entities. |
-| Forms | React Hook Form + Zod | Low boilerplate, consistent validation. |
-| DnD | dnd-kit | Accessible Kanban drag/drop + keyboard alternative. |
-| Realtime | socket.io-client | Confirmed events -> targeted query invalidation/update. |
-| Tables | TanStack Table later | Team/task advanced views; not required for basic board. |
-| Rich text | Tiptap later | Only when formatted descriptions/comments needed. |
+Use the [acceptance index](../tasks/acceptance-index.md) for current coverage and [frontend tasks](../tasks/modules/frontend.md) for work left. The milestones below describe the delivery sequence.
 
 ## Route Map
 
 | Route | Purpose | Auth |
 |---|---|---|
-| `/sign-in`, `/sign-up` | Auth | Public |
-| `/invite/:token` | Invitation accept | Public then auth |
+| `/sign-in`, `/sign-up` | Auth and immediate access after signup | Public |
+| `/validate` | Legacy redirect to sign-in or the dashboard | Public |
+| `/notifications` | Personal inbox and history | Auth |
+| `/invitations/$token` | Invitation accept | Public then auth |
 | `/onboarding` | Create first workspace | Auth |
 | `/workspaces` | Workspace list/switch | Auth |
-| `/w/:workspaceId` | Workspace dashboard | Auth + member |
-| `/w/:workspaceId/projects/:projectId` | Project overview/board | Auth + project access |
-| `/w/:workspaceId/projects/:projectId/teams` | Project teams | Auth + project access |
-| `/w/:workspaceId/settings/members` | Members/invitations | Auth + admin/owner |
-| `/settings/profile` | Profile | Auth |
+| `/workspaces/$workspaceId` | Workspace dashboard | Auth + member |
+| `/workspaces/$workspaceId/projects/$projectId` | Project overview/board | Auth + project access |
+| `/workspaces/$workspaceId/teams` | Project teams | Auth + project access |
+| `/workspaces/$workspaceId/members` | Member roster and permission-gated invitations | Auth + member |
+| `/settings` | Profile | Auth |
 
 ## Feature Plan
 
 ### P0 - Core Journey
 
 1. **App foundation**
-   - Add `QueryClientProvider`, API client with credentials/401 handling, toast/error boundary.
+   - Use route loaders, an API client with credentials and refresh handling, and route error states.
    - Env: `VITE_API_URL`.
 2. **Auth**
    - Sign-up/sign-in forms, field validation, session bootstrap (`/auth/me`), logout.
@@ -80,7 +39,7 @@ frontend/src/
 5. **Tasks**
    - Create/edit/delete task in detail sheet; **Team required**, optional assignee; priority/due date.
 6. **DnD + realtime**
-   - dnd-kit columns/cards; optimistic move with rollback on 409/error.
+   - Board columns and cards with native drag handling; optimistic move with rollback on 409/error.
    - Socket connect on board, join authorized room, handle `task.*`, `column.*`; reconnect refetch.
 7. **Permissions/UX states**
    - Hide/disable unauthorized actions; loading/empty/error/denied/reconnecting states.
@@ -96,14 +55,14 @@ frontend/src/
 
 ### Release 2
 
-- Subtask UI (one level), group progress views, Tiptap descriptions/comments, attachments, reminders/calendar.
+- Subtask UI (one level), group progress views, descriptions/comments, attachments, reminders/calendar.
 
 ## Component Inventory
 
 | Component | Notes |
 |---|---|
 | `AppShell` | Sidebar/topbar/workspace switcher/profile/notifications |
-| `AuthForm` | Shared sign-in/sign-up with Zod |
+| `AuthForm` | Shared sign-in/sign-up with field validation |
 | `WorkspaceSwitcher` | Zustand selected workspace; sync with route |
 | `ProjectCard/List` | Dashboard projects |
 | `BoardView` | Columns + DnD context + realtime status |
@@ -115,15 +74,14 @@ frontend/src/
 
 ## Data/Realtime Handling
 
-- Query keys: `['me']`, `['workspaces']`, `['workspace',id]`, `['board',projectId]`, `['task',id]`, `['notifications']`.
-- Mutations invalidate smallest affected query or patch cache.
+- Route loaders and feature APIs load scoped data. Mutations reconcile with persisted responses and invalidate affected routes.
 - Realtime event handler: dedupe by `eventId`; ignore stale version; refetch board on gap/conflict.
 - Optimistic DnD: snapshot previous board, apply move, rollback on error/conflict.
 
 ## Accessibility Checklist
 
 - Keyboard nav for all controls; visible focus.
-- dnd-kit keyboard sensors and "Move to column" menu fallback.
+- Arrow-key task movement and explicit move controls.
 - Dialog/sheet focus trap + restore.
 - Form errors associated with inputs.
 - `aria-live="polite"` for sync/conflict toasts.
@@ -132,8 +90,8 @@ frontend/src/
 
 | Level | Tool | Minimum |
 |---|---|---|
-| Unit/component | Vitest + RTL | Auth forms, task card/detail, permission gating, empty/error states |
-| API mocking | MSW | Auth, board load, mutation failure/conflict |
+| Unit/component | Node test runner and Playwright | Auth forms, task card/detail, permission gating, empty/error states |
+| Browser API fixtures | Playwright routing | Auth, board load, mutation failure/conflict |
 | E2E | Playwright | P0 journey: sign up -> workspace -> project -> task -> move -> second session sees update |
 
 ## Implementation Milestones

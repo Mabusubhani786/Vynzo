@@ -7,7 +7,9 @@ import { request } from "@/lib/api";
 import { useAppStore } from "@/store/app-store";
 import { comments, deleteComment, saveComment, type Comment } from "./api";
 
-export function TaskDiscussion({ taskId, projectId, revision }: { taskId: string; projectId: string; revision?: number }) {
+export function TaskDiscussion({ taskId, projectId, revision, canWrite }: {
+  taskId: string; projectId: string; revision?: number; canWrite: boolean;
+}) {
   const memberId = useAppStore((store) => store.member?.member_id);
   const [items, setItems] = useState<Comment[] | null>(null);
   const [members, setMembers] = useState<{ member_id: string; name: string }[]>([]);
@@ -72,7 +74,7 @@ export function TaskDiscussion({ taskId, projectId, revision }: { taskId: string
         <article key={item.comment_id} className="flex flex-col gap-2 rounded-lg border p-3">
           <p className="text-sm font-medium">{item.author_name}</p>
           <p className="whitespace-pre-wrap break-words text-sm">{display(item.content)}</p>
-          {item.author_id === memberId && <div className="flex gap-2">
+          {canWrite && item.author_id === memberId && <div className="flex gap-2">
             <Button variant="outline" size="sm" disabled={busy} onClick={() => { setEditing(item.comment_id); setContent(item.content); }}>Edit</Button>
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => {
               if (window.confirm("Delete this comment?")) void update(() => deleteComment(taskId, item.comment_id));
@@ -82,7 +84,7 @@ export function TaskDiscussion({ taskId, projectId, revision }: { taskId: string
       ))}
       {hasMore && <Button variant="outline" onClick={() => void loadMore()}>Earlier comments</Button>}
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-      <form onSubmit={submit} className="flex flex-col items-start gap-2">
+      {canWrite && <form onSubmit={submit} className="flex flex-col items-start gap-2">
         <Field>
           <FieldLabel htmlFor="comment-content">{editing ? "Edit comment" : "Add a comment"}</FieldLabel>
           <Textarea id="comment-content" value={content} onChange={(event) => setContent(event.target.value)} required maxLength={5000} />
@@ -97,7 +99,7 @@ export function TaskDiscussion({ taskId, projectId, revision }: { taskId: string
           <Button type="submit" disabled={busy || !content.trim()}>{editing ? "Save comment" : "Post comment"}</Button>
           {editing && <Button variant="ghost" onClick={() => { setEditing(undefined); setContent(""); }}>Cancel</Button>}
         </div>
-      </form>
+      </form>}
     </section>
   );
 }

@@ -9,13 +9,27 @@ import { PageHeading } from "@/components/page-heading";
 import { notifications, readNotification } from "@/features/collaboration/api";
 
 export const Route = createFileRoute("/__mainLayout/notifications")({
-  loader: notifications,
+  validateSearch: (search): { before?: string } => ({
+    before: typeof search.before === "string" && /^[a-f\d]{24}$/i.test(search.before) ? search.before : undefined,
+  }),
+  loaderDeps: ({ search: { before } }) => ({ before }),
+  loader: ({ deps: { before } }) => notifications(before),
   pendingComponent: () => <p role="status">Loading notifications…</p>,
+  errorComponent: NotificationsError,
   component: NotificationsPage,
 });
 
+function NotificationsError({ reset }: { reset: () => void }) {
+  const router = useRouter();
+  return <Alert variant="destructive">
+    <AlertDescription>Unable to load notifications.</AlertDescription>
+    <Button variant="outline" size="sm" onClick={() => void router.invalidate().then(reset)}>Try again</Button>
+  </Alert>;
+}
+
 function NotificationsPage() {
-  const items = Route.useLoaderData();
+  const { items, next } = Route.useLoaderData();
+  const { before } = Route.useSearch();
   const router = useRouter();
   const [pending, setPending] = useState<string>();
   const [error, setError] = useState("");
@@ -33,7 +47,7 @@ function NotificationsPage() {
   };
   return <section className="flex flex-col gap-4" aria-labelledby="notifications-title">
     <PageHeading id="notifications-title" title="Notifications" />
-    {!items.length && <NoData text="You’re all caught up." />}
+    {!items.length && <NoData text={before || next ? "No notifications on this page." : "You’re all caught up."} />}
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
     {items.map((item) => (
       <Card key={item.notification_id} className="flex-row flex-wrap items-center justify-between gap-3 p-4">
@@ -57,5 +71,9 @@ function NotificationsPage() {
         </Button>}
       </Card>
     ))}
+    {(before || next) && <nav aria-label="Notification history" className="flex flex-wrap gap-3">
+      {before && <Link className="vynzo-link" to="/notifications" search={{}}>Newest notifications</Link>}
+      {next && <Link className="vynzo-link" to="/notifications" search={{ before: next }}>Older notifications</Link>}
+    </nav>}
   </section>;
 }

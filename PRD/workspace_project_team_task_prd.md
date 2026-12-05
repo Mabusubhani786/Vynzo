@@ -724,6 +724,8 @@ when the following scenarios pass:
 
 ## 14. Open Questions and Decisions Required
 
+**Current release decision, December 5, 2026.** Signup grants immediate access. The email verification clauses in criteria 1 and 7 are outside this release. Invitees retain link acceptance and account activation or sign-in. See the [current role and invitation rules](../docs/SECURITY_PERMISSIONS.md#current-workspace-and-project-rules) for the implemented answers to OQ-01–OQ-10.
+
 These items remain unresolved and should be finalized with stakeholders:
 
   -----------------------------------------------------------------------

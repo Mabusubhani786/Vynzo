@@ -8,7 +8,7 @@ Vynzo is a collaborative project-management app for small teams to plan projects
 - **Projects** belong to one workspace and contain one primary board with ordered columns.
 - **Teams** are the accountable working units in a project. **Every project must have at least one Team, and every task must belong to a Team.**
 - **Tasks** move through workflow columns, can be assigned to an individual, support comments/activity, and sync in near real time for authorized users.
-- **Subtasks** (Release 2) are planned as one-level child tasks with required team ownership.
+- **Subtasks** are one-level child tasks with required team ownership.
 
 ## Core MVP Journey
 
@@ -20,10 +20,10 @@ Sign in -> workspace -> invite member -> create project + initial team -> open b
 |---|---|
 | Frontend | React 19, TypeScript, Vite 8, TanStack Router, Tailwind CSS 4, shadcn/Base UI, Lucide |
 | Backend | Node.js, TypeScript (ESM), Fastify 5, Mongoose 7, MongoDB |
-| Auth/Security (planned/active) | bcryptjs, JWT/session flow, Zod validation, centralized server-side authZ |
-| Realtime (planned) | Socket.IO with persisted-state-first confirmed events |
+| Auth/Security | bcryptjs, JWT/session flow, Zod validation, centralized server-side authorization |
+| Realtime | Socket.IO with events published after persistence |
 
-See [`TECH_STACK.md`](./TECH_STACK.md) and [`PRD/Vynzo_Technology_Stack.md`](./PRD/Vynzo_Technology_Stack.md) for details.
+See [`PRD/Vynzo_Technology_Stack.md`](./PRD/Vynzo_Technology_Stack.md) for the technology plan and [`tasks/todo.md`](./tasks/todo.md) for verified and pending work.
 
 ## Repository Structure
 
@@ -33,7 +33,7 @@ See [`TECH_STACK.md`](./TECH_STACK.md) and [`PRD/Vynzo_Technology_Stack.md`](./P
 ├── backend/                  # Fastify + Mongoose API
 ├── PRD/                      # Product requirements and technology stack
 ├── docs/                     # E2E flows, design, API, data model, plans
-├── TECH_STACK.md             # Current repo stack snapshot
+├── tasks/                    # Module backlog, delivery plan and acceptance evidence
 └── README.md
 ```
 
@@ -62,13 +62,15 @@ With both dev servers running (`http://localhost:5173` and `http://localhost:400
 ### 2. Install dependencies
 
 ```bash
-cd frontend && npm install
-cd ../backend && npm install
+npm --prefix frontend ci
+npm --prefix backend ci
 ```
 
 Vynzo uses Mongoose with a MongoDB replica set. Prisma 6 mirrors the runtime collections. From `backend/`, run `npm run prisma:setup` when setting up the project or changing the Prisma schema. It checks collection coverage, validates the schema, pushes additive schema changes to MongoDB, runs the runtime index setup, and generates the client.
 
 Set `MONGODB_URI` for the API and use the same target for Prisma if you set `DATABASE_URL` explicitly. Mongoose owns runtime indexes, including sparse, partial, and TTL options. See the [backend script guide](backend/scripts/README.md) for explicit database operations.
+
+Run the [member naming migration](docs/DATABASE.md#member-naming-migration) before starting the updated app or running schema setup against an existing pre-rename database.
 
 ### 3. Run development servers
 
@@ -122,7 +124,7 @@ Planning, design, and implementation docs grounded in `PRD/Vynzo_PRD.md` and `PR
 
 ### Scope Note
 
-P0 core journey first: sign in -> workspace -> invite -> project -> initial team -> board -> task (team required) -> assign/move -> realtime. **Every project must have at least one Team, and every task must belong to a Team.** One-level subtasks are Release 2. Deployment infrastructure remains on hold until explicitly approved.
+P0 core journey first: sign in -> workspace -> invite -> project -> initial team -> board -> task (team required) -> assign/move -> realtime. **Every project must have at least one Team, and every task must belong to a Team.** Signup grants immediate access. Deployment infrastructure remains on hold until explicitly approved. See the [delivery plan](tasks/plan.md) and [release checks](tasks/modules/quality-release.md#qa-03--close-staging-and-operational-evidence).
 ### Database schema and seed
 
 Run from `backend/`.

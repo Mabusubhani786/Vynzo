@@ -30,9 +30,11 @@ async function activeTask(taskId: string) {
   return task;
 }
 
-async function taskFor(actor: Actor, taskId: string) {
+async function taskFor(actor: Actor, taskId: string, write = false) {
   const task = await activeTask(taskId);
-  const project = await domainController.getProject(actor, task.project_id);
+  const project = write
+    ? await domainController.requireProjectWrite(task.project_id, actor.member_id)
+    : await domainController.getProject(actor, task.project_id);
   return { task, project };
 }
 
@@ -89,6 +91,8 @@ function commentMentions(content: string, actorId: string, commentId: string): N
     .map((memberId) => ({ memberId, title: "You were mentioned on a task", dedupeKey: `${commentId}:mention` }));
 }
 
+export const inboxPageSize = 100;
+
 export const collaboration = {
   async comments(actor: Actor, taskId: string, before?: string) {
     await taskFor(actor, taskId);
@@ -97,7 +101,7 @@ export const collaboration = {
   },
 
   async addComment(actor: Actor, taskId: string, content: string) {
-    const { task, project } = await taskFor(actor, taskId);
+    const { task, project } = await taskFor(actor, taskId, true);
     const commentId = randomUUID();
     const comment = await projectTransaction(async (session, record) => {
       const [created] = await TaskComment.create([{ comment_id: commentId, task_id: taskId, project_id: task.project_id,
@@ -114,7 +118,7 @@ export const collaboration = {
   },
 
   async changeComment(actor: Actor, taskId: string, commentId: string, content?: string) {
-    const { task, project } = await taskFor(actor, taskId);
+    const { task, project } = await taskFor(actor, taskId, true);
     const filter = { task_id: taskId, comment_id: commentId, author_id: actor.member_id };
     const result = await projectTransaction(async (session, record) => {
       const changed = content === undefined
@@ -145,8 +149,14 @@ export const collaboration = {
     }
   },
 
-  async notifications(actor: Actor) {
-    const rows = await MemberNotification.find({ member_id: actor.member_id }).sort({ _id: -1 }).limit(100).lean().exec();
+  async notifications(actor: Actor, before?: string) {
+    const candidates = await MemberNotification.find({
+      member_id: actor.member_id,
+      ...(before && { _id: { $lt: new mongoose.Types.ObjectId(before) } }),
+    }).sort({ _id: -1 }).limit(inboxPageSize + 1).lean().exec();
+    const rows = candidates.slice(0, inboxPageSize);
+    const next = candidates.length > inboxPageSize ? rows.at(-1)?._id.toHexString() : undefined;
+    if (!rows.length) return { notices: [], next };
     const taskNotices = rows.filter((row) => row.kind === "task" || row.kind == null);
     const invitationNotices = rows.filter((row) => row.kind === "workspace_invitation");
     const projects = [...new Set(taskNotices.flatMap((row) => row.project_id ? [row.project_id] : []))];
@@ -196,7 +206,7 @@ export const collaboration = {
         notices.push({ ...base, kind: "task" as const, project_id: row.project_id, task_id: row.task_id });
       }
     }
-    return notices;
+    return { notices, next };
   },
 
   async readNotification(actor: Actor, notificationId: string) {

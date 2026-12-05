@@ -38607,6 +38607,18 @@
         "tags": [
           "Collaboration"
         ],
+        "description": "Scans up to 100 of the caller's notices. Follow the next Link header even if access filtering leaves the page empty.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{24}$"
+            },
+            "in": "query",
+            "name": "before",
+            "required": false
+          }
+        ],
         "responses": {
           "200": {
             "description": "Default Response",

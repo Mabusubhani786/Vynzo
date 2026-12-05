@@ -21,7 +21,6 @@ const PAGES: Record<string, PageMeta> = {
   "/invitations/$token": { title: "Workspace invitation", tagline: "Review and accept your invitation." },
   "/sign-in": { title: "Sign in", tagline: "Welcome back." },
   "/sign-up": { title: "Signup", tagline: "Create your Vynzo account." },
-  "/validate": { title: "Validate", tagline: "Enter the 6-digit code sent to your email." },
 };
 
 const FALLBACK: PageMeta = {

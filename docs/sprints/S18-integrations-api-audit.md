@@ -7,11 +7,13 @@
 | Sprint | S18 |
 | Release | R4 — Extensibility |
 | Priority | P2 |
-| Status | `[ ]` |
+| Status | `[~]` |
 | Flows | F12 |
 | Features | F-28, F-29, F-30 |
 | Depends on | S17 |
 | Blocks | — |
+
+See the [acceptance index](../../tasks/acceptance-index.md#sprints-s00s18) for implementation evidence and the tasks that own the remaining checks.
 
 ## Goal
 

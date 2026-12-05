@@ -39,13 +39,15 @@
 | Teams · `teams.tsx` and current team settings dialog | Team list remains compact. Team detail separates Work and Members. Work uses project/team context, status/assignee grouping and a progress count. Managers see eligible management actions. Mobile rows surface title, status and due date first. | No teams, no matching work, unassigned individual, overdue, parent with unfinished subtasks, inaccessible project |
 
 - [x] Sketch desktop hierarchy as header → totals → due/recent work + activity. Stack these sections on mobile. Sketch team detail as team name → Work/Members → filters → results. Verify read-only variants with FE-06 and FE-07.
+- [ ] Extend the December 5 light-theme owner dashboard smoke check to dark theme, viewer access, longer status labels and multiple projects. Verify chart and text counts agree, keyboard access works where counts expand, and narrow layouts retain readable labels. Check Overview and Team Work read-only layouts in the same pass.
 
 ## UI-04 — Board and task detail
 
 - [x] Use the current project header and Board tab. Keep board picker, title search, status/team/priority/assignee/due filters and a text connection badge together. Put the primary New task action above the board for users who can write. Show a clear-filter action when no cards match.
 - [x] Design the board as labeled columns with visible counts, readable cards and clear drop indicators. Cards lead with title and place priority, team, assignee and due date below. Provide labels when BE-11 lands. Empty columns keep a visible add/drop affordance. On mobile, constrain scrolling to the board and keep movement available via the task sheet.
 - [x] Reuse the task Sheet for create and detail. Title and action menu lead. Status, team, assignee, priority and dates follow. Keep description, subtasks and checklist together, then attachments, comments and history. Display parent/child context and completion count. Confirm hierarchy deletion and return focus to a meaningful control after closure.
-- [ ] Specify loading, empty board, filtered empty, read-only viewer, pending move, conflict, offline/reconnect and archived/deleted state. Verify move menu and keyboard movement, retained focus after save or conflict, and mobile overflow under FE-08 and QA-01.
+- [x] Verify keyboard move focus after success and conflict in the core Chrome journey.
+- [ ] Finish the board state matrix for loading, empty, filtered, Viewer, pending, offline/reconnect and archived/deleted states. Verify mobile overflow and touch move controls under FE-08 and QA-01.
 
 ## UI-05 — Inbox, activity, members and settings
 

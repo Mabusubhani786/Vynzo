@@ -10,6 +10,69 @@ async function signUp(page: Page, name: string, email: string) {
   await expect(page).toHaveURL(/\/workspaces\/?$/);
 }
 
+test("the former verification URL opens sign-in or the signed-in dashboard", async ({ page }) => {
+  await page.goto("/validate");
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await signUp(page, "Immediate Access", `owner-${randomUUID()}@example.test`);
+  await page.goto("/validate");
+  await expect(page).toHaveURL(/\/home$/);
+});
+
+test("workspace navigation can retry an interrupted response", async ({ page }) => {
+  await signUp(page, "Workspace Recovery", `recovery-${randomUUID()}@example.test`);
+  const workspace = page.getByText("Workspace Recovery's Workspace", { exact: true });
+  await expect(workspace).toBeVisible();
+  await page.route(/\/api\/v1\/workspaces\/[^/?]+$/, (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: "{" }),
+  { times: 1 });
+  await workspace.click();
+  await expect(page.getByText("Unable to load this workspace.")).toBeVisible();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("heading", { name: "Workspace Recovery's Workspace" })).toBeVisible();
+});
+
+test("notification history survives an empty page and a retry at a narrow viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await signUp(page, "History Reader", `reader-${randomUUID()}@example.test`);
+
+  const before = "0123456789abcdef01234567";
+  let failOnce = true;
+  await page.route("**/api/v1/notifications*", async (route) => {
+    if (failOnce) {
+      failOnce = false;
+      await route.abort("failed");
+      return;
+    }
+    const older = new URL(route.request().url()).searchParams.get("before") === before;
+    await route.fulfill({
+      headers: {
+        "Access-Control-Allow-Origin": new URL(page.url()).origin,
+        "Access-Control-Allow-Credentials": "true",
+        "Access-Control-Expose-Headers": "Link",
+        ...(older ? {} : { Link: `</api/v1/notifications?before=${before}>; rel="next"` }),
+      },
+      json: { data: older ? [{
+        kind: "workspace_invitation", notification_id: "fixture", invitation_id: "fixture",
+        workspace_id: "workspace", read_at: null, created_date: new Date().toISOString(),
+        title: "You’re invited to the International Product Operations and Customer Research Workspace",
+      }] : [] },
+    });
+  });
+
+  await page.goto("/notifications");
+  await expect(page.getByText("Unable to load notifications.")).toBeVisible();
+  await page.getByRole("button", { name: "Try again" }).press("Enter");
+  await expect(page.getByText("No notifications on this page.")).toBeVisible();
+  await page.getByRole("link", { name: "Older notifications" }).press("Enter");
+  await expect(page).toHaveURL(new RegExp(`before=${before}`));
+  await expect(page.getByText(/International Product Operations/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Older notifications" })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.getByRole("link", { name: "Newest notifications" }).click();
+  await expect(page).toHaveURL(/\/notifications$/);
+});
+
 test("an existing account sees one invitation notice and can mark it read", async ({ page, browser }) => {
   const suffix = randomUUID();
   const email = `invitee-${suffix}@example.test`;
@@ -98,8 +161,55 @@ test("owner onboards, invites a member, and shares a live persisted project boar
     await page.getByLabel("Title", { exact: true }).fill("Prepare release");
     await page.getByRole("button", { name: "Create task" }).click();
     await expect(member.getByRole("button", { name: /Prepare release/ })).toBeVisible();
+    const taskCard = page.getByRole("button", { name: /Prepare release/ });
+    const inProgress = page.getByRole("region", { name: "In Progress" }).getByRole("button", { name: /Prepare release/ });
+    const toDo = page.getByRole("region", { name: "To Do" }).getByRole("button", { name: /Prepare release/ });
+    await page.route("**/api/v1/tasks/*/move", (route) => route.fulfill({
+      status: 409,
+      headers: {
+        "Access-Control-Allow-Origin": new URL(page.url()).origin,
+        "Access-Control-Allow-Credentials": "true",
+      },
+      json: { error: { code: "conflict", message: "Stale fixture revision" } },
+    }), { times: 1 });
+    await taskCard.press("ArrowRight");
+    await expect(page.getByRole("alert")).toContainText("The board changed elsewhere");
+    await expect(toDo).toBeFocused();
+    await taskCard.press("ArrowRight");
+    await expect(inProgress).toBeFocused();
+    await expect(member.getByRole("region", { name: "In Progress" }).getByRole("button", { name: /Prepare release/ })).toBeVisible();
     await page.reload();
-    await expect(page.getByRole("button", { name: /Prepare release/ })).toBeVisible();
+    await expect(inProgress).toBeVisible();
+    const search = page.getByRole("searchbox", { name: "Search project tasks" });
+    await search.fill("another task");
+    await expect(page.getByText("No tasks match these filters.")).toBeVisible();
+    await search.clear();
+    await page.getByRole("button", { name: /Prepare release/ }).click();
+    await member.getByRole("button", { name: /Prepare release/ }).click();
+    await page.getByLabel("Add a comment").fill("Ready for review");
+    await page.getByRole("button", { name: "Post comment" }).click();
+    await expect(member.getByText("Ready for review", { exact: true })).toBeVisible();
+
+    const projectId = new URL(page.url()).pathname.split("/").at(-1);
+    const [memberId, ownerToken] = await Promise.all([
+      member.evaluate(() => sessionStorage.getItem("member_id")),
+      page.evaluate(() => sessionStorage.getItem("access_token")),
+    ]);
+    const api = new URL(inviteResponse.url()).origin;
+    const headers = { authorization: `Bearer ${ownerToken}` };
+    const grant = await page.request.put(`${api}/api/v1/projects/${projectId}/members/${memberId}`, {
+      headers, data: { role: "VIEWER" },
+    });
+    expect(grant.ok()).toBe(true);
+    await expect(member.getByRole("button", { name: "Post comment" })).toHaveCount(0);
+    await expect(member.getByText("Ready for review", { exact: true })).toBeVisible();
+
+    const oldTaskUrl = member.url();
+    const removal = await page.request.delete(`${api}/api/v1${new URL(workspaceUrl).pathname}/members/${memberId}`, { headers });
+    expect(removal.ok()).toBe(true);
+    await expect(member.getByText("Ready for review", { exact: true })).toHaveCount(0);
+    await member.goto(oldTaskUrl);
+    await expect(member.getByRole("heading", { name: "Page unavailable" })).toBeVisible();
   } finally {
     await memberContext.close();
   }

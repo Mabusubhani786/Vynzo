@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { FastifyInstance } from "fastify";
 import identityController from "../controllers/identity.controller.ts";
+import { logger } from "../shared/utils/logger.ts";
 import { buildApp } from "./build_app.ts";
 
 let app: FastifyInstance;
@@ -9,6 +10,21 @@ beforeAll(async () => { app = await buildApp({ registerDocs: false }); });
 afterAll(async () => { await app.close(); });
 
 describe("public route policy", () => {
+  it("returns a server-generated request ID that matches the validation diagnostic", async () => {
+    const diagnostic = vi.spyOn(logger, "warn");
+    const response = await app.inject({
+      method: "POST", url: "/api/v1/auth/login",
+      headers: { "request-id": "client-supplied" }, payload: {},
+    });
+    const requestId = response.headers["x-request-id"];
+    expect(response.statusCode).toBe(422);
+    expect(requestId).toMatch(/^[a-f0-9-]{36}$/);
+    expect(diagnostic).toHaveBeenCalledWith(
+      expect.objectContaining({ reqId: requestId, statusCode: 422 }),
+      "Request rejected",
+    );
+  });
+
   it("only registers scoped resource routes", () => {
     expect(app.hasRoute({ method: "GET", url: "/api/v1/member-auth-token" })).toBe(false);
     expect(app.hasRoute({ method: "GET", url: "/api/v1/workspaces" })).toBe(true);

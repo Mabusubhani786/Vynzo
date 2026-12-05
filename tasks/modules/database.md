@@ -6,6 +6,8 @@
 
 ## Setup and rollout
 
+For a database created before the member rename, complete [DB-09](#db-09--rehearse-the-member-naming-migration) before Prisma setup, seeding, or starting the updated API and workers.
+
 1. Use Node 24 and point `MONGODB_URI` at a MongoDB replica set. If you set a separate `DATABASE_URL`, confirm both URLs name the same database. Run `npm run prisma:setup` from `backend/` to validate the schema, apply additive Prisma changes, initialize runtime indexes, and generate the client. Run `npm run db:seed` on a fresh development database, or pass `-- --roles-only` on shared databases. API startup also initializes the inbox, outbox, receipt, and recurrence models before worker startup.
 2. Deploy the API and worker together. Committed project events are published to the live channel and queued for webhook delivery. Workers lease the pending outbox records for two minutes. Finished records and delivery receipts expire after seven days. Receivers can deduplicate retries using the stable `X-Vynzo-Event` header.
 3. Read a representative legacy project board twice on staging. The first read repairs missing primary-board metadata. Check that task IDs, column IDs, positions, and secondary boards are preserved on subsequent reads.
@@ -15,6 +17,7 @@
 
 - [ ] Verify setup and legacy board handling on the intended staging replica set before rollout.
 - [ ] Inventory legacy session fields on the deployment target. Apply the cleanup if the inventory finds raw fields.
+- [ ] Complete DB-09 before updating an existing database.
 
 The current application needs one MongoDB replica set. Setup initializes the outbox and its indexes in the same database as the rest of the application. DB-01 through DB-04 have passed on disposable replicas.
 
@@ -109,3 +112,8 @@ The final local check ran Prisma 6.19.3 setup, role seeding, backend verificatio
 
 
 **PRD local evidence.** The 115-task scoped query examined and returned 115 records using the current indexes. A cross-team fixture excluded parent and archived-board counts, distinguished matching column names, and traversed 114 team rows in three cursor pages. A legacy task without labels read as an empty array. No staging workload measurements have been recorded.
+
+### DB-09 — Rehearse the member naming migration
+
+- [x] Preview, apply, preview again and reapply on generated pre-rename data in a disposable database. The tracked test checks account IDs, hashed credentials, sessions, membership and team references, saved views, pending notice recipients and outbox state. Reapply refuses to overwrite the migration target. [Database integration test](../../backend/src/controllers/database.integration.test.ts)
+- [ ] **Blocked.** The project has no staging target. Once available, follow the [member migration runbook](../../docs/DATABASE.md#member-naming-migration). Record the backup, write pause, migration and schema setup results, and coordinate the frontend/API/worker rollout with QA-03. Verify sign-in, session refresh, workspace access, and notifications before resuming traffic.

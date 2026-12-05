@@ -40,10 +40,13 @@ export interface BuildAppOptions {
 
 export const buildApp = async (options: BuildAppOptions = {}) => {
   const env = getEnv();
-  const app = Fastify({ genReqId: () => randomUUID() }).withTypeProvider<ZodTypeProvider>();
+  const app = Fastify({ genReqId: () => randomUUID(), requestIdHeader: false }).withTypeProvider<ZodTypeProvider>();
 
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
+  app.addHook("onRequest", async (request, reply) => {
+    reply.header("X-Request-Id", request.id);
+  });
   app.addHook("preSerialization", async (_request, _reply, payload) =>
     serializeDocumentIds(payload),
   );
@@ -53,6 +56,7 @@ export const buildApp = async (options: BuildAppOptions = {}) => {
     origin: env.FRONTEND_ORIGIN.split(",").map((origin) => origin.trim()),
     credentials: true,
     methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    exposedHeaders: ["Link", "X-Request-Id"],
   });
   await app.register(cookie);
   await app.register(rateLimit, { global: false, max: env.RATE_LIMIT_MAX, timeWindow: "1 minute" });
@@ -89,6 +93,14 @@ export const buildApp = async (options: BuildAppOptions = {}) => {
       { reqId: request.id, method: request.method, route: request.routeOptions.url },
       "request received",
     );
+  });
+  app.addHook("onResponse", async (request, reply) => {
+    if (reply.statusCode >= 400 && reply.statusCode < 500) {
+      logger.warn(
+        { reqId: request.id, statusCode: reply.statusCode, method: request.method, route: request.routeOptions.url },
+        "Request rejected",
+      );
+    }
   });
 
   installErrorHandler(app);

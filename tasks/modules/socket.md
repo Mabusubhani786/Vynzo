@@ -49,7 +49,7 @@
 - [x] Use the persisted event ID when publishing the corresponding live change after commit. Verify a rolled-back write never publishes success. Keep scoped REST refetch as the recovery path for missed socket events.
 - [x] Verify local delivery with the current topology of one Fastify API process, one in-memory Socket.IO adapter, and MongoDB-backed webhook dispatch.
 - [x] Rehearse routing through a loopback proxy. REST health and board reads passed, Engine.IO rejected an unapproved origin, and an authenticated client upgraded from polling to WebSocket. A task created through the proxy reached the project room with the same event ID stored in MongoDB.
-- [ ] Confirm the target API replica count and `API_BIND_ADDRESS`. Verify REST and Socket.IO polling through the deployed ingress. For multiple API instances, configure a shared adapter and polling affinity, then verify that a client on one instance receives a committed update from another.
+- [ ] **Blocked.** The project has no staging target. Confirm the target API replica count and `API_BIND_ADDRESS`. Through the deployed ingress, verify REST, Socket.IO polling and WebSocket upgrade, and confirm a committed change reaches an authorized client with the persisted event ID. For multiple API instances, verify the shared adapter and polling affinity, then demonstrate delivery across instances.
 
 **Acceptance and verification.** Live and durable consumers use the same stable event ID. Restart or a repeated live event leaves the client consistent with persisted state.
 
@@ -65,4 +65,4 @@ All four existing Playwright specs passed twice on a disposable MongoDB replica 
 - [ ] Cover duplicate/out-of-order events, a committed comment, membership removal while viewing a task and a stale rejected write. After reconnect, reconcile with REST and retain board/team filters. A removed client receives no further private events and old deep links produce safe unavailable feedback.
 - [ ] Validate through the staging ingress under SO-04. Run multi-instance cases only if that is the chosen deployment topology.
 
-**Local verification.** Independent Socket.IO clients confirmed private-room denial, live comment and task changes, silence after a stale write, immediate disconnect on workspace removal, and denial of a removed actor's old task URL and next join.
+**Local verification.** The tracked two-session Chrome journey covers live comment delivery, Viewer demotion, access removal and a denied old task link. Independent Socket.IO clients confirmed private-room denial, live comment and task changes, silence after a stale write, immediate disconnect on workspace removal, and denial of a removed actor's old task URL and next join.

@@ -7,11 +7,13 @@
 | Sprint | S13 |
 | Release | R2 — Team productivity |
 | Priority | P2 |
-| Status | `[ ]` |
+| Status | `[~]` |
 | Flows | F11 |
 | Features | F-23 |
 | Depends on | S12 |
 | Blocks | Release 3 |
+
+See the [acceptance index](../../tasks/acceptance-index.md#sprints-s00s18) for implementation evidence and the tasks that own the remaining checks.
 
 ## Goal
 

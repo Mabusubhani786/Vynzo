@@ -41,4 +41,5 @@ const notificationSchema = new mongoose.Schema({
 }, { ...collectionOptions, collection: "member_notification" });
 notificationSchema.index({ member_id: 1, event_id: 1 }, { unique: true });
 notificationSchema.index({ member_id: 1, created_date: -1 });
+notificationSchema.index({ member_id: 1, _id: -1 });
 export const MemberNotification = mongoose.model("MemberNotification", notificationSchema);

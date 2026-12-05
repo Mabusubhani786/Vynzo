@@ -4,7 +4,7 @@ Base: `/api/v1`. REST authoritative. JSON request/response. Auth via Bearer acce
 
 ## Conventions
 
-Every response uses the **one envelope** defined in `backend/src/shared/utils/response.ts`. Routes must not invent other shapes; the matching Zod schemas (`successSchema`, `errorSchema`) generate the OpenAPI contract, and `npm run openapi:check` fails if that contract drifts.
+JSON responses use the envelope defined in `backend/src/shared/utils/response.ts`. File and CSV downloads use their own content types. The matching Zod schemas generate the OpenAPI contract, and `npm run openapi:check` detects contract drift.
 
 ### Success — `{ data, message?, meta? }`
 
@@ -58,9 +58,10 @@ Standard codes: `bad_request`, `unauthorized`, `forbidden`, `not_found`, `confli
 | `fail(code, message, details?)` | `{ error: ... }` | All error paths (used by the global handler) |
 
 - IDs: opaque strings. Timestamps: ISO 8601.
-- Pagination: cursor-based for lists/activity/notifications (`?cursor=&limit=`); offset where page numbers are needed.
-- Mutations that can conflict accept `expectedVersion`.
-- **Team required:** project creation requires initial Team; task create/update requires `teamId`.
+- Activity and notifications accept an optional `before` cursor. Notifications retain the array response and provide an older-page URL in the HTTP `Link` header when more records may be available. Permission filtering can leave a page empty while that link is present.
+- The API returns a server-generated `X-Request-Id` header for log correlation. Browser clients can read both `X-Request-Id` and `Link` through CORS.
+- Versioned task mutations accept `expected_version`.
+- Project creation requires an initial team. Task and subtask creation require `team_id`. Task patches can change `team_id`.
 - Generated contract snapshot: [`docs/openapi/openapi.json`](./openapi/openapi.json).
 
 ## Auth
@@ -83,12 +84,15 @@ Standard codes: `bad_request`, `unauthorized`, `forbidden`, `not_found`, `confli
 | PATCH | `/workspaces/:workspaceId` | Update workspace |
 | GET | `/workspaces/:workspaceId/members` | List members |
 | GET | `/workspaces/:workspaceId/invitation-roles` | List active roles that workspace owners and admins can assign by invitation |
-| PATCH | `/workspaces/:workspaceId/members/:userId` | Change role |
-| DELETE | `/workspaces/:workspaceId/members/:userId` | Remove member |
+| PATCH | `/workspaces/:workspaceId/members/:memberId` | Change role |
+| DELETE | `/workspaces/:workspaceId/members/:memberId` | Remove member |
 | POST | `/workspaces/:workspaceId/invitations` | Create invitation |
+| GET | `/workspaces/:workspaceId/invitations` | List invitations |
 | GET | `/invitations/:token` | Validate invitation |
 | POST | `/invitations/:token/accept` | Accept invitation |
-| POST | `/invitations/:invitationId/revoke` | Revoke invitation |
+| POST | `/invitations/:token/activate` | Activate a pending account and join |
+| POST | `/workspaces/:workspaceId/invitations/:invitationId/resend` | Resend invitation |
+| POST | `/workspaces/:workspaceId/invitations/:invitationId/revoke` | Revoke invitation |
 
 ## Projects / Board / Columns / Tasks
 
@@ -96,7 +100,8 @@ Standard codes: `bad_request`, `unauthorized`, `forbidden`, `not_found`, `confli
 |---|---|---|
 | POST | `/workspaces/:workspaceId/projects` | Create project + initial Team + default board/columns |
 | GET | `/workspaces/:workspaceId/projects` | List projects |
-| GET | `/projects/:projectId` | Project detail/overview |
+| GET | `/projects/:projectId` | Project detail |
+| GET | `/projects/:projectId/overview` | Project counts, leaf completion, overdue and recent tasks, and activity preview |
 | GET | `/projects/:projectId/board` | Board snapshot (columns+tasks+teams) |
 | POST | `/projects/:projectId/teams` | Associate/create Team for project |
 | GET | `/projects/:projectId/teams` | List project teams |
@@ -104,23 +109,26 @@ Standard codes: `bad_request`, `unauthorized`, `forbidden`, `not_found`, `confli
 | PATCH | `/columns/:columnId` | Rename/update column |
 | PATCH | `/columns/:columnId/reorder` | Reorder column |
 | DELETE | `/columns/:columnId` | Delete column (requires task disposition) |
-| POST | `/projects/:projectId/tasks` | Create task (**teamId required**) |
+| POST | `/projects/:projectId/tasks` | Create task with required `team_id` |
 | GET | `/tasks/:taskId` | Task detail |
-| PATCH | `/tasks/:taskId` | Update task (**teamId required**, expectedVersion) |
-| PATCH | `/tasks/:taskId/move` | Move/reorder (columnId, position, expectedVersion) |
+| PATCH | `/tasks/:taskId` | Update task with `expected_version` |
+| PATCH | `/tasks/:taskId/move` | Move or reorder with `column_id`, `position`, and `expected_version` |
 | DELETE | `/tasks/:taskId` | Delete/archive task |
 
 ## P1 / Release 2
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET/POST | `/tasks/:taskId/comments` | List/create comments |
+| GET/POST | `/tasks/:taskId/comments` | List or create comments. Create requires project write access. |
 | GET | `/projects/:projectId/activity` | Activity feed |
-| GET | `/notifications` | My notifications |
+| GET | `/notifications?before=<id>` | My notifications, newest first. Follow `Link` for older records. |
 | PATCH | `/notifications/:notificationId/read` | Mark read |
-| POST/GET/PATCH | `/workspaces/:workspaceId/teams` | Team management |
-| POST/DELETE | `/teams/:teamId/members` | Team membership |
-| POST | `/tasks/:taskId/subtasks` | Create subtask (**teamId required**, Release 2) |
+| POST/GET | `/workspaces/:workspaceId/teams` | Create and list teams |
+| PATCH/DELETE | `/teams/:teamId` | Update or archive a team |
+| GET | `/workspaces/:workspaceId/teams/:teamId/work` | Scoped team work with cursor history |
+| POST | `/teams/:teamId/members` | Add a team member |
+| DELETE | `/teams/:teamId/members/:memberId` | Remove a team member |
+| POST | `/tasks/:taskId/subtasks` | Create subtask with required `team_id` |
 
 ## Realtime Events (Socket.IO)
 

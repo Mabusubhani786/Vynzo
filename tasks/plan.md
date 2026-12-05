@@ -4,9 +4,9 @@
 
 The [PRD coverage map](prd-coverage.md) compares the current working tree with the product requirements. It is the starting point for new implementation work. The E01–E12 checklist remains the record of previously defined journeys and release evidence.
 
-The [flow map](../docs/FLOW_SPRINT_IMPLEMENTATION_PLAN.md) and [E2E specification](../docs/E2E_FLOWS.md) define the product scope. Rechecked against `0b44063` on 2026-12-03. The React frontend and Fastify API cover the core board journey and expose collaboration, productivity, planning, and integration features. Mongoose runs the API. Prisma 6 maintains the MongoDB schema mirror.
+The [flow map](../docs/FLOW_SPRINT_IMPLEMENTATION_PLAN.md) and [E2E specification](../docs/E2E_FLOWS.md) define the product scope. The December 5 review of `9bd453d` confirmed that the React frontend and Fastify API cover the core board journey and expose collaboration, productivity, planning and integrations. Mongoose runs the API. Prisma 6 maintains the MongoDB schema mirror.
 
-E01–E11 and the local portion of E12 are complete. DB-01 through DB-04 and BE-01 through BE-08 are verified locally. The December 4 backend rehearsal passed 25 tests, OpenAPI and Prisma checks, and local proxy routing for REST and Socket.IO. The earlier browser verification remains recorded in the [to-do list](todo.md). E12 release sign-off remains open for [staging database checks](modules/database.md#deployment-checks-still-open) and [deployed ingress verification](modules/socket.md#so-04--keep-live-events-consistent-with-durable-delivery).
+E01–E11 and the local portion of E12 are complete. The latest December 5 run passed 28 backend tests and seven Chrome journeys against a disposable MongoDB replica set. E12 release sign-off is blocked until a staging target is available for ingress, migration, invitation email, webhooks, and representative workloads. See the [to-do list](todo.md) for the recorded local checks.
 
 ## Module guides
 
@@ -19,38 +19,20 @@ E01–E11 and the local portion of E12 are complete. DB-01 through DB-04 and BE-
 | [UI design](modules/ui-design.md) | Existing shadcn Base UI, Tailwind and Vynzo tokens | Page inventory, information hierarchy, responsive layouts, component patterns and states |
 | [Quality and release](modules/quality-release.md) | Playwright, Vitest, MongoDB replica set and staging ingress | Acceptance evidence, permissions, performance, demo setup and release gates |
 
-Keep E06–E12 in the [end-to-end checklist](todo.md). Check off implementation subtasks in their module guide, then check off the parent flow when its frontend, API, persistence, and realtime checks pass.
+Use the [module-wise pending checklist](todo.md#pending-work-by-module) to find open work and the [acceptance index](acceptance-index.md) to trace it to the PRDs, sprints, flows and release gates. Record results in the owning module, then update the parent checklist when its acceptance checks pass.
 
 ## PRD implementation status
 
-Project Overview, Team Work, task labels, workspace images, team descriptions, project-manager creation capability and durable task/comment notices now run in the local application. The updated [to-do list](todo.md) records verified implementation and remaining staging, accessibility, and roadmap checks.
-
-## PRD follow-up order
-
-| Slice | Primary tasks | Evidence needed to close |
-|---|---|---|
-| Access and release | BE-09, FE-05, SO-05, QA-01–QA-03 | Approved permission policy, protected routes, role-change checks and staging gate evidence |
-| Project and team progress | BE-10, DB-07, FE-06, FE-07, UI-03 | Scoped Overview and Team work, due-date boundaries, cross-team leaf counts and private-project exclusion |
-| Board and collaboration | BE-11, BE-12, DB-05, DB-06, FE-08, FE-09, UI-04, UI-05 | Legacy-safe labels, conflict/reconnect recovery, complete activity coverage and retry-safe notices |
-| Remaining metadata and roadmap | BE-13, BE-14, DB-08, FE-10, UI-06, QA-04 | Bounded reads, confirmed optional metadata scope and verified Release 2–4 capability inventory |
-
-Use UI-01 as the visual baseline for the changed pages, then UI-07 for full navigation and state coverage. The [PRD backlog](todo.md#prd-follow-up-backlog) tracks these work packages.
+The latest work adds cursor-based inbox history, request correlation, safe workspace fetch retry, read-only Viewer comments, and keyboard focus restoration after moves. Signup grants immediate access as approved for this release. The updated [to-do list](todo.md) records verified implementation and remaining staging, accessibility, and roadmap checks.
 
 ## Delivery order
 
-| Gate | Flow | Required evidence | Tasks |
+| Order | Work | Owning modules | Evidence needed to close |
 |---|---|---|---|
-| Browser baseline | Signup, invite, inbox, board, productivity, and extensions | Preserve the four passing browser journeys and the completed account and task lifecycle checks. | E01–E04 closed |
-| Core release | Sign in and resume → invite → project and team → task → move → realtime → revoke | Preserve the verified reconnect, token expiry, failed-write, role-change, and revocation behavior. | E05 closed |
-| Collaboration and productivity | Discuss work → receive notifications → find work → complete subtasks and checklist items | Verify scoped notifications and search, leaf-task progress, attachment access, signed-in navigation, and stable state on reload. | E06–E08 |
-| Planning and extensions | Plan sprints → schedule work → use custom boards, roles, and external integrations | Reconcile persisted planning and reporting. Verify custom roles, the API key lifecycle, import retry behavior, signed webhooks, recurring occurrences, and audit scope. | E09–E11 |
-| Final release | Run the whole suite on a clean test database, then rehearse with legacy fixtures | Capture passing build, lint, test, browser, and schema checks, plus evidence of a safe retry for legacy board repair. | E12 |
-
-1. Database first is complete. DB-01 added the typed inbox, DB-02 added the transactional outbox, DB-03 made recurrence generation and cancellation atomic, and DB-04 rehearsed legacy repairs and session cleanup.
-2. Backend implementation and local verification cover BE-01–BE-08 and the Socket.IO server. The API binds to one IP through `API_BIND_ADDRESS` so Engine.IO polling and REST share one listener. Browser recovery and project switching passed under SO-02.
-3. FE-01 through FE-04 are implemented. The recorded browser checks cover contextual activity, dashboard counts, cross-board and planning refresh, and workspace audit export.
-4. Confirm the target API replica count and bind address in SO-04. Verify the API and Socket.IO through the deployed ingress. For multiple API instances, add a shared adapter and polling affinity, then verify that a client on one instance receives a committed update from another.
-5. Rehearse legacy board repair and inventory legacy session fields on the staging replica set. Record the staging database and ingress results before closing E12.
+| 1 · Local implementation | Completed the clean backend install, route retry regression, synthetic member migration, signup and inbox changes, and sprint and README reconciliation. | QA-05–QA-06, FE-11, DB-09, BE-15, BE-16 | The module checklists record passing evidence and keep remaining policy and staging work open. |
+| 2 · Complete core acceptance | Exercise account and invitation states, permissions, Board/Overview/Team Work, search, inbox/activity and scoped realtime recovery. Use UI-01 as the viewport and theme baseline and apply the agreed account and inbox behavior. | FE-05, FE-08, FE-09, FE-12, BE-12, BE-15, BE-16, SO-05, UI-01–UI-05, UI-07, QA-01, QA-02 | Owner/member/viewer journeys, keyboard and responsive evidence, consistency checks for writes and notices, and denial of old links and live updates after revocation. |
+| 3 · Staging sign-off blocked | Confirm the database target and ingress topology when staging is available. Rehearse legacy data handling, verify delivery channels, and capture read-path and operational evidence. Start staging preparation in parallel once the target is available. | E12, DB-09, SO-04, BE-13, QA-03 | Staging migration and cleanup results, REST and Socket.IO delivery, SMTP and webhook receipts, read measurements and request correlation. Include cross-instance delivery if multiple API instances are deployed. |
+| 4 · Finish roadmap acceptance | Exercise the implemented productivity, planning and integration states using the existing roadmap inventory. | FE-10, UI-06, QA-04, QA-07 | Record loading, empty, denied, success and failure outcomes. Review each release gate and keep proposed roadmap scope pending a product decision. |
 
 ## Implementation decisions
 

@@ -60,6 +60,7 @@ Use the [UI design plan](ui-design.md) for layouts and states and the [coverage 
 
 - [ ] Audit `src/routes/__authLayout/`, `src/routes/invitations/$token.tsx`, the signed-in shell, workspace members/settings and account settings against UI-02/UI-05. Use the existing auth redirect and refresh paths. Keep form errors tied to fields and give missing, stale and denied requests a safe way back.
 - [x] Apply approved BE-09 capabilities consistently in page actions and navigation. Verify invite/resend/revoke, workspace switch, direct links and last-owner/current-user safeguards. Add workspace image controls only after BE-14 and DB-08 define the contract.
+- [x] Preserve immediate signup access. The [former verification route](../../frontend/src/routes/__authLayout/validate.tsx) redirects to sign-in or the signed-in dashboard, with both paths covered in Chrome.
 
 ### FE-06 — Build the project Overview
 
@@ -74,14 +75,24 @@ Use the [UI design plan](ui-design.md) for layouts and states and the [coverage 
 ### FE-08 — Complete task labels and board acceptance
 
 - [x] Wire BE-11 labels through the existing project task API types and task detail forms under `src/features/project/`. Render text labels on cards without crowding long titles. Preserve all other fields during a labels-only update.
-- [ ] Use UI-04 for loading, empty, viewer, conflict, and disconnected states. Verify label clear, edit permissions, selected board/filters through reload, and move/reorder using keyboard and the accessible move control.
+- [x] Restore keyboard focus after a successful cross-column move and after rollback on a conflict. Chrome covers both paths and confirms persistence on reload and live delivery.
+- [ ] Finish the UI-04 loading, empty, viewer, offline and touch matrix, including label clearing and restoring the selected board and filters.
 
 ### FE-09 — Complete collaboration states
 
 - [ ] Verify `src/routes/__mainLayout/notifications.tsx` and `src/features/collaboration/project-activity.tsx` against UI-05. Where BE-12 adds supported event types, reuse the existing notice and activity components and handle generic fallbacks.
 - [ ] Confirm independent mark-read state, safe unavailable links after access changes and readable activity for removed resources. Verify a new comment renders for a second authorized session.
+- [x] Wire inbox history to the BE-16 cursor. Chrome covers retry, an empty page with older history, a last page and returning to the newest page. The invitation journey covers individual mark-read.
 
 ### FE-10 — Verify roadmap surfaces and close UI gaps
 
 - [ ] Audit `src/features/productivity/` and `src/features/integrations/` with UI-06. Preserve current settings audit export and paginated history. For each landed roadmap feature, record loading, empty, permission-denied, and write success/failure evidence.
 - [ ] Record confirmed gaps in QA-04 before expanding scope. Verify planning selections survive live refresh, personal views remain private, recurring controls reflect lifecycle state, and import retry retains a single persisted task.
+
+### FE-11 — Investigate intermittent route fetch failures
+
+- [x] Fix the reproduced workspace failure when the response is interrupted during JSON parsing. Workspace and project loaders handle unavailable resources, and the workspace error offers retry. The tracked Chrome regression injects an interrupted response and recovers without a full page reload. Dev-server fetch errors still appeared during navigation in the passing suite.
+
+### FE-12 — Complete search and filter acceptance
+
+- [ ] Exercise the implemented project Board and Task List search/filter combinations across status, priority, assignee, team and due state. Include no results, clearing filters, archived or private work and viewer access. Confirm saved views remain personal and accessible in their project. Check that the dashboard and project counts agree on scoped fixtures and refresh as specified. Track broader search under the deferred roadmap.
