@@ -5,6 +5,9 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { PageHeading } from "@/components/page-heading";
+import { Separator } from "@/components/ui/separator";
+import { Spinner } from "@/components/ui/spinner";
 import { ApiError } from "@/lib/api.ts";
 import { useAuth } from "@/lib/auth.tsx";
 
@@ -136,7 +139,7 @@ export function AuthForm({ mode, returnTo }: { mode: "sign-in" | "sign-up"; retu
         aria-invalid={Boolean(fieldErrors[field])}
         aria-describedby={fieldErrors[field] ? `${field}-error` : undefined}
         placeholder={placeholder}
-
+        className="min-h-11 text-base"
       />
       <FieldError id={`${field}-error`}>{fieldErrors[field]}</FieldError>
     </Field>
@@ -144,7 +147,7 @@ export function AuthForm({ mode, returnTo }: { mode: "sign-in" | "sign-up"; retu
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="sr-only">{isSignUp ? "Create your account" : "Welcome back"}</h1>
+      <PageHeading title={isSignUp ? "Create your account" : "Sign in"} />
 
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
         {summaryItems.length > 0 ? (
@@ -184,22 +187,21 @@ export function AuthForm({ mode, returnTo }: { mode: "sign-in" | "sign-up"; retu
           {renderField("password", "password", "Password")}
         </FieldGroup>
 
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" size="lg" className="min-h-11" disabled={busy}>
+          {busy && <Spinner data-icon="inline-start" aria-hidden="true" />}
           {busy ? (isSignUp ? "Creating account..." : "Signing in...") : isSignUp ? "Sign up" : "Sign in"}
         </Button>
       </form>
 
-      <p className="text-center text-sm text-muted-foreground">
+      <Separator />
+      <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
         {isSignUp ? "Already have an account? " : "Don't have an account? "}
-        <Button
-          variant="link"
-          nativeButton={false}
-          size="sm"
-          className="h-auto p-0"
-          render={<Link to={isSignUp ? "/sign-in" : "/sign-up"} />}
+        <Link
+          to={isSignUp ? "/sign-in" : "/sign-up"}
+          className="vynzo-link inline-flex min-h-8 items-center font-medium"
         >
           {isSignUp ? "Sign in" : "Sign up"}
-        </Button>
+        </Link>
       </p>
     </div>
   );

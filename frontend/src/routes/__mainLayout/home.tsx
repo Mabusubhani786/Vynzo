@@ -1,5 +1,8 @@
+import { useState } from "react";
+import { PageToolbar } from "@/components/page-toolbar";
+import { matchesSearch } from "@/lib/utils";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
-import { Check, ChevronRight, Folder, Pencil, Plus } from "lucide-react";
+import { Check, ChevronRight, CircleAlert, CircleCheck, ClipboardList, Folder, Layers, Pencil, Plus } from "lucide-react";
 import { PageHeading } from "@/components/page-heading";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -23,7 +26,7 @@ const dateOnly = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZ
 function DashboardLoading() {
   return (
     <div className="vynzo-dashboard" role="status" aria-label="Loading work overview">
-      <PageHeading title="Work overview" />
+      <PageHeading title="Work overview" visuallyHidden />
       <Skeleton className="h-27 w-full" />
       <div className="vynzo-dashboard-grid"><Skeleton className="h-72" /><Skeleton className="h-72" /></div>
     </div>
@@ -34,7 +37,7 @@ function DashboardError() {
   const router = useRouter();
   return (
     <div className="vynzo-dashboard">
-      <PageHeading title="Work overview" />
+      <PageHeading title="Work overview" visuallyHidden />
       <Alert variant="destructive">
         <AlertTitle>Could not load the dashboard</AlertTitle>
         <AlertDescription>Try loading the work overview again.</AlertDescription>
@@ -46,24 +49,22 @@ function DashboardError() {
 
 function WorkOverview() {
   const data = Route.useLoaderData();
-  const workspaceCount = data.workspaces.length;
-  const projectCount = data.projects.length;
-  const scope = `${workspaceCount} ${workspaceCount === 1 ? "workspace" : "workspaces"} and ${projectCount} ${projectCount === 1 ? "project" : "projects"}`;
+  const [query, setQuery] = useState("");
 
   return (
     <div className="vynzo-dashboard">
-      <PageHeading title="Work overview" description={scope}
-        action={<Button variant="outline" size="lg" render={<Link to="/workspaces" />}>
-          <Folder data-icon="inline-start" aria-hidden="true" /> Workspaces
+      <PageToolbar title="Work overview" search={{ label: "Search task queue", value: query, onChange: setQuery }}
+        action={<Button variant="outline" nativeButton={false} render={<Link to="/workspaces" />} aria-label="Workspaces" title="Workspaces">
+          <Folder data-icon="inline-start" aria-hidden="true" /> <span className="hidden sm:inline">Workspaces</span>
         </Button>} />
       <MetricSummary data={data} />
       <div className="vynzo-dashboard-grid">
-        <BoardStatusChart buckets={data.statusBuckets} />
-        <ProjectProgressChart projects={data.projects} />
+        <TaskQueue data={data} query={query} />
+        <ActivityPanel data={data} />
       </div>
       <div className="vynzo-dashboard-grid">
-        <TaskQueue data={data} />
-        <ActivityPanel data={data} />
+        <BoardStatusChart buckets={data.statusBuckets} />
+        <ProjectProgressChart projects={data.projects} />
       </div>
     </div>
   );
@@ -73,21 +74,24 @@ function MetricSummary({ data }: { data: Dashboard }) {
   return (
     <dl aria-label="Work summary" className="vynzo-dashboard-metrics">
       {[
-        { label: "Total tasks", value: data.taskCount },
-        { label: "Completed", value: data.completedCount },
-        { label: "Overdue", value: data.overdueCount },
-        { label: "Projects", value: data.projects.length },
-      ].map(({ label, value }) => (
+        { label: "Total tasks", value: data.taskCount, icon: ClipboardList },
+        { label: "Completed", value: data.completedCount, icon: CircleCheck },
+        { label: "Overdue", value: data.overdueCount, icon: CircleAlert },
+        { label: "Projects", value: data.projects.length, icon: Layers },
+      ].map(({ label, value, icon: Icon }) => (
         <div key={label} className="vynzo-dashboard-metric">
-          <dt className="text-sm text-muted-foreground">{label}</dt>
-          <dd className="mt-1 text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">{value}</dd>
+          <Icon className="hidden size-5 shrink-0 text-muted-foreground sm:block xl:size-6" aria-hidden="true" />
+          <div className="min-w-0">
+            <dt className="text-sm text-muted-foreground">{label}</dt>
+            <dd className="mt-1 break-words text-[1.625rem] leading-none font-semibold tracking-tight tabular-nums">{value}</dd>
+          </div>
         </div>
       ))}
     </dl>
   );
 }
 
-function TaskQueue({ data }: { data: Dashboard }) {
+function TaskQueue({ data, query }: { data: Dashboard; query: string }) {
   const projects = new Map(data.projects.map((project) => [project.project_id, project]));
   const queues = [
     { key: "assigned", label: "Assigned to me", tasks: data.myTasks, empty: "You have no assigned tasks." },
@@ -107,14 +111,16 @@ function TaskQueue({ data }: { data: Dashboard }) {
               </TabsTrigger>
             ))}
           </TabsList>
-          {queues.map(({ key, tasks, empty }) => (
+          {queues.map(({ key, tasks, empty }) => {
+            const visible = tasks.filter((task) => matchesSearch(query, task.title, projects.get(task.project_id)?.name));
+            return (
             <TabsContent key={key} value={key} className="min-w-0 focus-visible:outline focus-visible:outline-ring">
               {key === "overdue" && <p className="mb-2 text-xs text-muted-foreground">
                 Incomplete tasks due before {dateOnly.format(new Date(`${data.dueDateCutoff}T00:00:00Z`))}.
               </p>}
-              {tasks.length ? (
+              {visible.length ? (
                 <ul className="divide-y divide-border">
-                  {tasks.map((task) => {
+                  {visible.map((task) => {
                     const project = projects.get(task.project_id);
                     if (!project) return null;
                     return (
@@ -130,9 +136,10 @@ function TaskQueue({ data }: { data: Dashboard }) {
                     );
                   })}
                 </ul>
-              ) : <Empty className="min-h-28"><EmptyHeader><EmptyDescription>{empty}</EmptyDescription></EmptyHeader></Empty>}
+              ) : <Empty className="min-h-28"><EmptyHeader><EmptyDescription>{tasks.length ? "No tasks match your search." : empty}</EmptyDescription></EmptyHeader></Empty>}
             </TabsContent>
-          ))}
+            );
+          })}
         </Tabs>
       </CardContent>
     </Card>

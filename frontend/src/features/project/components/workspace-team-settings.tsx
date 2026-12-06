@@ -1,3 +1,4 @@
+import { NoData } from "@/components/no-data"
 import { useId, useState } from "react"
 import type { FormEvent } from "react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -6,7 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { FormCombobox } from "@/components/form-combobox"
 import type { Team, TeamRole } from "../api.ts"
 import { ConfirmAction } from "./confirm-action.tsx"
 
@@ -81,7 +82,12 @@ export function WorkspaceTeamSettings({
             </Field>
             <Field>
               <FieldLabel htmlFor={id + "-description"}>Description</FieldLabel>
-              <Textarea id={id + "-description"} name="description" defaultValue={team?.description} maxLength={5000} />
+              <Textarea
+                id={id + "-description"}
+                name="description"
+                defaultValue={team?.description}
+                maxLength={5000}
+              />
             </Field>
             <Button type="submit" className="self-start" disabled={busy}>
               {team ? "Save team" : "Create team"}
@@ -117,9 +123,7 @@ export function WorkspaceTeamSettings({
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-muted-foreground">
-              No team members yet.
-            </p>
+            <NoData text="No team members yet." />
           )}
           {canEdit && memberNames.size ? (
             <form onSubmit={add} className="flex flex-col gap-3">
@@ -128,36 +132,31 @@ export function WorkspaceTeamSettings({
                   <FieldLabel htmlFor={id + "-member"}>
                     Workspace member
                   </FieldLabel>
-                  <NativeSelect
+                  <FormCombobox
                     id={id + "-member"}
                     name="member"
                     required
                     className="w-full"
-                  >
-                    <NativeSelectOption value="">
-                      Choose a member
-                    </NativeSelectOption>
-                    {Array.from(memberNames, ([memberId, name]) => (
-                      <NativeSelectOption value={memberId} key={memberId}>
-                        {name}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
+                    options={[
+                      { value: "", label: "Choose a member" },
+                      ...Array.from(memberNames, ([memberId, name]) => ({
+                        value: memberId,
+                        label: name,
+                      })),
+                    ]}
+                  />
                 </Field>
                 <Field>
                   <FieldLabel htmlFor={id + "-role"}>Role</FieldLabel>
-                  <NativeSelect
+                  <FormCombobox
                     id={id + "-role"}
                     name="role"
                     className="w-full"
-                  >
-                    <NativeSelectOption value="TEAM_MEMBER">
-                      Member
-                    </NativeSelectOption>
-                    <NativeSelectOption value="TEAM_LEAD">
-                      Team lead
-                    </NativeSelectOption>
-                  </NativeSelect>
+                    options={[
+                      { value: "TEAM_MEMBER", label: "Member" },
+                      { value: "TEAM_LEAD", label: "Team lead" },
+                    ]}
+                  />
                 </Field>
               </FieldGroup>
               <Button

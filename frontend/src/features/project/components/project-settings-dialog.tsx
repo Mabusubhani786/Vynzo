@@ -2,13 +2,7 @@ import { useState } from "react"
 import { Link } from "@tanstack/react-router"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { RecordDialog } from "@/components/record-dialog"
 import type { Member } from "@/features/workspace/api.ts"
 import {
   archiveBoard,
@@ -107,22 +101,42 @@ export function ProjectSettingsDialog({
     }
   }
 
+  const content = {
+    column: {
+      title: selectedColumn ? "Column settings" : "Add column",
+      description: "Change the board workflow.",
+    },
+    project: {
+      title: "Project settings",
+      description: "Manage this project’s information and visibility.",
+    },
+    board: {
+      title:
+        detail.type === "board" && detail.creating
+          ? "New board"
+          : "Board settings",
+      description:
+        detail.type === "board" && detail.creating
+          ? "Set up an additional board for this project."
+          : "Rename or archive this project board.",
+    },
+    teams: {
+      title: "Project teams",
+      description: "Teams provide ownership for the work on this board.",
+    },
+  }[detail.type]
+
   return (
-    <Dialog
+    <RecordDialog
       open
       onOpenChange={(open) => {
         if (!open) closeDetail()
       }}
+      {...content}
     >
-      <DialogContent className="max-h-[calc(100dvh-3rem)] overflow-auto">
+      <div className="flex flex-col gap-4">
         {detail?.type === "column" ? (
           <>
-            <DialogHeader>
-              <DialogTitle>
-                {selectedColumn ? "Column settings" : "Add column"}
-              </DialogTitle>
-              <DialogDescription>Change the board workflow.</DialogDescription>
-            </DialogHeader>
             <ColumnSettings
               key={detail.columnId ?? "new"}
               column={selectedColumn}
@@ -163,12 +177,6 @@ export function ProjectSettingsDialog({
           </>
         ) : detail?.type === "project" ? (
           <>
-            <DialogHeader>
-              <DialogTitle>Project settings</DialogTitle>
-              <DialogDescription>
-                Manage this project’s information and visibility.
-              </DialogDescription>
-            </DialogHeader>
             <ProjectForm
               project={project}
               onSave={(input) =>
@@ -201,16 +209,6 @@ export function ProjectSettingsDialog({
           </>
         ) : detail?.type === "board" ? (
           <>
-            <DialogHeader>
-              <DialogTitle>
-                {detail.creating ? "New board" : "Board settings"}
-              </DialogTitle>
-              <DialogDescription>
-                {detail.creating
-                  ? "Set up an additional board for this project."
-                  : "Rename or archive this project board."}
-              </DialogDescription>
-            </DialogHeader>
             <ProjectBoardSettings
               board={detail.creating ? undefined : activeBoard}
               onSave={async (name) => {
@@ -238,12 +236,6 @@ export function ProjectSettingsDialog({
           </>
         ) : detail?.type === "teams" ? (
           <>
-            <DialogHeader>
-              <DialogTitle>Project teams</DialogTitle>
-              <DialogDescription>
-                Teams provide ownership for the work on this board.
-              </DialogDescription>
-            </DialogHeader>
             {actionError ? (
               <Alert role="alert" variant="destructive">
                 <AlertDescription>{actionError}</AlertDescription>
@@ -286,7 +278,7 @@ export function ProjectSettingsDialog({
             </Button>
           </>
         ) : null}
-      </DialogContent>
-    </Dialog>
+      </div>
+    </RecordDialog>
   )
 }

@@ -1,10 +1,11 @@
+import { DateField } from "@/components/date-field"
 import { useId, useState } from "react"
 import type { FormEvent } from "react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { FormCombobox } from "@/components/form-combobox"
 import { Textarea } from "@/components/ui/textarea"
 import type { ProjectCreateInput, ProjectInput, Team } from "../api.ts"
 
@@ -94,21 +95,19 @@ export function ProjectForm(props: Props) {
             {teams.length ? (
               <>
                 <FieldLabel htmlFor={id + "-team"}>Initial team</FieldLabel>
-                <NativeSelect
+                <FormCombobox
                   id={id + "-team"}
                   value={initialTeam}
-                  onChange={(event) => setInitialTeam(event.target.value)}
+                  onValueChange={(nextValue) => setInitialTeam(nextValue)}
                   className="w-full"
-                >
-                  <NativeSelectOption value="">
-                    Create a team
-                  </NativeSelectOption>
-                  {teams.map((team) => (
-                    <NativeSelectOption key={team.team_id} value={team.team_id}>
-                      {team.name}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
+                  options={[
+                    { value: "", label: "Create a team" },
+                    ...teams.map((team) => ({
+                      value: team.team_id,
+                      label: team.name,
+                    })),
+                  ]}
+                />
               </>
             ) : null}
             {initialTeam ? null : (
@@ -128,22 +127,21 @@ export function ProjectForm(props: Props) {
         ) : null}
         <Field>
           <FieldLabel htmlFor={id + "-visibility"}>Visibility</FieldLabel>
-          <NativeSelect
+          <FormCombobox
             id={id + "-visibility"}
             name="visibility"
             defaultValue={project?.visibility ?? "workspace"}
             className="w-full"
-          >
-            <NativeSelectOption value="workspace">
-              Workspace members
-            </NativeSelectOption>
-            <NativeSelectOption value="private">Private</NativeSelectOption>
-          </NativeSelect>
+            options={[
+              { value: "workspace", label: "Workspace members" },
+              { value: "private", label: "Private" },
+            ]}
+          />
         </Field>
         <FieldGroup className="grid gap-4 sm:grid-cols-2">
           <Field>
             <FieldLabel htmlFor={id + "-start"}>Start date</FieldLabel>
-            <Input
+            <DateField
               id={id + "-start"}
               type="date"
               name="start"
@@ -153,7 +151,7 @@ export function ProjectForm(props: Props) {
           </Field>
           <Field>
             <FieldLabel htmlFor={id + "-target"}>Target date</FieldLabel>
-            <Input
+            <DateField
               id={id + "-target"}
               type="date"
               name="target"

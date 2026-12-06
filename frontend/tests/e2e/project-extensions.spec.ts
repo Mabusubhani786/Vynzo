@@ -1,3 +1,4 @@
+import { chooseOption } from "./choose-option";
 import { randomUUID } from "node:crypto"
 import { expect, test } from "@playwright/test"
 
@@ -29,7 +30,7 @@ test("a manager configures boards, roles, and project integrations", async ({
   await page.getByLabel("Board name").fill("Release QA")
   await page.getByRole("button", { name: "Save board" }).click()
   await expect(
-    page.getByLabel("Project board", { exact: true }).locator("option:checked")
+    page.getByLabel("Project board", { exact: true })
   ).toHaveText("Release QA")
 
   await page.getByRole("button", { name: "New task" }).click()
@@ -39,9 +40,7 @@ test("a manager configures boards, roles, and project integrations", async ({
   await page.getByRole("button", { name: "Create task" }).click()
   await page.getByRole("button", { name: /Verify release checklist/ }).click()
   const taskSheet = page.getByRole("dialog", { name: "Task details" })
-  await taskSheet
-    .getByLabel("Destination column")
-    .selectOption({ label: "Review" })
+  await chooseOption(page, taskSheet.getByLabel("Destination column"), "Review")
   let releaseMove = () => {}
   const moveResponseGate = new Promise<void>((resolve) => {
     releaseMove = resolve
@@ -79,11 +78,12 @@ test("a manager configures boards, roles, and project integrations", async ({
   await settings.getByRole("checkbox", { name: "Manage board columns" }).check()
   await settings.getByRole("button", { name: "Save role" }).click()
   await expect(
-    settings.getByLabel("Role to edit").locator("option:checked")
+    settings.getByLabel("Role to edit")
   ).toHaveText("Workflow editor")
   await settings.getByRole("button", { name: "Close" }).click()
 
   await page.getByRole("tab", { name: "Integrations" }).click()
+  await page.getByRole("button", { name: "New API key" }).click()
   await page.getByLabel("Key name").fill("QA reader")
   await page.getByRole("button", { name: "Create key" }).click()
   await expect(

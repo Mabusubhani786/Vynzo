@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { FormCombobox } from "@/components/form-combobox"
 import {
   deleteProjectRole,
   projectPermissions,
@@ -42,19 +42,16 @@ export function ProjectRoleSettings({
       </h3>
       <Field>
         <FieldLabel htmlFor={id + "-role"}>Role to edit</FieldLabel>
-        <NativeSelect
+        <FormCombobox
           id={id + "-role"}
           value={selectedId}
-          onChange={(event) => setSelectedId(event.target.value)}
+          onValueChange={(nextValue) => setSelectedId(nextValue)}
           className="w-full"
-        >
-          <NativeSelectOption value="">Create a role</NativeSelectOption>
-          {roles.map((item) => (
-            <NativeSelectOption key={item.role_id} value={item.role_id}>
-              {item.name}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+          options={[
+            { value: "", label: "Create a role" },
+            ...roles.map((item) => ({ value: item.role_id, label: item.name })),
+          ]}
+        />
       </Field>
       <RoleForm
         key={role?.role_id ?? "new"}

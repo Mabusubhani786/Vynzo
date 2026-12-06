@@ -1,10 +1,13 @@
+import { DateField } from "@/components/date-field"
+import { RecordDialog } from "@/components/record-dialog"
+import { NoData } from "@/components/no-data"
 import { useEffect, useId, useState } from "react"
 import type { FormEvent, ReactNode } from "react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { FormCombobox } from "@/components/form-combobox"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ConfirmAction } from "@/features/project/components/confirm-action.tsx"
 import { getBoard } from "@/features/project/api.ts"
@@ -40,6 +43,7 @@ export function ProjectIntegrations({
   teams,
   canAudit,
   onChange,
+  revision = 0,
 }: {
   projectId: string
   workspaceId: string
@@ -48,6 +52,7 @@ export function ProjectIntegrations({
   teams: Team[]
   canAudit: boolean
   onChange(): Promise<unknown>
+  revision?: number
 }) {
   const id = useId()
   const [data, setData] = useState<Integrations | null>(null)
@@ -60,6 +65,9 @@ export function ProjectIntegrations({
     null
   )
   const [retry, setRetry] = useState(0)
+  const [creating, setCreating] = useState<
+    "key" | "webhook" | "recurrence" | null
+  >(null)
   useEffect(() => {
     let active = true
     const board = isPrimaryBoard ? Promise.resolve(null) : getBoard(projectId)
@@ -82,7 +90,7 @@ export function ProjectIntegrations({
     return () => {
       active = false
     }
-  }, [isPrimaryBoard, projectId, retry])
+  }, [isPrimaryBoard, projectId, retry, revision])
 
   const run = async (operation: () => Promise<unknown>, success: string) => {
     setPending(true)
@@ -112,6 +120,7 @@ export function ProjectIntegrations({
     const values = new FormData(form)
     void run(async () => {
       await operation(values)
+      setCreating(null)
       form.reset()
       setData(await getIntegrations(projectId))
     }, message)
@@ -200,35 +209,65 @@ export function ProjectIntegrations({
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-muted-foreground">
-                No active API keys.
-              </p>
+              <NoData text="No active API keys." />
             )}
-            <form
-              autoComplete="off"
-              onSubmit={(event) =>
-                formAction(
-                  event,
-                  async (form) => {
-                    const key = await createApiKey(
-                      projectId,
-                      fieldValue(form, "name")
-                    )
-                    setSecret({ label: "API key", value: key.token })
-                  },
-                  "API key created."
-                )
+            <RecordDialog
+              open={creating === "key"}
+              onOpenChange={(open) => {
+                if (open) setError("")
+                setCreating(open ? "key" : null)
+              }}
+              title="New API key"
+              description="Name the key before generating it."
+              trigger={
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="self-start"
+                  disabled={pending}
+                >
+                  New API key
+                </Button>
               }
-              className="flex flex-wrap items-end gap-2"
             >
-              <Field className="min-w-44 flex-1">
-                <FieldLabel htmlFor={id + "-key"}>Key name</FieldLabel>
-                <Input id={id + "-key"} name="name" required maxLength={100} />
-              </Field>
-              <Button type="submit" variant="outline" disabled={pending}>
-                Create key
-              </Button>
-            </form>
+              {error && (
+                <Alert role="alert" variant="destructive">
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              )}
+              <form
+                autoComplete="off"
+                onSubmit={(event) =>
+                  formAction(
+                    event,
+                    async (form) => {
+                      const key = await createApiKey(
+                        projectId,
+                        fieldValue(form, "name")
+                      )
+                      setSecret({ label: "API key", value: key.token })
+                    },
+                    "API key created."
+                  )
+                }
+                className="flex flex-col gap-3"
+              >
+                <FieldGroup>
+                  <Field>
+                    <FieldLabel htmlFor={id + "-key"}>Key name</FieldLabel>
+                    <Input
+                      id={id + "-key"}
+                      name="name"
+                      required
+                      maxLength={100}
+                    />
+                  </Field>
+                </FieldGroup>
+                <Button type="submit" className="self-start" disabled={pending}>
+                  Create key
+                </Button>
+              </form>
+            </RecordDialog>
           </IntegrationSection>
           <IntegrationSection title="Webhooks">
             {data.hooks.length ? (
@@ -247,48 +286,77 @@ export function ProjectIntegrations({
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-muted-foreground">
-                No webhooks configured.
-              </p>
+              <NoData text="No webhooks configured." />
             )}
             {data.webhookOrigins.length ? (
-              <form
-                autoComplete="off"
-                onSubmit={(event) =>
-                  formAction(
-                    event,
-                    async (form) => {
-                      const hook = await createWebhook(
-                        projectId,
-                        fieldValue(form, "url")
-                      )
-                      setSecret({
-                        label: "Webhook signing secret",
-                        value: hook.secret,
-                      })
-                    },
-                    "Webhook registered."
-                  )
+              <RecordDialog
+                open={creating === "webhook"}
+                onOpenChange={(open) => {
+                  if (open) setError("")
+                  setCreating(open ? "webhook" : null)
+                }}
+                title="New webhook"
+                description="Enter an HTTPS endpoint on an approved origin."
+                trigger={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="self-start"
+                    disabled={pending}
+                  >
+                    New webhook
+                  </Button>
                 }
-                className="flex flex-wrap items-end gap-2"
               >
-                <Field className="min-w-44 flex-1">
-                  <FieldLabel htmlFor={id + "-webhook"}>
-                    HTTPS endpoint
-                  </FieldLabel>
-                  <Input
-                    id={id + "-webhook"}
-                    name="url"
-                    type="url"
-                    required
-                    maxLength={2048}
-                    placeholder="https://example.com/events"
-                  />
-                </Field>
-                <Button type="submit" variant="outline" disabled={pending}>
-                  Add webhook
-                </Button>
-              </form>
+                {error && (
+                  <Alert role="alert" variant="destructive">
+                    <AlertDescription>{error}</AlertDescription>
+                  </Alert>
+                )}
+                <form
+                  autoComplete="off"
+                  onSubmit={(event) =>
+                    formAction(
+                      event,
+                      async (form) => {
+                        const hook = await createWebhook(
+                          projectId,
+                          fieldValue(form, "url")
+                        )
+                        setSecret({
+                          label: "Webhook signing secret",
+                          value: hook.secret,
+                        })
+                      },
+                      "Webhook registered."
+                    )
+                  }
+                  className="flex flex-col gap-3"
+                >
+                  <FieldGroup>
+                    <Field>
+                      <FieldLabel htmlFor={id + "-webhook"}>
+                        HTTPS endpoint
+                      </FieldLabel>
+                      <Input
+                        id={id + "-webhook"}
+                        name="url"
+                        type="url"
+                        required
+                        maxLength={2048}
+                        placeholder="https://example.com/events"
+                      />
+                    </Field>
+                  </FieldGroup>
+                  <Button
+                    type="submit"
+                    className="self-start"
+                    disabled={pending}
+                  >
+                    Add webhook
+                  </Button>
+                </form>
+              </RecordDialog>
             ) : (
               <p className="text-sm text-muted-foreground">
                 Webhook creation requires an approved endpoint origin.
@@ -307,9 +375,11 @@ export function ProjectIntegrations({
                   <IntegrationRow
                     key={item.recurrence_id}
                     label={item.title}
-                    description={item.halted_at
-                      ? `Halted · ${item.halt_reason || "The schedule is no longer eligible."}`
-                      : `Every ${item.interval_days} ${item.interval_days === 1 ? "day" : "days"} · Next: ${dateTime.format(new Date(item.next_run_at))}`}
+                    description={
+                      item.halted_at
+                        ? `Halted · ${item.halt_reason || "The schedule is no longer eligible."}`
+                        : `Every ${item.interval_days} ${item.interval_days === 1 ? "day" : "days"} · Next: ${dateTime.format(new Date(item.next_run_at))}`
+                    }
                   >
                     <ConfirmAction
                       label="Stop recurrence"
@@ -323,114 +393,133 @@ export function ProjectIntegrations({
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-muted-foreground">
-                No recurring tasks scheduled.
-              </p>
+              <NoData text="No recurring tasks scheduled." />
             )}
-            <form
-              autoComplete="off"
-              onSubmit={(event) =>
-                formAction(
-                  event,
-                  async (form) => {
-                    await createRecurrence(projectId, {
-                      title: fieldValue(form, "title"),
-                      team_id: fieldValue(form, "team_id"),
-                      column_id: fieldValue(form, "column_id"),
-                      interval_days: Number(form.get("interval")),
-                      next_run_at: new Date(
-                        fieldValue(form, "next_run")
-                      ).toISOString(),
-                    })
-                  },
-                  "Recurring task scheduled."
-                )
+            <RecordDialog
+              open={creating === "recurrence"}
+              onOpenChange={(open) => {
+                if (open) setError("")
+                setCreating(open ? "recurrence" : null)
+              }}
+              title="New recurring task"
+              description="Choose a team, a column, and a schedule."
+              trigger={
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="self-start"
+                  disabled={pending}
+                >
+                  New recurring task
+                </Button>
               }
-              className="flex flex-col gap-3"
             >
-              <FieldGroup className="grid gap-3 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel htmlFor={id + "-title"}>Task title</FieldLabel>
-                  <Input
-                    id={id + "-title"}
-                    name="title"
-                    required
-                    maxLength={200}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor={id + "-column"}>
-                    Primary board column
-                  </FieldLabel>
-                  <NativeSelect
-                    id={id + "-column"}
-                    name="column_id"
-                    required
-                    className="w-full"
-                  >
-                    {recurrenceColumns.map((column) => (
-                      <NativeSelectOption
-                        key={column.column_id}
-                        value={column.column_id}
-                      >
-                        {column.name}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor={id + "-team"}>Team</FieldLabel>
-                  <NativeSelect
-                    id={id + "-team"}
-                    name="team_id"
-                    required
-                    className="w-full"
-                  >
-                    {teams.map((team) => (
-                      <NativeSelectOption
-                        key={team.team_id}
-                        value={team.team_id}
-                      >
-                        {team.name}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor={id + "-interval"}>
-                    Repeat every (days)
-                  </FieldLabel>
-                  <Input
-                    id={id + "-interval"}
-                    name="interval"
-                    type="number"
-                    min={1}
-                    max={365}
-                    defaultValue={7}
-                    required
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor={id + "-run"}>
-                    First occurrence
-                  </FieldLabel>
-                  <Input
-                    id={id + "-run"}
-                    name="next_run"
-                    type="datetime-local"
-                    required
-                  />
-                </Field>
-              </FieldGroup>
-              <Button
-                type="submit"
-                variant="outline"
-                className="self-start"
-                disabled={pending || !teams.length || !recurrenceColumns.length}
+              {error && (
+                <Alert role="alert" variant="destructive">
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              )}
+              <form
+                autoComplete="off"
+                onSubmit={(event) =>
+                  formAction(
+                    event,
+                    async (form) => {
+                      await createRecurrence(projectId, {
+                        title: fieldValue(form, "title"),
+                        team_id: fieldValue(form, "team_id"),
+                        column_id: fieldValue(form, "column_id"),
+                        interval_days: Number(form.get("interval")),
+                        next_run_at: new Date(
+                          fieldValue(form, "next_run")
+                        ).toISOString(),
+                      })
+                    },
+                    "Recurring task scheduled."
+                  )
+                }
+                className="flex flex-col gap-3"
               >
-                Schedule task
-              </Button>
-            </form>
+                <FieldGroup className="grid gap-3 sm:grid-cols-2">
+                  <Field>
+                    <FieldLabel htmlFor={id + "-title"}>Task title</FieldLabel>
+                    <Input
+                      id={id + "-title"}
+                      name="title"
+                      required
+                      maxLength={200}
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor={id + "-column"}>
+                      Primary board column
+                    </FieldLabel>
+                    <FormCombobox
+                      id={id + "-column"}
+                      name="column_id"
+                      required
+                      className="w-full"
+                      options={[
+                        ...recurrenceColumns.map((column) => ({
+                          value: column.column_id,
+                          label: column.name,
+                        })),
+                      ]}
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor={id + "-team"}>Team</FieldLabel>
+                    <FormCombobox
+                      id={id + "-team"}
+                      name="team_id"
+                      required
+                      className="w-full"
+                      options={[
+                        ...teams.map((team) => ({
+                          value: team.team_id,
+                          label: team.name,
+                        })),
+                      ]}
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor={id + "-interval"}>
+                      Repeat every (days)
+                    </FieldLabel>
+                    <Input
+                      id={id + "-interval"}
+                      name="interval"
+                      type="number"
+                      min={1}
+                      max={365}
+                      defaultValue={7}
+                      required
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor={id + "-run"}>
+                      First occurrence
+                    </FieldLabel>
+                    <DateField
+                      id={id + "-run"}
+                      name="next_run"
+                      type="datetime-local"
+                      required
+                    />
+                  </Field>
+                </FieldGroup>
+                <Button
+                  type="submit"
+                  variant="outline"
+                  className="self-start"
+                  disabled={
+                    pending || !teams.length || !recurrenceColumns.length
+                  }
+                >
+                  Schedule task
+                </Button>
+              </form>
+            </RecordDialog>
           </IntegrationSection>
         </>
       ) : null}
@@ -511,9 +600,9 @@ export function ProjectIntegrations({
           </Button>
         </form>
         <p id={id + "-import-hint"} className="text-sm text-muted-foreground">
-          Import up to 100 tasks from the JSON file’s top-level tasks list.
-          Each task needs a title, an active team ID, and a column ID from
-          this project’s primary board.
+          Import up to 100 tasks from the JSON file’s top-level tasks list. Each
+          task needs a title, an active team ID, and a column ID from this
+          project’s primary board.
         </p>
       </IntegrationSection>
     </div>

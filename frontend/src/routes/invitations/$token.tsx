@@ -3,7 +3,9 @@ import type { FormEvent } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { AuthShell } from "@/components/auth-shell";
+import { PageHeading } from "@/components/page-heading";
+import { Separator } from "@/components/ui/separator";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "@/lib/api.ts";
@@ -128,9 +130,9 @@ function InvitationPage({ token }: { token: string }) {
   const canAcceptWithExistingAccount = Boolean(session && preview && session.email === preview.email);
 
   return (
-    <div className="flex min-h-svh items-center justify-center bg-background p-4 sm:p-6">
-      <Card className="w-full max-w-md p-6">
-        <h1 className="sr-only">Workspace invitation</h1>
+    <AuthShell wide>
+      <section aria-labelledby="invitation-title" className="flex flex-col gap-5">
+        <PageHeading id="invitation-title" title="Workspace invitation" />
         {validating && !preview && !error ? (
           <p role="status" className="text-sm text-muted-foreground">Checking invitation…</p>
         ) : null}
@@ -154,35 +156,36 @@ function InvitationPage({ token }: { token: string }) {
               }}>Sign in with the invited account</Button>
             ) : (
               <form onSubmit={activate} className="flex flex-col gap-4">
+                <Separator />
                 <Link className="text-sm underline" to="/sign-in" search={{ returnTo }}>
                   Sign in to an existing account
                 </Link>
-                <FieldGroup>
+                <FieldGroup className="sm:grid sm:grid-cols-2">
                   <Field>
                     <FieldLabel htmlFor="invite-first-name">First name</FieldLabel>
-                    <Input id="invite-first-name" required maxLength={100} value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+                    <Input id="invite-first-name" className="min-h-11" autoComplete="given-name" required maxLength={100} value={firstName} onChange={(e) => setFirstName(e.target.value)} />
                   </Field>
                   <Field>
                     <FieldLabel htmlFor="invite-last-name">Last name</FieldLabel>
-                    <Input id="invite-last-name" required maxLength={100} value={lastName} onChange={(e) => setLastName(e.target.value)} />
+                    <Input id="invite-last-name" className="min-h-11" autoComplete="family-name" required maxLength={100} value={lastName} onChange={(e) => setLastName(e.target.value)} />
                   </Field>
-                  <Field>
+                  <Field className="sm:col-span-2">
                     <FieldLabel htmlFor="invite-email">Email</FieldLabel>
                     <Input id="invite-email" value={preview.email} readOnly aria-readonly />
                   </Field>
                   <Field data-invalid={Boolean(passwordError)}>
                     <FieldLabel htmlFor="invite-temp-password">Temporary password</FieldLabel>
-                    <Input id="invite-temp-password" required type="password" value={temporaryPassword}
+                    <Input id="invite-temp-password" className="min-h-11" autoComplete="current-password" required type="password" value={temporaryPassword}
                       aria-invalid={Boolean(passwordError)} aria-describedby={passwordError ? "invite-temp-password-error" : undefined}
                       onChange={(e) => { setTemporaryPassword(e.target.value); setPasswordError(null); }} />
                     {passwordError && <FieldError id="invite-temp-password-error" role="alert">{passwordError}</FieldError>}
                   </Field>
                   <Field>
                     <FieldLabel htmlFor="invite-new-password">New password</FieldLabel>
-                    <Input id="invite-new-password" required minLength={8} maxLength={128} type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+                    <Input id="invite-new-password" className="min-h-11" autoComplete="new-password" required minLength={8} maxLength={128} type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
                   </Field>
                 </FieldGroup>
-                <Button type="submit" disabled={busy}>
+                <Button type="submit" className="min-h-11" disabled={busy}>
                   {busy ? "Activating..." : "Activate and join"}
                 </Button>
               </form>
@@ -204,7 +207,7 @@ function InvitationPage({ token }: { token: string }) {
             </Link>
           </div>
         )}
-      </Card>
-    </div>
+      </section>
+    </AuthShell>
   );
 }

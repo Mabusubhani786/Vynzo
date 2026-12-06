@@ -1,8 +1,9 @@
+import { PageToolbar } from "@/components/page-toolbar";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { workspaceRouteApi } from "./route.tsx";
 import { Card } from "@/components/ui/card";
-import { Field, FieldGroup, FieldTitle } from "@/components/ui/field";
+import { Field, FieldGroup, FieldLabel, FieldTitle } from "@/components/ui/field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,30 +26,33 @@ export const Route = createFileRoute("/__mainLayout/workspaces/$workspaceId/sett
 function WorkspaceSettingsPage() {
   const workspace = workspaceRouteApi.useLoaderData();
   const { canEdit, image } = Route.useLoaderData();
-  if (canEdit) return <EditWorkspace key={workspace.workspace_id} workspace={workspace} image={image} />;
   return (
-    <Card className="flex flex-col gap-3 p-4 sm:p-5">
-      <h2 className="font-semibold tracking-tight">Workspace settings</h2>
-      <WorkspaceImage workspaceId={workspace.workspace_id} image={image} editable={false} onSaved={async () => {}} />
-      <FieldGroup>
-        <Field>
-          <FieldTitle>Name</FieldTitle>
-          <p className="text-sm">{workspace.name}</p>
-        </Field>
-        <Field>
-          <FieldTitle>Description</FieldTitle>
-          <p className="text-sm text-muted-foreground">{workspace.description ?? "—"}</p>
-        </Field>
-        <Field>
-          <FieldTitle>Owner</FieldTitle>
-          <p className="text-sm">{workspace.owner_member_id}</p>
-        </Field>
-        <Field>
-          <FieldTitle>Status</FieldTitle>
-          <p className="text-sm">{workspace.status}</p>
-        </Field>
-      </FieldGroup>
-    </Card>
+    <section aria-labelledby="workspace-settings-title" className="flex max-w-3xl flex-col gap-6">
+      <PageToolbar id="workspace-settings-title" title="Workspace settings" />
+      {canEdit ? <EditWorkspace key={workspace.workspace_id} workspace={workspace} image={image} /> : (
+        <Card className="flex flex-col gap-4 p-4 sm:p-5">
+          <WorkspaceImage workspaceId={workspace.workspace_id} image={image} editable={false} onSaved={async () => {}} />
+          <FieldGroup>
+            <Field>
+              <FieldTitle>Name</FieldTitle>
+              <p className="text-sm">{workspace.name}</p>
+            </Field>
+            <Field>
+              <FieldTitle>Description</FieldTitle>
+              <p className="text-sm text-muted-foreground">{workspace.description ?? "—"}</p>
+            </Field>
+            <Field>
+              <FieldTitle>Owner</FieldTitle>
+              <p className="text-sm">{workspace.owner_member_id}</p>
+            </Field>
+            <Field>
+              <FieldTitle>Status</FieldTitle>
+              <p className="text-sm">{workspace.status}</p>
+            </Field>
+          </FieldGroup>
+        </Card>
+      )}
+    </section>
   );
 }
 
@@ -99,13 +103,12 @@ function EditWorkspace({ workspace, image }: { workspace: Workspace; image: stri
     }
   };
   return (
-    <Card className="max-w-xl p-5">
-      <h2 className="font-semibold tracking-tight">Workspace settings</h2>
+    <Card className="p-4 sm:p-5">
       <WorkspaceImage workspaceId={workspace.workspace_id} image={image} editable onSaved={() => router.invalidate()} />
       <form onSubmit={submit} className="flex flex-col items-start gap-4">
         <FieldGroup>
-          <Field><label htmlFor="workspace-name">Name</label><Input id="workspace-name" name="name" defaultValue={workspace.name} required maxLength={100} /></Field>
-          <Field><label htmlFor="workspace-description">Description</label><Textarea id="workspace-description" name="description" defaultValue={workspace.description ?? ""} maxLength={500} /></Field>
+          <Field><FieldLabel htmlFor="workspace-name">Name</FieldLabel><Input id="workspace-name" name="name" defaultValue={workspace.name} required maxLength={100} /></Field>
+          <Field><FieldLabel htmlFor="workspace-description">Description</FieldLabel><Textarea id="workspace-description" name="description" defaultValue={workspace.description ?? ""} maxLength={500} /></Field>
         </FieldGroup>
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
         {saved && <p role="status" className="text-sm text-muted-foreground">Workspace settings saved.</p>}

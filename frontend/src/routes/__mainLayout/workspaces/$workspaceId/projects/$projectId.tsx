@@ -1,3 +1,5 @@
+import { PageToolbar } from "@/components/page-toolbar"
+import { PageHeading } from "@/components/page-heading"
 import {
   createFileRoute,
   Link,
@@ -6,7 +8,7 @@ import {
   useRouter,
 } from "@tanstack/react-router"
 import { useCallback, useState } from "react"
-import { ArrowLeft, Plus, Settings2, Users as Members } from "lucide-react"
+import { Plus, Settings2, Users as Members } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -180,7 +182,13 @@ function ProjectBoard() {
   const [notice, setNotice] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const refresh = useCallback(() => router.invalidate({ sync: true }), [router])
-  const { status, revision } = useBoardConnection(projectId, refresh)
+  const { status, revision: liveRevision } = useBoardConnection(projectId, refresh)
+  const [manualRevision, setManualRevision] = useState(0)
+  const revision = liveRevision + manualRevision
+  const refreshPage = async () => {
+    await refresh()
+    setManualRevision((previous) => previous + 1)
+  }
   const canManageColumns = snapshot.can_manage_columns ?? snapshot.can_manage
   const canDeleteTasks = snapshot.can_delete_tasks ?? snapshot.can_manage
   if (
@@ -286,74 +294,62 @@ function ProjectBoard() {
           : "Unable to move task"
     )
 
-  return (
-    <section
-      className="flex min-w-0 flex-col gap-5"
-      aria-labelledby="project-title"
-    >
-      <Link
-        to="/workspaces/$workspaceId/projects"
-        params={{ workspaceId }}
-        className="inline-flex w-fit items-center gap-2 rounded-sm text-sm text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <ArrowLeft className="size-4" aria-hidden="true" /> Projects
-      </Link>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h1
-            id="project-title"
-            className="vynzo-page-heading break-words"
-          >
-            {project.name}
-          </h1>
-          {project.description ? (
-            <p className="mt-1 max-w-prose text-sm break-words text-muted-foreground">
-              {project.description}
-            </p>
-          ) : null}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {snapshot.can_write ? (
-            <Button
-              type="button"
-              onClick={() => setDetail({ type: "new-task" })}
-            >
-              <Plus data-icon="inline-start" aria-hidden="true" /> New task
-            </Button>
-          ) : null}
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              setActionError(null)
-              setDetail({ type: "teams" })
-            }}
-          >
-            <Members data-icon="inline-start" aria-hidden="true" /> Teams
-          </Button>
-          {snapshot.can_manage ? (
+  const projectActions = (
+          <>
+            {snapshot.can_write ? (
+              <Button
+                type="button"
+                aria-label="New task"
+                title="New task"
+                onClick={() => setDetail({ type: "new-task" })}
+              >
+                <Plus data-icon="inline-start" aria-hidden="true" /> <span className="hidden sm:inline">New task</span>
+              </Button>
+            ) : null}
             <Button
               type="button"
               variant="outline"
-              onClick={() => setDetail({ type: "project" })}
+              aria-label="Teams"
+              title="Teams"
+              onClick={() => {
+                setActionError(null)
+                setDetail({ type: "teams" })
+              }}
             >
-              <Settings2 data-icon="inline-start" aria-hidden="true" /> Project
-              settings
+              <Members data-icon="inline-start" aria-hidden="true" /> <span className="hidden sm:inline">Teams</span>
             </Button>
-          ) : null}
-        </div>
-      </div>
+            {snapshot.can_manage ? (
+              <Button
+                type="button"
+                variant="outline"
+                aria-label="Project settings"
+                title="Project settings"
+                onClick={() => setDetail({ type: "project" })}
+              >
+                <Settings2 data-icon="inline-start" aria-hidden="true" /> <span className="hidden sm:inline">Project settings</span>
+              </Button>
+            ) : null}
+          </>
+  )
+
+  return (
+    <section
+      className="flex min-w-0 flex-1 flex-col gap-5"
+      aria-labelledby="project-title"
+    >
+      <PageHeading id="project-title" title={project.name} visuallyHidden />
+      {activeView === "integrations" && <PageToolbar action={projectActions} onRefresh={refreshPage} />}
       {linkedTaskId && !linkedTask ? (
         <Alert variant="destructive" role="alert">
           <AlertDescription>This task is no longer available.</AlertDescription>
         </Alert>
       ) : null}
-      <Tabs value={activeView} onValueChange={(next) => {
+      <Tabs className="min-w-0 flex-1 gap-4" value={activeView} onValueChange={(next) => {
         if (projectViews.includes(next as ProjectView)) {
           void navigate({ from: Route.fullPath, search: (current) => ({ ...current, view: next as ProjectView }), replace: true })
         }
       }}>
-        <TabsList aria-label="Project views" className="h-auto max-w-full flex-wrap justify-start">
+        <TabsList aria-label="Project views" variant="line" className="h-auto! w-full flex-wrap justify-start border-b border-border pb-1.5 [&_[role=tab]]:min-h-10 [&_[role=tab]]:flex-none [&_[role=tab]]:px-2 sm:[&_[role=tab]]:px-4">
           <TabsTrigger value="board">Board</TabsTrigger>
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="activity">Activity</TabsTrigger>
@@ -362,9 +358,11 @@ function ProjectBoard() {
             <TabsTrigger value="integrations">Integrations</TabsTrigger>
           ) : null}
         </TabsList>
-        <TabsContent value="overview"><ProjectOverview projectId={projectId} revision={revision} onOpenTask={openTask} /></TabsContent>
+        <TabsContent value="overview"><ProjectOverview projectId={projectId} revision={revision} onOpenTask={openTask} actions={projectActions} onRefresh={refreshPage} /></TabsContent>
         <TabsContent value="board" className="flex min-w-0 flex-col gap-4">
           <ProjectBoardPanel
+            actions={projectActions}
+            onRefresh={refreshPage}
             boardId={snapshot.board.board_id}
             filterStorageKey={`vynzo:board-filters:${memberId}:${projectId}:${snapshot.board.board_id}`}
             boards={boards}
@@ -395,11 +393,13 @@ function ProjectBoard() {
             }}
           />
         </TabsContent>
-        <TabsContent value="activity">
-          <ProjectActivity projectId={projectId} revision={revision} />
+        <TabsContent value="activity" className="flex flex-col">
+          <ProjectActivity projectId={projectId} revision={revision} actions={projectActions} onRefresh={refreshPage} />
         </TabsContent>
-        <TabsContent value="productivity">
+        <TabsContent value="productivity" className="flex flex-col">
           <ProductivityPanel
+            actions={projectActions}
+            onRefresh={refreshPage}
             projectId={projectId}
             tasks={snapshot.tasks}
             columns={columns}
@@ -413,6 +413,7 @@ function ProjectBoard() {
         {snapshot.can_manage ? (
           <TabsContent value="integrations">
             <ProjectIntegrations
+              revision={revision}
               projectId={projectId}
               workspaceId={workspaceId}
               columns={columns}

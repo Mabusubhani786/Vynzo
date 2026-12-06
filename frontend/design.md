@@ -101,13 +101,15 @@ auth layout, sign-in, sign-up, validate, invitation accept, root, main layout/si
 ## Verification
 - Frontend `typecheck`, `build`, `lint` pass (fast-refresh warnings only).
 - Grep: no hex/rgb/hsl/oklch colors in TSX; one CSS import; every screen uses global classes.
-- No browser here, so rendered-pixel/contrast verification is source-based only.
+- Chrome review with fixture data at 1440 px and 390 px, plus a 1280 px dark dashboard. The review checked navigation, project tab layout, form validation, and notification read feedback.
 
 ## Implementation status
 `design.md`, `index.css` and all listed screens are implemented. Future changes go through this document first, then `index.css`, then screens.
 
 ## Dashboard and signed-in layout
 
-The signed-in shell uses a single content canvas with shared responsive gutters. Primary workspace pages use the same heading component, while the dashboard pairs a divided metric row with board status and project progress. The status chart uses real leaf task counts from the dashboard and includes a text equivalent. Project progress shows both completed and total tasks, with links to the project. Assigned, overdue, and recently updated work share a tabbed task queue.
+The signed-in shell uses a single content canvas with shared responsive gutters and workspace breadcrumbs. Primary pages use the same heading component. The dashboard moves the tabbed task queue and recent activity ahead of its charts. The divided metric row remains visible above them. The status chart uses leaf task counts from the dashboard and includes a text equivalent. Project progress shows both completed and total tasks, with links to projects.
 
 The dashboard stacks the chart panels when space is limited. It keeps the navy and champagne navigation and uses theme-aware chart colors. Empty, loading, and failed requests have dedicated states.
+
+Sign-in, sign-up, and invitations share a two-column layout that becomes a single column on mobile. The shared header search opens a page and workspace picker. Directory and record lists use the same search input and empty-state pattern. Record creation uses a Dialog on desktop and a Drawer on mobile. Account settings group profile and appearance beside password controls. The color tokens in `src/index.css` continue to define the light and dark palettes.

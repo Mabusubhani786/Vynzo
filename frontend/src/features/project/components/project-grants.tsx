@@ -3,7 +3,7 @@ import type { FormEvent } from "react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { FormCombobox } from "@/components/form-combobox"
 import type { Member } from "@/features/workspace/api.ts"
 import { grantProjectAccess, revokeProjectAccess } from "../api.ts"
 import type { ProjectAccessRole, ProjectGrant, ProjectRole } from "../api.ts"
@@ -101,39 +101,34 @@ export function ProjectGrants({
           <FieldGroup className="grid gap-3 sm:grid-cols-2">
             <Field>
               <FieldLabel htmlFor={id + "-member"}>Workspace member</FieldLabel>
-              <NativeSelect
+              <FormCombobox
                 id={id + "-member"}
                 name="member"
                 required
                 className="w-full"
-              >
-                <NativeSelectOption value="">
-                  Choose a member
-                </NativeSelectOption>
-                {eligible.map((member) => (
-                  <NativeSelectOption
-                    key={member.member_id}
-                    value={member.member_id}
-                  >
-                    {member.name}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+                options={[
+                  { value: "", label: "Choose a member" },
+                  ...eligible.map((member) => ({
+                    value: member.member_id,
+                    label: member.name,
+                  })),
+                ]}
+              />
             </Field>
             <Field>
               <FieldLabel htmlFor={id + "-role"}>Project role</FieldLabel>
-              <NativeSelect
+              <FormCombobox
                 id={id + "-role"}
                 name="role"
                 defaultValue="MEMBER"
                 className="w-full"
-              >
-                {Object.entries(allRoles).map(([role, label]) => (
-                  <NativeSelectOption key={role} value={role}>
-                    {label}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+                options={[
+                  ...Object.entries(allRoles).map(([role, label]) => ({
+                    value: role,
+                    label: label,
+                  })),
+                ]}
+              />
             </Field>
           </FieldGroup>
           <Button

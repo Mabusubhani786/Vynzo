@@ -3,13 +3,9 @@ import { createFileRoute, useRouter } from "@tanstack/react-router"
 import { Plus } from "lucide-react"
 import { NoData } from "@/components/no-data.tsx"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { RecordDialog } from "@/components/record-dialog"
+import { PageToolbar } from "@/components/page-toolbar"
+import { matchesSearch } from "@/lib/utils"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { TeamWork } from "@/features/project/components/team-work.tsx"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -53,6 +49,7 @@ function WorkspaceTeamsPage() {
   const team = teams.find(
     (candidate) => candidate.team_id === selection?.teamId
   )
+  const [query, setQuery] = useState("")
   const activeTeams = teams.filter((candidate) => candidate.status === "active")
   const canManage = canManageWorkspaceProjects(workspace, members)
   const memberId = getAuthMember()?.member_id
@@ -77,26 +74,25 @@ function WorkspaceTeamsPage() {
     if (close) setSelection(null)
   }
 
+  const visible = activeTeams.filter((team) => matchesSearch(query, team.name, team.description))
+
   return (
-    <section className="flex flex-col gap-5" aria-labelledby="teams-title">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="teams-title" className="text-xl font-semibold tracking-tight">
-          Teams
-        </h2>
-        {canManage ? (
-          <Button type="button" onClick={() => setSelection({})}>
-            <Plus data-icon="inline-start" aria-hidden="true" /> New team
+    <section className="flex flex-1 flex-col gap-5" aria-labelledby="teams-title">
+      <PageToolbar
+        search={{ label: "Search teams", value: query, onChange: setQuery }} id="teams-title" title="Teams" action={canManage ? (
+          <Button type="button" aria-label="New team" title="New team" onClick={() => setSelection({})}>
+            <Plus data-icon="inline-start" aria-hidden="true" /> <span className="hidden sm:inline">New team</span>
           </Button>
-        ) : null}
-      </div>
+        ) : null} />
       {status ? (
         <p role="status" className="text-sm text-muted-foreground">
           {status}
         </p>
       ) : null}
-      {activeTeams.length ? (
+
+      {visible.length ? (
         <ul className="divide-y rounded-xl border bg-card">
-          {activeTeams.map((team) => (
+          {visible.map((team) => (
             <li
               key={team.team_id}
               className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
@@ -123,25 +119,14 @@ function WorkspaceTeamsPage() {
           ))}
         </ul>
       ) : (
-        <NoData text="No active teams yet." />
+        <NoData fill text={activeTeams.length ? "No teams match your search." : "No active teams yet."} />
       )}
-      <Dialog
+      <RecordDialog
         open={selection !== null}
-        onOpenChange={(open) => {
-          if (!open) setSelection(null)
-        }}
+        onOpenChange={(open) => { if (!open) setSelection(null) }}
+        title={team?.name ?? "New team"}
+        description={team ? "View work, membership and team roles." : "Set up a team for project work."}
       >
-        <DialogContent className="max-h-[calc(100dvh-3rem)] overflow-auto">
-          <DialogHeader>
-            <DialogTitle className="break-words">
-              {team?.name ?? "New team"}
-            </DialogTitle>
-            <DialogDescription>
-              {team
-                ? "View work, membership and team roles."
-                : "Set up a team for project work."}
-            </DialogDescription>
-          </DialogHeader>
           {selection ? (
             <Tabs key={team?.team_id ?? "new"} defaultValue={team ? "work" : "members"}>
               {team ? <TabsList aria-label="Team views"><TabsTrigger value="work">Work</TabsTrigger><TabsTrigger value="members">Members</TabsTrigger></TabsList> : null}
@@ -183,8 +168,7 @@ function WorkspaceTeamsPage() {
               </TabsContent>
             </Tabs>
           ) : null}
-        </DialogContent>
-      </Dialog>
+      </RecordDialog>
     </section>
   )
 }

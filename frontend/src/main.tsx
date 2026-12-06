@@ -2,6 +2,7 @@ import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import { createRouter, RouterProvider } from "@tanstack/react-router"
 import { routeTree } from "./routeTree.gen"
+import { NotificationToasts } from "@/components/notification-toasts"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { AuthProvider } from "@/lib/auth.tsx"
@@ -30,6 +31,7 @@ createRoot(document.getElementById("root")!).render(
             <RouterProvider router={router} />
           </WorkspaceProvider>
         </AuthProvider>
+        <NotificationToasts />
       </TooltipProvider>
     </ThemeProvider>
   </StrictMode>

@@ -1,20 +1,25 @@
-import { useEffect, useRef, useState } from "react";
+import { PageToolbar } from "@/components/page-toolbar";
+import { matchesSearch } from "@/lib/utils";
+import { NoData } from "@/components/no-data";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api";
 import { type Activity, projectActivity } from "./api";
 
 const pageSize = 50;
 
-export function ProjectActivity({ projectId, revision }: { projectId: string; revision?: number }) {
+export function ProjectActivity({ projectId, revision, actions, onRefresh }: { projectId: string; revision?: number; actions?: ReactNode; onRefresh: () => Promise<unknown> }) {
   const [history, setHistory] = useState<string[]>([]);
   const before = history.at(-1);
   const [page, setPage] = useState<{ before?: string; items: Activity[] } | null>(null);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  const [query, setQuery] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   const items = page?.before === before ? page?.items : undefined;
   const next = items?.length === pageSize ? items.at(-1)?.id : undefined;
   const loading = !items && !error;
+  const visible = items?.filter((item) => matchesSearch(query, item.actor_name, item.type.replaceAll(".", " "), item.resource?.label));
 
   useEffect(() => {
     let current = true;
@@ -38,14 +43,13 @@ export function ProjectActivity({ projectId, revision }: { projectId: string; re
   }
 
   return (
-    <section className="rounded-lg border p-4" aria-label="Project activity">
-      <h3 className="font-medium" ref={heading} tabIndex={-1}>Project activity</h3>
+    <section className="flex flex-1 flex-col gap-3 rounded-lg border p-4" aria-label="Project activity">
+      <h3 className="sr-only" ref={heading} tabIndex={-1}>Project activity</h3>
       {loading && <p role="status" className="pt-2 text-sm text-muted-foreground">Loading activity…</p>}
-      {items?.length === 0 && <p className="pt-2 text-sm text-muted-foreground">
-        {before ? "No earlier activity." : "No activity yet."}
-      </p>}
+      <PageToolbar action={actions} onRefresh={onRefresh} search={{ label: "Search activity on this page", value: query, onChange: setQuery }} />
+      {visible?.length === 0 && <NoData fill text={items?.length ? "No activity matches your search." : before ? "No earlier activity." : "No activity yet."} />}
       <ul className="flex flex-col gap-2 pt-2">
-        {items?.map((item) => <li key={item.event_id} className="flex flex-col gap-1 text-sm sm:flex-row sm:justify-between sm:gap-4">
+        {visible?.map((item) => <li key={item.event_id} className="flex flex-col gap-1 text-sm sm:flex-row sm:justify-between sm:gap-4">
           <span className="min-w-0 wrap-anywhere">
             {item.actor_name ?? "Unavailable member"} · {item.type.replaceAll(".", " ")} · {item.resource?.label ?? "Unavailable resource"}
           </span>

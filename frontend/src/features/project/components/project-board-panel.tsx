@@ -1,15 +1,18 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { Plus } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { PageToolbar } from "@/components/page-toolbar"
+import { NoData } from "@/components/no-data"
+import { FormCombobox } from "@/components/form-combobox"
 import { priorities } from "../api.ts"
 import type { Column, ProjectBoardSummary, Task, Team } from "../api.ts"
 import { BoardView } from "./board-view.tsx"
 
 interface Props {
+  actions: ReactNode
+  onRefresh: () => Promise<unknown>
   boardId: string
   filterStorageKey: string
   boards: ProjectBoardSummary[]
@@ -32,12 +35,21 @@ interface Props {
   onMove(task: Task, columnId: string, position: number): void
 }
 
-const emptyFilters = { search: "", team: "", column: "", priority: "", assignee: "", due: "" }
+const emptyFilters = {
+  search: "",
+  team: "",
+  column: "",
+  priority: "",
+  assignee: "",
+  due: "",
+}
 type BoardFilters = typeof emptyFilters
 
 function readFilters(key: string): BoardFilters {
   try {
-    const stored = JSON.parse(sessionStorage.getItem(key) ?? "null") as Partial<BoardFilters> | null
+    const stored = JSON.parse(
+      sessionStorage.getItem(key) ?? "null"
+    ) as Partial<BoardFilters> | null
     const filters = { ...emptyFilters }
     for (const field of Object.keys(filters) as (keyof BoardFilters)[]) {
       const value = stored?.[field]
@@ -50,6 +62,8 @@ function readFilters(key: string): BoardFilters {
 }
 
 export function ProjectBoardPanel({
+  actions,
+  onRefresh,
   boardId,
   filterStorageKey,
   boards,
@@ -74,7 +88,8 @@ export function ProjectBoardPanel({
   const [filters, setFilters] = useState(() => readFilters(filterStorageKey))
   useEffect(() => {
     try {
-      if (Object.values(filters).some(Boolean)) sessionStorage.setItem(filterStorageKey, JSON.stringify(filters))
+      if (Object.values(filters).some(Boolean))
+        sessionStorage.setItem(filterStorageKey, JSON.stringify(filters))
       else sessionStorage.removeItem(filterStorageKey)
     } catch {
       // Filters remain usable when browser storage is unavailable.
@@ -83,11 +98,22 @@ export function ProjectBoardPanel({
   const update = (field: keyof BoardFilters) => (value: string) =>
     setFilters((previous) => ({ ...previous, [field]: value }))
   const { search } = filters
-  const teamFilter = teams.some((team) => team.team_id === filters.team) ? filters.team : ""
-  const columnFilter = columns.some((column) => column.column_id === filters.column) ? filters.column : ""
-  const priorityFilter = priorities.find((priority) => priority === filters.priority) ?? ""
-  const assigneeFilter = filters.assignee === "unassigned" || memberNames.has(filters.assignee) ? filters.assignee : ""
-  const dueFilter = filters.due === "overdue" || filters.due === "none" ? filters.due : ""
+  const teamFilter = teams.some((team) => team.team_id === filters.team)
+    ? filters.team
+    : ""
+  const columnFilter = columns.some(
+    (column) => column.column_id === filters.column
+  )
+    ? filters.column
+    : ""
+  const priorityFilter =
+    priorities.find((priority) => priority === filters.priority) ?? ""
+  const assigneeFilter =
+    filters.assignee === "unassigned" || memberNames.has(filters.assignee)
+      ? filters.assignee
+      : ""
+  const dueFilter =
+    filters.due === "overdue" || filters.due === "none" ? filters.due : ""
   const query = search.trim().toLowerCase()
   const today = new Date().toISOString().slice(0, 10)
   const completed = new Set(
@@ -125,19 +151,32 @@ export function ProjectBoardPanel({
 
   return (
     <>
+      <PageToolbar
+        search={{
+          label: "Search project tasks",
+          value: search,
+          onChange: update("search"),
+        }}
+        reset={{
+          label: "Clear filters",
+          disabled: !isFiltered,
+          onClick: () => setFilters(emptyFilters),
+        }}
+        onRefresh={onRefresh}
+        action={actions}
+      />
       <div className="flex flex-wrap items-center gap-2">
-        <NativeSelect
+        <FormCombobox
           aria-label="Project board"
           value={boardId}
-          onChange={(event) => onSwitchBoard(event.target.value)}
-        >
-          {boards.map((board) => (
-            <NativeSelectOption key={board.board_id} value={board.board_id}>
-              {board.name}
-              {board.is_primary ? " (primary)" : ""}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+          onValueChange={(nextValue) => onSwitchBoard(nextValue)}
+          options={[
+            ...boards.map((board) => ({
+              value: board.board_id,
+              label: board.name + (board.is_primary ? " (primary)" : ""),
+            })),
+          ]}
+        />
         {canManage ? (
           <Button
             type="button"
@@ -158,16 +197,6 @@ export function ProjectBoardPanel({
         ) : null}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Input
-          type="search"
-          name="project-task-search"
-          autoComplete="off"
-          aria-label="Search project tasks"
-          placeholder="Search tasks…"
-          className="max-w-72 min-w-28 flex-1"
-          value={search}
-          onChange={(event) => update("search")(event.target.value)}
-        />
         <Filter
           label="Filter by status"
           value={columnFilter}
@@ -221,11 +250,6 @@ export function ProjectBoardPanel({
             ["none", "No due date"],
           ]}
         />
-        {isFiltered ? (
-          <Button type="button" variant="ghost" onClick={() => setFilters(emptyFilters)}>
-            Clear filters
-          </Button>
-        ) : null}
         <div className="ml-auto flex items-center gap-2">
           <Badge
             variant={status === "Synced" ? "secondary" : "outline"}
@@ -255,24 +279,25 @@ export function ProjectBoardPanel({
         </Alert>
       ) : null}
       {isFiltered && !visibleTasks.length ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          No tasks match these filters.
-        </p>
-      ) : null}
-      <BoardView
-        columns={columns}
-        teams={teams}
-        tasks={tasks}
-        visibleTasks={visibleTasks}
-        memberNames={memberNames}
-        canWrite={canWrite}
-        canManage={canManageColumns}
-        isMoving={isMoving}
-        onOpen={onOpenTask}
-        onAdd={onAddTask}
-        onColumn={(column) => onColumnSettings(column.column_id)}
-        onMove={onMove}
-      />
+        <NoData fill text="No tasks match these filters." />
+      ) : columns.length === 0 ? (
+        <NoData fill text="No columns on this board yet." />
+      ) : (
+        <BoardView
+          columns={columns}
+          teams={teams}
+          tasks={tasks}
+          visibleTasks={visibleTasks}
+          memberNames={memberNames}
+          canWrite={canWrite}
+          canManage={canManageColumns}
+          isMoving={isMoving}
+          onOpen={onOpenTask}
+          onAdd={onAddTask}
+          onColumn={(column) => onColumnSettings(column.column_id)}
+          onMove={onMove}
+        />
+      )}
     </>
   )
 }
@@ -289,16 +314,11 @@ function Filter({
   options: Array<[string, string]>
 }) {
   return (
-    <NativeSelect
+    <FormCombobox
       aria-label={label}
       value={value}
-      onChange={(event) => onChange(event.target.value)}
-    >
-      {options.map(([id, text]) => (
-        <NativeSelectOption key={id} value={id}>
-          {text}
-        </NativeSelectOption>
-      ))}
-    </NativeSelect>
+      onValueChange={(nextValue) => onChange(nextValue)}
+      options={[...options.map(([id, text]) => ({ value: id, label: text }))]}
+    />
   )
 }

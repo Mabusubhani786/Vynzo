@@ -1,10 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Folder } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import {
   Card,
-  CardContent,
+  CardAction,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -18,26 +18,19 @@ interface DataCardProps {
 
 export function DataCard({ title, description, meta, to }: DataCardProps) {
   return (
-    <Link
-      to={to}
-      className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <Card className="h-full">
+    <Link to={to} className="group block min-w-0 rounded-xl">
+      <Card className="h-full transition-colors group-hover:ring-ring">
         <CardHeader>
-          <CardTitle className="truncate">{title}</CardTitle>
+          <span className="mb-2 grid size-9 place-items-center rounded-md bg-muted text-muted-foreground">
+            <Folder className="size-4" aria-hidden="true" />
+          </span>
+          <CardAction><ArrowUpRight className="size-4 text-muted-foreground" aria-hidden="true" /></CardAction>
+          <CardTitle className="wrap-anywhere">{title}</CardTitle>
           {description ? (
-            <CardDescription className="line-clamp-2">{description}</CardDescription>
+            <CardDescription className="line-clamp-2 wrap-anywhere">{description}</CardDescription>
           ) : null}
+          {meta && <Badge variant="outline" className="mt-1">{meta}</Badge>}
         </CardHeader>
-        {meta ? (
-          <CardContent>
-            <p className="text-xs text-muted-foreground">{meta}</p>
-          </CardContent>
-        ) : null}
-        <CardFooter className="text-xs text-muted-foreground">
-          View details
-          <ArrowUpRight className="size-3.5" aria-hidden="true" />
-        </CardFooter>
       </Card>
     </Link>
   );

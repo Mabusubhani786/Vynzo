@@ -53,8 +53,8 @@ export function BoardStatusChart({ buckets }: { buckets: Dashboard["statusBucket
             >
               <BarChart layout="vertical" data={visible} margin={{ top: 2, right: 30, bottom: 0, left: 0 }} accessibilityLayer={false}>
                 <CartesianGrid horizontal={false} stroke="var(--border)" />
-                <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} domain={[0, Math.ceil(max * 1.12)]} />
-                <YAxis type="category" dataKey="label" width={108} interval={0} tickLine={false} axisLine={false}
+                <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)" }} domain={[0, Math.ceil(max * 1.12)]} />
+                <YAxis type="category" dataKey="label" width={108} interval={0} tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)" }}
                   tickFormatter={(label: string) => label.length > 17 ? `${label.slice(0, 16)}…` : label} />
                 <Bar dataKey="count" fill="var(--color-count)" barSize={21} radius={[0, 4, 4, 0]} isAnimationActive={false}>
                   {visible.map(({ label, completed }) => (
@@ -98,13 +98,13 @@ export function ProjectProgressChart({ projects }: { projects: Dashboard["projec
   return (
     <Card className="min-w-0 border border-border ring-0 sm:[--card-spacing:--spacing(5)]">
       <CardHeader><CardTitle><h2 className="vynzo-section-heading">Project progress</h2></CardTitle></CardHeader>
-      <CardContent className="flex flex-1 flex-col justify-center">
+      <CardContent>
         {projects.length ? (
-          <ul className="flex flex-col gap-3">
+          <ul className="divide-y divide-border">
             {projects.map((project) => {
               const percent = project.total ? (project.completed / project.total) * 100 : 0;
               return (
-                <li key={project.project_id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 min-[540px]:grid-cols-[minmax(0,1fr)_minmax(3rem,1fr)_auto] min-[1280px]:gap-x-4">
+                <li key={project.project_id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 py-3 first:pt-0 min-[540px]:grid-cols-[minmax(0,1fr)_minmax(3rem,1fr)_auto] min-[1280px]:gap-x-4">
                   <Link to="/workspaces/$workspaceId/projects/$projectId"
                     params={{ workspaceId: project.workspace_id, projectId: project.project_id }}
                     className="vynzo-link min-w-0 break-words py-1 font-medium">{project.name}</Link>

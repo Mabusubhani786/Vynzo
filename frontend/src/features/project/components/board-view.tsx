@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty"
 import { useLayoutEffect, useRef, useState } from "react"
 import type { DragEvent, KeyboardEvent } from "react"
 import { Ellipsis, GripVertical, Plus } from "lucide-react"
@@ -177,9 +178,9 @@ export function BoardView({
               ) : null}
             </header>
             {columnTasks.length === 0 ? (
-              <p className="rounded-lg border border-dashed px-3 py-5 text-center text-sm text-muted-foreground">
-                No tasks
-              </p>
+              <Empty className="p-3">
+                <EmptyHeader><EmptyDescription>No tasks</EmptyDescription></EmptyHeader>
+              </Empty>
             ) : (
               <ul className="flex flex-col gap-2.5">
                 {columnTasks.map((task) => (

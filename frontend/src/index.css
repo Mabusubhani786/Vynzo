@@ -399,10 +399,10 @@
 
 @layer components {
   .vynzo-app-content {
-    @apply mx-auto w-full min-w-0 max-w-[100rem] px-4 py-6 sm:px-6 lg:px-8 lg:py-8;
+    @apply flex min-h-full w-full min-w-0 flex-col rounded-xl border border-border bg-card p-4;
   }
   .vynzo-page-heading {
-    @apply text-3xl font-semibold leading-tight tracking-[-0.03em] sm:text-4xl;
+    @apply text-[1.75rem] font-semibold leading-[1.15] tracking-[-0.035em] sm:text-[2.125rem];
   }
   .vynzo-section-heading {
     @apply text-lg font-semibold tracking-tight sm:text-xl;
@@ -414,13 +414,13 @@
     @apply flex min-w-0 flex-col gap-5 sm:gap-6;
   }
   .vynzo-dashboard-grid {
-    @apply grid min-w-0 gap-5 sm:gap-6 xl:grid-cols-[minmax(0,1.12fr)_minmax(0,0.88fr)];
+    @apply grid min-w-0 gap-5 sm:gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)];
   }
   .vynzo-dashboard-metrics {
     @apply grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-card sm:grid-cols-4;
   }
   .vynzo-dashboard-metric {
-    @apply min-w-0 px-4 py-3.5 sm:px-5 sm:py-4;
+    @apply flex min-w-0 items-center gap-3 px-4 py-4 sm:px-5 sm:py-5;
   }
   .vynzo-dashboard-metric:nth-child(n+3) {
     @apply border-t border-border sm:border-t-0;

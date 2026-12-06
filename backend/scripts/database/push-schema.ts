@@ -35,8 +35,8 @@ const run = (...args: string[]) =>
   spawnSync(process.execPath, [prisma, ...args], { encoding: "utf8" });
 
 const diff = run(
-  "migrate", "diff", "--from-schema-datasource", schema,
-  "--to-schema-datamodel", schema, "--exit-code",
+  "migrate", "diff", "--from-config-datasource",
+  "--to-schema", schema, "--exit-code",
 );
 
 if (diff.status !== 0 && diff.status !== 2) {
@@ -49,7 +49,7 @@ if (diff.status !== 0 && diff.status !== 2) {
   console.error("Prisma push stopped because this diff includes removals. Review the indexes before applying changes.");
   process.exitCode = 1;
 } else {
-  const push = run("db", "push", "--schema", schema, "--skip-generate");
+  const push = run("db", "push", "--schema", schema);
   if (push.status === 0) {
     console.log(push.stdout.trim());
   } else {

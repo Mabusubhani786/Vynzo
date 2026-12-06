@@ -1,3 +1,4 @@
+import { RecordDialog } from "@/components/record-dialog"
 import { useState } from "react"
 import {
   Sheet,
@@ -54,6 +55,30 @@ export function ProjectTaskSheet({
   openTask,
 }: Props) {
   const [formRevision, setFormRevision] = useState(0)
+  if (detail.type === "new-task") {
+    return (
+      <RecordDialog
+        open
+        onOpenChange={(open) => {
+          if (!open) closeDetail()
+        }}
+        title="New task"
+        description="Add work to a project column and give it a team."
+      >
+        <TaskForm
+          columns={columns}
+          teams={snapshot.teams}
+          tasks={tasks}
+          memberNames={memberNames}
+          defaultColumn={detail.columnId}
+          onReload={refresh}
+          onSave={(input) =>
+            finish(createTask(projectId, input), "Task created.")
+          }
+        />
+      </RecordDialog>
+    )
+  }
   return (
     <Sheet
       open
@@ -63,84 +88,65 @@ export function ProjectTaskSheet({
     >
       <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
         <SheetHeader className="pr-12">
-          <SheetTitle>
-            {detail?.type === "task" ? "Task details" : "New task"}
-          </SheetTitle>
+          <SheetTitle>Task details</SheetTitle>
           <SheetDescription>
-            {detail?.type === "task"
-              ? "View the task, update its details, or move it on the board."
-              : "Add work to a project column and give it a team."}
+            View the task, update its details, or move it on the board.
           </SheetDescription>
         </SheetHeader>
         <div className="px-4 pb-6">
-          {detail?.type === "task" ? (
-            <TaskForm
-              key={`${detail.task.task_id}:${formRevision}`}
-              task={detail.task}
+          <TaskForm
+            key={`${detail.task.task_id}:${formRevision}`}
+            task={detail.task}
+            columns={columns}
+            teams={snapshot.teams}
+            tasks={tasks}
+            memberNames={memberNames}
+            readOnly={!snapshot.can_write}
+            onReload={async () => {
+              await refresh()
+              await reloadTask(detail.task.task_id)
+              setFormRevision((revision) => revision + 1)
+            }}
+            onSave={({ column_id, ...input }) => {
+              void column_id
+              return finish(
+                updateTask(detail.task.task_id, {
+                  ...input,
+                  expected_version: detail.task.version,
+                }),
+                "Task updated."
+              )
+            }}
+            onDelete={
+              canDeleteTasks
+                ? () => finish(deleteTask(detail.task.task_id), "Task deleted.")
+                : undefined
+            }
+            onMove={
+              snapshot.can_write
+                ? (columnId, position) =>
+                    move(detail.task, columnId, position, true)
+                : undefined
+            }
+          >
+            <TaskDetailsProductivity
+              projectId={projectId}
+              taskId={detail.task.task_id}
+              tasks={snapshot.tasks}
               columns={columns}
               teams={snapshot.teams}
-              tasks={tasks}
-              memberNames={memberNames}
-              readOnly={!snapshot.can_write}
-              onReload={async () => {
-                await refresh()
-                await reloadTask(detail.task.task_id)
-                setFormRevision((revision) => revision + 1)
-              }}
-              onSave={({ column_id, ...input }) => {
-                void column_id
-                return finish(
-                  updateTask(detail.task.task_id, {
-                    ...input,
-                    expected_version: detail.task.version,
-                  }),
-                  "Task updated."
-                )
-              }}
-              onDelete={
-                canDeleteTasks
-                  ? () =>
-                      finish(deleteTask(detail.task.task_id), "Task deleted.")
-                  : undefined
-              }
-              onMove={
-                snapshot.can_write
-                  ? (columnId, position) =>
-                      move(detail.task, columnId, position, true)
-                  : undefined
-              }
-            >
-              <TaskDetailsProductivity
-                projectId={projectId}
-                taskId={detail.task.task_id}
-                tasks={snapshot.tasks}
-                columns={columns}
-                teams={snapshot.teams}
-                canWrite={snapshot.can_write}
-                onChange={refresh}
-                onOpenTask={openTask}
-              />
-              <TaskDiscussion
-                key={detail.task.task_id}
-                taskId={detail.task.task_id}
-                projectId={projectId}
-                revision={revision}
-                canWrite={snapshot.can_write}
-              />
-            </TaskForm>
-          ) : detail?.type === "new-task" ? (
-            <TaskForm
-              columns={columns}
-              teams={snapshot.teams}
-              tasks={tasks}
-              memberNames={memberNames}
-              defaultColumn={detail.columnId}
-              onReload={refresh}
-              onSave={(input) =>
-                finish(createTask(projectId, input), "Task created.")
-              }
+              canWrite={snapshot.can_write}
+              onChange={refresh}
+              onOpenTask={openTask}
             />
-          ) : null}
+            <TaskDiscussion
+              key={detail.task.task_id}
+              taskId={detail.task.task_id}
+              projectId={projectId}
+              revision={revision}
+              canWrite={snapshot.can_write}
+            />
+          </TaskForm>
         </div>
       </SheetContent>
     </Sheet>

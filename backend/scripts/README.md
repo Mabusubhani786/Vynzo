@@ -21,6 +21,7 @@ Run these commands from `backend/`.
 - `npm run db:sessions:clean` counts legacy session fields.
 - `npm run db:members:normalize-workspace-ids` counts null or missing member workspace IDs.
 - `npm run db:members:migrate` previews the legacy account, session, notification, and reference renames. See the [database rollout](../../docs/DATABASE.md#member-naming-migration) before applying it.
+- `npm run db:drop` lists every collection and document count without writing. Pass `-- --apply <expected-database>` to drop all collections; the connected database name must match exactly.
 
 Maintenance commands default to read-only mode. After verifying the target, pass `-- --apply <expected-database>` to write changes. The role seed stops if it finds the retired `app_name_1_role_code_1` index. Review that index separately on a legacy database.
 

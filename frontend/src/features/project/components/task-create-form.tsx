@@ -1,10 +1,11 @@
+import { DateField } from "@/components/date-field"
 import { useId, useState } from "react"
 import type { FormEvent, ReactNode } from "react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { FormCombobox } from "@/components/form-combobox"
 import { Textarea } from "@/components/ui/textarea"
 import { ApiError } from "@/lib/api.ts"
 import { priorities } from "../api.ts"
@@ -73,9 +74,18 @@ export function TaskForm({
     const title = String(form.get("title") ?? "").trim()
     const start = String(form.get("start") ?? "")
     const due = String(form.get("due") ?? "")
-    const labels = [...new Set(String(form.get("labels") ?? "").split(/\r?\n/).map((label) => label.trim()).filter(Boolean))]
+    const labels = [
+      ...new Set(
+        String(form.get("labels") ?? "")
+          .split(/\r?\n/)
+          .map((label) => label.trim())
+          .filter(Boolean)
+      ),
+    ]
     if (labels.length > 12 || labels.some((label) => label.length > 40)) {
-      setError("Use up to 12 labels, with no more than 40 characters per label.")
+      setError(
+        "Use up to 12 labels, with no more than 40 characters per label."
+      )
       return
     }
     const columnId = task?.column_id ?? String(form.get("column") ?? "")
@@ -162,16 +172,16 @@ export function TaskForm({
             <FieldGroup className="grid gap-4 sm:grid-cols-2">
               <Field>
                 <FieldLabel htmlFor={id + "-team"}>Team</FieldLabel>
-                <NativeSelect
+                <FormCombobox
                   id={id + "-team"}
                   name="team"
                   required
                   value={teamId}
-                  onChange={(event) => {
+                  onValueChange={(nextValue) => {
                     const nextTeam = teams.find(
-                      (item) => item.team_id === event.target.value
+                      (item) => item.team_id === nextValue
                     )
-                    setTeamId(event.target.value)
+                    setTeamId(nextValue)
                     if (
                       !nextTeam?.member_ids.some(
                         (item) => item.member_id === assignee
@@ -180,79 +190,72 @@ export function TaskForm({
                       setAssignee("")
                   }}
                   className="w-full"
-                >
-                  <NativeSelectOption value="">
-                    Choose a team
-                  </NativeSelectOption>
-                  {teams.map((item) => (
-                    <NativeSelectOption key={item.team_id} value={item.team_id}>
-                      {item.name}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
+                  options={[
+                    { value: "", label: "Choose a team" },
+                    ...teams.map((item) => ({
+                      value: item.team_id,
+                      label: item.name,
+                    })),
+                  ]}
+                />
               </Field>
               <Field>
                 <FieldLabel htmlFor={id + "-assignee"}>Assignee</FieldLabel>
-                <NativeSelect
+                <FormCombobox
                   id={id + "-assignee"}
                   name="assignee"
                   value={assignee}
-                  onChange={(event) => setAssignee(event.target.value)}
+                  onValueChange={(nextValue) => setAssignee(nextValue)}
                   className="w-full"
-                >
-                  <NativeSelectOption value="">Unassigned</NativeSelectOption>
-                  {assignee &&
-                  !assignees.some(({ member_id }) => member_id === assignee) ? (
-                    <NativeSelectOption value={assignee}>
-                      Former team member
-                    </NativeSelectOption>
-                  ) : null}
-                  {assignees.map(({ member_id }) => (
-                    <NativeSelectOption key={member_id} value={member_id}>
-                      {memberNames.get(member_id)}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
+                  options={[
+                    { value: "", label: "Unassigned" },
+                    ...(assignee &&
+                    !assignees.some(({ member_id }) => member_id === assignee)
+                      ? [{ value: assignee, label: "Former team member" }]
+                      : []),
+                    ...assignees.map(({ member_id }) => ({
+                      value: member_id,
+                      label: memberNames.get(member_id) ?? "Workspace member",
+                    })),
+                  ]}
+                />
               </Field>
               {task ? null : (
                 <Field>
                   <FieldLabel htmlFor={id + "-column"}>Column</FieldLabel>
-                  <NativeSelect
+                  <FormCombobox
                     id={id + "-column"}
                     name="column"
                     required
                     defaultValue={defaultColumn ?? columns[0]?.column_id}
                     className="w-full"
-                  >
-                    {columns.map((item) => (
-                      <NativeSelectOption
-                        key={item.column_id}
-                        value={item.column_id}
-                      >
-                        {item.name}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
+                    options={[
+                      ...columns.map((item) => ({
+                        value: item.column_id,
+                        label: item.name,
+                      })),
+                    ]}
+                  />
                 </Field>
               )}
               <Field>
                 <FieldLabel htmlFor={id + "-priority"}>Priority</FieldLabel>
-                <NativeSelect
+                <FormCombobox
                   id={id + "-priority"}
                   name="priority"
                   defaultValue={task?.priority ?? "medium"}
                   className="w-full"
-                >
-                  {priorities.map((priority) => (
-                    <NativeSelectOption key={priority} value={priority}>
-                      {priority[0].toUpperCase() + priority.slice(1)}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
+                  options={[
+                    ...priorities.map((priority) => ({
+                      value: priority,
+                      label: priority[0].toUpperCase() + priority.slice(1),
+                    })),
+                  ]}
+                />
               </Field>
               <Field>
                 <FieldLabel htmlFor={id + "-start"}>Start date</FieldLabel>
-                <Input
+                <DateField
                   id={id + "-start"}
                   name="start"
                   type="date"
@@ -261,7 +264,7 @@ export function TaskForm({
               </Field>
               <Field>
                 <FieldLabel htmlFor={id + "-due"}>Due date</FieldLabel>
-                <Input
+                <DateField
                   id={id + "-due"}
                   name="due"
                   type="date"
@@ -278,7 +281,10 @@ export function TaskForm({
                 aria-describedby={id + "-labels-help"}
                 defaultValue={task?.labels?.join("\n")}
               />
-              <p id={id + "-labels-help"} className="text-xs text-muted-foreground">
+              <p
+                id={id + "-labels-help"}
+                className="text-xs text-muted-foreground"
+              >
                 One label per line, up to 12 labels.
               </p>
             </Field>
@@ -311,21 +317,18 @@ export function TaskForm({
               Destination column
             </FieldLabel>
             <div className="flex flex-wrap items-center gap-2">
-              <NativeSelect
+              <FormCombobox
                 id={id + "-destination"}
                 value={destination}
-                onChange={(event) => setDestination(event.target.value)}
+                onValueChange={(nextValue) => setDestination(nextValue)}
                 className="min-w-32 flex-1"
-              >
-                {columns.map((column) => (
-                  <NativeSelectOption
-                    key={column.column_id}
-                    value={column.column_id}
-                  >
-                    {column.name}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+                options={[
+                  ...columns.map((column) => ({
+                    value: column.column_id,
+                    label: column.name,
+                  })),
+                ]}
+              />
               <Button
                 type="button"
                 variant="outline"

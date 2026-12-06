@@ -4,7 +4,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Checkbox } from "@/components/ui/checkbox"
+import { Switch } from "@/components/ui/switch"
 import type { Column } from "../api.ts"
 import { ConfirmAction } from "./confirm-action.tsx"
 
@@ -69,7 +69,7 @@ export function ColumnSettings({
             />
           </Field>
           <Field orientation="horizontal">
-            <Checkbox
+            <Switch
               id={id + "-done"}
               checked={done}
               onCheckedChange={setDone}

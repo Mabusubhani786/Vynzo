@@ -1,17 +1,23 @@
-import { useEffect, useState } from "react"
+import { PageToolbar } from "@/components/page-toolbar"
+import { NoData } from "@/components/no-data"
+import { matchesSearch } from "@/lib/utils"
+import { useEffect, useState, type ReactNode } from "react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { getProjectOverview, type ProjectOverview as Overview, type WorkItem } from "../api.ts"
 
-export function ProjectOverview({ projectId, revision, onOpenTask }: {
+export function ProjectOverview({ projectId, revision, onOpenTask, actions, onRefresh }: {
   projectId: string
   revision: number
+  actions: ReactNode
+  onRefresh: () => Promise<unknown>
   onOpenTask: (taskId: string, boardId?: string) => void
 }) {
   const [overview, setOverview] = useState<Overview | null>(null)
   const [error, setError] = useState("")
   const [attempt, setAttempt] = useState(0)
+  const [query, setQuery] = useState("")
 
   useEffect(() => {
     let active = true
@@ -24,6 +30,8 @@ export function ProjectOverview({ projectId, revision, onOpenTask }: {
 
   return (
     <section aria-label="Project overview" className="grid gap-4">
+      <PageToolbar action={actions} onRefresh={onRefresh}
+        search={{ label: "Search overview tasks", value: query, onChange: setQuery }} />
       {error ? (
         <Alert variant="destructive" role="alert">
           <AlertDescription>
@@ -54,8 +62,8 @@ export function ProjectOverview({ projectId, revision, onOpenTask }: {
             </CardContent>
           </Card>
           <div className="grid gap-4 lg:grid-cols-2">
-            <WorkList title="Overdue" items={overview.overdue} onOpenTask={onOpenTask} />
-            <WorkList title="Recently updated" items={overview.recent} onOpenTask={onOpenTask} />
+            <WorkList title="Overdue" items={overview.overdue} query={query} onOpenTask={onOpenTask} />
+            <WorkList title="Recently updated" items={overview.recent} query={query} onOpenTask={onOpenTask} />
           </div>
           <Card>
             <CardHeader><CardTitle>Recent activity</CardTitle></CardHeader>
@@ -69,7 +77,7 @@ export function ProjectOverview({ projectId, revision, onOpenTask }: {
                     ) : entry.resource?.label ? ` · ${entry.resource.label}` : ""}
                   </li>
                 ))}
-              </ul> : <p className="text-sm text-muted-foreground">No activity yet.</p>}
+              </ul> : <NoData text="No activity yet." />}
             </CardContent>
           </Card>
         </>
@@ -78,23 +86,25 @@ export function ProjectOverview({ projectId, revision, onOpenTask }: {
   )
 }
 
-function WorkList({ title, items, onOpenTask }: {
+function WorkList({ title, items, onOpenTask, query }: {
   title: string
   items: WorkItem[]
+  query: string
   onOpenTask: (taskId: string, boardId?: string) => void
 }) {
+  const visible = items.filter((item) => matchesSearch(query, item.title))
   return (
     <Card>
       <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
       <CardContent>
-        {items.length ? <ul className="divide-y">
-          {items.map((item) => (
+        {visible.length ? <ul className="divide-y">
+          {visible.map((item) => (
             <li key={item.task_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <Button variant="link" className="h-auto whitespace-normal text-left" onClick={() => onOpenTask(item.task_id, item.board_id)}>{item.title}</Button>
               {item.due_date ? <time dateTime={item.due_date} className="text-xs text-muted-foreground">{item.due_date.slice(0, 10)}</time> : null}
             </li>
           ))}
-        </ul> : <p className="text-sm text-muted-foreground">No tasks to show.</p>}
+        </ul> : <NoData text={items.length ? "No tasks match your search." : "No tasks to show."} />}
       </CardContent>
     </Card>
   )

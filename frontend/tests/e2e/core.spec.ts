@@ -1,3 +1,4 @@
+import { chooseOption } from "./choose-option";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -85,6 +86,7 @@ test("an existing account sees one invitation notice and can mark it read", asyn
     await expect(page).toHaveURL(/\/workspaces\/[^/]+$/);
     const workspaceUrl = page.url();
     await page.goto(`${workspaceUrl}/members`);
+    await page.getByRole("button", { name: "Invite a member" }).click();
     await page.getByLabel("First name").fill("Inbox");
     await page.getByLabel("Last name").fill("Invitee");
     await page.getByLabel("Email").fill(email);
@@ -126,6 +128,7 @@ test("owner onboards, invites a member, and shares a live persisted project boar
   const workspaceUrl = page.url();
 
   await page.goto(`${workspaceUrl}/members`);
+  await page.getByRole("button", { name: "Invite a member" }).click();
   await page.getByLabel("First name").fill("Team");
   await page.getByLabel("Last name").fill("Member");
   await page.getByLabel("Email").fill(`member-${suffix}@example.test`);
@@ -195,14 +198,14 @@ test("owner onboards, invites a member, and shares a live persisted project boar
       ["assignee", "Unassigned"], ["due date", "No due date"],
     ];
     for (const [name, label] of boardFilters) {
-      await page.getByLabel(`Filter by ${name}`).selectOption({ label });
+      await chooseOption(page, page.getByLabel(`Filter by ${name}`), label);
     }
     await expect(inProgress).toBeVisible();
-    await page.getByLabel("Filter by due date").selectOption("overdue");
+    await chooseOption(page, page.getByLabel("Filter by due date"), "Overdue");
     await expect(page.getByText("No tasks match these filters.")).toBeVisible();
     await page.reload();
     await expect(search).toHaveValue("prepare");
-    await expect(page.getByLabel("Filter by due date")).toHaveValue("overdue");
+    await expect(page.getByLabel("Filter by due date")).toHaveText("Overdue");
     await expect(page.getByText("No tasks match these filters.")).toBeVisible();
     await page.getByRole("button", { name: "Clear filters" }).click();
     await expect(inProgress).toBeVisible();

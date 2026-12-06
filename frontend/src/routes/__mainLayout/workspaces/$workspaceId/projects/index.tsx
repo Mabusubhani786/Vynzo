@@ -2,15 +2,10 @@ import { useState } from "react"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { PageHeading } from "@/components/page-heading"
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-  DialogDescription,
-} from "@/components/ui/dialog"
+import { RecordDialog } from "@/components/record-dialog"
+import { PageToolbar } from "@/components/page-toolbar"
+import { matchesSearch } from "@/lib/utils"
+import { NoData } from "@/components/no-data"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ProjectForm } from "@/features/project/components/project-create-form.tsx"
 import { ProjectList } from "@/features/project/components/project-list.tsx"
@@ -43,21 +38,31 @@ function WorkspaceProjectsPage() {
   const { projects, teams, capabilities } = Route.useLoaderData()
   const [creating, setCreating] = useState(false)
   const navigate = useNavigate()
+  const [query, setQuery] = useState("")
+  const visible = projects.filter((project) =>
+    matchesSearch(query, project.name, project.description, project.status)
+  )
 
   return (
-    <section className="flex flex-col gap-6" aria-labelledby="projects-title">
-      <PageHeading id="projects-title" title="Projects" action={capabilities.can_create ? (
-          <Dialog open={creating} onOpenChange={setCreating}>
-            <DialogTrigger render={<Button />}>
-              <Plus data-icon="inline-start" aria-hidden="true" /> New project
-            </DialogTrigger>
-            <DialogContent className="max-h-[calc(100dvh-3rem)] overflow-auto">
-              <DialogHeader>
-                <DialogTitle>New project</DialogTitle>
-                <DialogDescription>
-                  Choose the first team and set up the project board.
-                </DialogDescription>
-              </DialogHeader>
+    <section className="flex flex-1 flex-col gap-6" aria-labelledby="projects-title">
+      <PageToolbar
+        search={{ label: "Search projects", value: query, onChange: setQuery }}
+        id="projects-title"
+        title="Projects"
+        action={
+          capabilities.can_create ? (
+            <RecordDialog
+              open={creating}
+              onOpenChange={setCreating}
+              title="New project"
+              description="Choose the first team and set up the project board."
+              trigger={
+                <Button aria-label="New project" title="New project">
+                  <Plus data-icon="inline-start" aria-hidden="true" />{" "}
+                  <span className="hidden sm:inline">New project</span>
+                </Button>
+              }
+            >
               <ProjectForm
                 teams={teams.filter((team) => team.status === "active")}
                 onSave={async (input) => {
@@ -69,10 +74,16 @@ function WorkspaceProjectsPage() {
                   })
                 }}
               />
-            </DialogContent>
-          </Dialog>
-        ) : null} />
-      <ProjectList projects={projects} />
+            </RecordDialog>
+          ) : null
+        }
+      />
+
+      {visible.length === 0 ? (
+        <NoData fill text={projects.length ? "No projects match your search." : "No projects yet."} />
+      ) : (
+        <ProjectList projects={visible} />
+      )}
     </section>
   )
 }
