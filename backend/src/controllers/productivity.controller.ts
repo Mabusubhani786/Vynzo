@@ -51,7 +51,7 @@ export const productivityController = {
     const item = await TaskChecklistItem.findOneAndUpdate(
       { task_id: taskId, item_id: itemId },
       { $set: update },
-      { new: true, runValidators: true },
+      { returnDocument: "after", runValidators: true },
     ).select(checklistFields).lean().exec();
     if (!item) throw new AppError(404, "not_found", "Checklist item not found");
     return item;
@@ -138,7 +138,7 @@ export const productivityController = {
     const view = await SavedView.findOneAndUpdate(
       { project_id: projectId, member_id: actor.member_id, view_id: viewId },
       { $set: { name, filters } },
-      { new: true, runValidators: true },
+      { returnDocument: "after", runValidators: true },
     ).select(savedViewFields).lean().exec();
     if (!view) throw new AppError(404, "not_found", "Saved view not found");
     return view;

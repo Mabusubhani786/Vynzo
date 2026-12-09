@@ -3,6 +3,7 @@ import RestController from "@/helper/rest.controller.ts";
 import { Invitation } from "@/schemas/collections/invitation.schema.ts";
 import { Member } from "@/schemas/collections/member.schema.ts";
 import { AppError } from "@/shared/errors/index.ts";
+import { recordWorkspaceActivity } from "@/shared/utils/workspace-activity.ts";
 import type {
   IInvitation,
   InvitationRecord,
@@ -114,10 +115,11 @@ class InvitationController extends RestController<IInvitation> {
     return doc ? this.toInvitation(doc) : null;
   }
 
-  public async revokeInvitation(invitation_id: string): Promise<void> {
+  public async revokeInvitation(invitation_id: string, session: ClientSession): Promise<void> {
     const result = await Invitation.updateOne(
       { invitation_id, revoked_at: null, accepted_at: null },
       { $set: { revoked_at: new Date() } },
+      { session },
     ).exec();
     if (!result.matchedCount) throw new AppError(409, "conflict", "Invitation is no longer available");
   }
@@ -143,7 +145,7 @@ class InvitationController extends RestController<IInvitation> {
     const doc = await Invitation.findOneAndUpdate(
       { invitation_id: input.invitation_id, accepted_at: null, revoked_at: null },
       { $set: { token_hash: input.token_hash, temp_password_hash: input.temp_password_hash, expires_at: input.expires_at } },
-      { new: true, lean: true, session: session ?? null },
+      { returnDocument: "after", lean: true, session: session ?? null },
     ).exec();
     return doc ? this.toInvitation(doc as RawInvitation) : null;
   }
@@ -169,6 +171,7 @@ class InvitationController extends RestController<IInvitation> {
       ).exec();
       if (accepted.matchedCount !== 1) return false;
       await workspaceMembershipController.addMembershipInSession(session, input);
+      await recordWorkspaceActivity(input.workspace_id, input.member_id, "invitation.accepted", input.invitation_id, session);
       return true;
     });
   }
@@ -224,6 +227,7 @@ class InvitationController extends RestController<IInvitation> {
       ).exec();
       if (accepted.matchedCount !== 1) throw new AppError(409, "conflict", "Invitation is no longer available");
       await workspaceMembershipController.addMembershipInSession(session, input);
+      await recordWorkspaceActivity(input.workspace_id, input.member_id_value, "invitation.accepted", input.invitation_id, session);
       return true;
     });
   }

@@ -5,7 +5,9 @@ import { MemberNotification } from "../../src/schemas/collections/collaboration.
 import { ProjectEventOutbox, TaskRecurrence, WebhookDelivery } from "../../src/schemas/collections/integration.schema.ts";
 
 const main = async (): Promise<void> => {
-  await connectDB();
+  const prismaTarget = process.argv[2] === "--prisma-target";
+  if (prismaTarget) await import("../../prisma.config.ts");
+  await connectDB(undefined, prismaTarget ? process.env.DATABASE_URL : undefined);
   try {
     const db = mongoose.connection.db;
     if (!db) throw new Error("MongoDB connection unavailable");

@@ -71,7 +71,7 @@ class ProjectMembershipController extends RestController<IProjectMembership> {
       status: "active",
     })
       .lean()
-      .exec() as Promise<Array<Record<string, unknown>>>;
+      .exec();
   }
 }
 

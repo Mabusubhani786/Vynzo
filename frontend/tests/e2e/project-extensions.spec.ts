@@ -30,7 +30,7 @@ test("a manager configures boards, roles, and project integrations", async ({
   await page.getByLabel("Board name").fill("Release QA")
   await page.getByRole("button", { name: "Save board" }).click()
   await expect(
-    page.getByLabel("Project board", { exact: true })
+    page.getByRole("combobox", { name: "Project board", exact: true })
   ).toHaveText("Release QA")
 
   await page.getByRole("button", { name: "New task" }).click()
@@ -97,7 +97,16 @@ test("a manager configures boards, roles, and project integrations", async ({
     .getByRole("button", { name: "Revoke key" })
     .click()
   await expect(page.getByText("No active API keys.")).toBeVisible()
-  await expect(page.getByLabel("Primary board column")).toBeEnabled()
+  await page.getByRole("button", { name: "New recurring task" }).click()
+  const recurrence = page.getByRole("dialog", { name: "New recurring task" })
+  await expect(recurrence.getByLabel("Primary board column")).toHaveText("To Do")
+  await recurrence.getByLabel("Task title").fill("Review release checklist")
+  await recurrence.getByLabel("First occurrence").fill("2099-01-01T09:00")
+  await recurrence.getByRole("button", { name: "Schedule task" }).click()
+  await expect(page.getByText("Review release checklist", { exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Stop recurrence" }).click()
+  await page.getByRole("alertdialog").getByRole("button", { name: "Stop recurrence" }).click()
+  await expect(page.getByText("No recurring tasks scheduled.")).toBeVisible()
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     page.getByRole("button", { name: "Export project" }).click(),

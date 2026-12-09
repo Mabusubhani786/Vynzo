@@ -60,6 +60,7 @@ const main = async (): Promise<void> => {
       const operations = await Promise.all(upserts.map(async ({ filter, update: { $set } }) => {
         let fields = $set;
         if (collection === "member" && typeof $set.role_id === "number") {
+          if (typeof $set.role_code !== "string") throw new Error("Seed member role code is required");
           const role = await Role.findOne({
             app_name: roles.app_name,
             id: $set.role_id,

@@ -69,9 +69,7 @@ class TaskMemberController extends RestController<ITaskMember> {
   }
 
   listTasksForMember(memberId: string, projectId: string) {
-    return TaskMember.find({ member_id: memberId, project_id: projectId }).lean().exec() as Promise<
-      Array<Record<string, unknown>>
-    >;
+    return TaskMember.find({ member_id: memberId, project_id: projectId }).lean().exec();
   }
 }
 

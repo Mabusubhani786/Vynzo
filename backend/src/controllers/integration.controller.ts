@@ -189,7 +189,7 @@ async function deliverWebhooks() {
     const receipt = await WebhookDelivery.findOneAndUpdate(
       { next_at: { $lte: now }, finished_at: null },
       { $inc: { attempts: 1 }, $set: { next_at: new Date(now.getTime() + 120_000) } },
-      { sort: { next_at: 1 }, new: true },
+      { sort: { next_at: 1 }, returnDocument: "after" },
     ).lean().exec();
     if (!receipt) return;
     try {
@@ -222,7 +222,7 @@ export async function queueWebhookDeliveries(now = new Date()) {
     const item = await ProjectEventOutbox.findOneAndUpdate(
       { finished_at: null, next_at: { $lte: now } },
       { $set: { claim_id: claimId, next_at: new Date(now.getTime() + 120_000) } },
-      { sort: { next_at: 1 }, new: true },
+      { sort: { next_at: 1 }, returnDocument: "after" },
     ).lean().exec();
     if (!item) return;
 
@@ -256,7 +256,7 @@ export async function generateRecurrences(now = new Date(), afterClaim?: (id: st
     const recurrence = await TaskRecurrence.findOneAndUpdate(
       { next_run_at: { $lte: now }, halted_at: null, $or: [{ lease_until: null }, { lease_until: { $lte: now } }] },
       { $set: { claim_id: claimId, lease_until: new Date(now.getTime() + 120_000) } },
-      { sort: { next_run_at: 1 }, new: true },
+      { sort: { next_run_at: 1 }, returnDocument: "after" },
     ).lean().exec();
     if (!recurrence) return;
 

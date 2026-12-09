@@ -10,26 +10,22 @@ class TeamController extends RestController<ITeam> {
     super({ tableName: "team", schema: "team", lookupID: "team_id" });
   }
 
-  private team(doc: Record<string, unknown>): TeamRecord {
-    return doc as unknown as TeamRecord;
-  }
-
   async createTeam(
     input: Omit<TeamRecord, "status" | "member_ids"> & Partial<Pick<TeamRecord, "member_ids">>,
     session: ClientSession,
   ): Promise<TeamRecord> {
     const doc = await new Team({ ...input, status: "active" }).save({ session });
-    return this.team(doc.toObject() as Record<string, unknown>);
+    return doc.toObject();
   }
 
   async findTeam(team_id: string, session?: ClientSession): Promise<TeamRecord | null> {
     const doc = await Team.findOne({ team_id }).session(session ?? null).lean().exec();
-    return doc ? this.team(doc as Record<string, unknown>) : null;
+    return doc;
   }
 
   async listTeams(workspace_id: string): Promise<TeamRecord[]> {
     const docs = await Team.find({ workspace_id, status: "active" }).sort({ name: 1, team_id: 1 }).lean().exec();
-    return docs.map((doc) => this.team(doc as Record<string, unknown>));
+    return docs;
   }
 
   async updateTeam(
@@ -40,9 +36,9 @@ class TeamController extends RestController<ITeam> {
     const doc = await Team.findOneAndUpdate(
       { team_id, status: "active" },
       { $set: patch },
-      { new: true, lean: true, session },
+      { returnDocument: "after", lean: true, session },
     ).exec();
-    return doc ? this.team(doc as Record<string, unknown>) : null;
+    return doc;
   }
 
   async addTeamMember(

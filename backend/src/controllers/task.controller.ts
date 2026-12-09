@@ -12,8 +12,8 @@ class TaskController extends RestController<ITask> {
     super({ tableName: "task", schema: "task", lookupID: "task_id" });
   }
 
-  private task(doc: Record<string, unknown>): TaskRecord {
-    return { ...doc, labels: Array.isArray(doc.labels) ? doc.labels : [] } as TaskRecord;
+  private task(doc: ITask): TaskRecord {
+    return { ...doc, labels: Array.isArray(doc.labels) ? doc.labels : [] };
   }
 
   async createTask(
@@ -35,18 +35,18 @@ class TaskController extends RestController<ITask> {
       ...(input.assignee_id ? { assignee_id: input.assignee_id } : {}),
       reporter_id: input.reporter_id,
     }, session);
-    return this.task(doc.toObject() as Record<string, unknown>);
+    return this.task(doc.toObject());
   }
 
   async findTask(task_id: string, session?: ClientSession): Promise<TaskRecord | null> {
     const doc = await Task.findOne({ task_id }).session(session ?? null).lean().exec();
-    return doc ? this.task(doc as Record<string, unknown>) : null;
+    return doc ? this.task(doc) : null;
   }
 
   async listTasks(project_id: string, board_id?: string): Promise<TaskRecord[]> {
     const docs = await Task.find({ project_id, ...(board_id ? { board_id } : {}), status: "active", deleted_at: null })
       .sort({ position: 1, task_id: 1 }).lean().exec();
-    return docs.map((doc) => this.task(doc as Record<string, unknown>));
+    return docs.map((doc) => this.task(doc));
   }
 
   async updateTask(
@@ -59,7 +59,7 @@ class TaskController extends RestController<ITask> {
     const doc = await Task.findOneAndUpdate(
       { task_id, status: "active", deleted_at: null, version: expectedVersion },
       { $set: patch, $unset: unset, $inc: { version: 1 } },
-      { new: true, lean: true, runValidators: true, session },
+      { returnDocument: "after", lean: true, runValidators: true, session },
     ).exec();
     if (!doc) return null;
     if (patch.title !== undefined || patch.assignee_id !== undefined || "assignee_id" in unset) {
@@ -71,14 +71,14 @@ class TaskController extends RestController<ITask> {
         reporter_id: doc.reporter_id,
       }, session);
     }
-    return this.task(doc as Record<string, unknown>);
+    return this.task(doc);
   }
 
   async deleteTask(task_id: string, session: ClientSession): Promise<TaskRecord | null> {
     const task = await Task.findOneAndUpdate(
       { task_id, status: "active", deleted_at: null },
       { $set: { deleted_at: new Date(), status: "archived" }, $inc: { version: 1 } },
-      { session, new: true, lean: true },
+      { session, returnDocument: "after", lean: true },
     ).exec();
     if (task) await TaskMember.deleteMany({ task_id }).session(session).exec();
     return task;

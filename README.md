@@ -19,7 +19,7 @@ Sign in -> workspace -> invite member -> create project + initial team -> open b
 | Layer | Current stack |
 |---|---|
 | Frontend | React 19, TypeScript, Vite 8, TanStack Router, Tailwind CSS 4, shadcn/Base UI, Lucide |
-| Backend | Node.js, TypeScript (ESM), Fastify 5, Mongoose 7, MongoDB |
+| Backend | Node.js 24, TypeScript (ESM), Fastify 5, Mongoose 9, MongoDB |
 | Auth/Security | bcryptjs, JWT/session flow, Zod validation, centralized server-side authorization |
 | Realtime | Socket.IO with events published after persistence |
 
@@ -70,7 +70,7 @@ npm --prefix backend ci
 
 Vynzo uses Mongoose with a MongoDB replica set. Prisma 6 mirrors the runtime collections. From `backend/`, run `npm run prisma:setup` when setting up the project or changing the Prisma schema. It checks collection coverage, validates the schema, pushes additive schema changes to MongoDB, runs the runtime index setup, and generates the client.
 
-Set `MONGODB_URI` for the API and use the same target for Prisma if you set `DATABASE_URL` explicitly. Mongoose owns runtime indexes, including sparse, partial, and TTL options. See the [backend script guide](backend/scripts/README.md) for explicit database operations.
+Set `MONGODB_URI` for the API. `prisma:setup` uses `DATABASE_URL` when supplied, then falls back to `MONGODB_URI` or the `DB_*` settings. Both schema setup and its index step use the selected database. Mongoose owns sparse, partial, and TTL indexes. See the [backend script guide](backend/scripts/README.md) for database operations.
 
 Run the [member naming migration](docs/DATABASE.md#member-naming-migration) before starting the updated app or running schema setup against an existing pre-rename database.
 

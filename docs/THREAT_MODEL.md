@@ -36,7 +36,7 @@ Trust boundaries: browser → HTTPS API → Mongo; unauthenticated invitee → i
 |---|---|---|---|---|
 | F1 | Stolen access token cannot be revoked: verification never checks `jti` against a denylist/session; logout revokes only the refresh family (`token.ts:66-93`, `authenticate.ts:37-43`, `identity.controller.ts:357-361`) | S, E | 6.4 | Open |
 | F2 | Password change leaves all sessions live — no `revokeFamily` or access-token revocation (`identity.controller.ts:363-372`) | S, E | 6.6 | Open |
-| F3 | No rate limit on invitation routes, including public `GET/POST /invitations/:token` and `/activate` (`workspace.routes.ts:249-468`; plugin is `global:false`, `build_app.ts:62`) | D | 7.0 | **Open, DREAD ≥ 7** |
+| F3 | High request volume against invitation routes | D | 7.0 before mitigation | Mitigated locally. All seven routes use the configured per-IP limit, with a 429 response and `Retry-After`. Staging ingress behavior remains open. |
 | F4 | `JWT_SECRET` also derives the webhook encryption key — one compromise forges tokens and decrypts webhook secrets (`integration.controller.ts:36-38`) | I, E | 6.0 | Open |
 | F5 | Public API keys have no expiry/revocation timestamps, only deletion (`integration.schema.ts:4-10`, `integration.controller.ts:127-134`) | S | 5.0 | Open |
 | F6 | Outbound webhook allowlist is syntactic only; an allowlisted hostname resolving to a private IP is not blocked (`integration.rules.ts:4-12`). Default empty allowlist rejects all hooks | S, I | 4.6 | Accepted, config-dependent |
@@ -48,7 +48,7 @@ Trust boundaries: browser → HTTPS API → Mongo; unauthenticated invitee → i
 
 DREAD ≥ 7 (named owner required before ship):
 
-- **F3 — invitation rate limiting.** Owner: backend maintainer. Add `config.rateLimit` to `validateInvitation`, `activateInvitation`, `acceptInvitation`, `createInvitation`, `resendInvitation`, `revokeInvitation`, `listInvitations` in `workspace.routes.ts` (same pattern as `auth.routes.ts:81-83`). Public token endpoints should get the tightest limit.
+- **F3 — invitation rate limiting.** The backend maintainer owns the limits. The [route tests](../backend/src/app/security.test.ts) verify that the quota applies across different tokens, workspaces, and invitation IDs. Verify the client IP seen through staging ingress before release.
 
 Recommended next, in order:
 

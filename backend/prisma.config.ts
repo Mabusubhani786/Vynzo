@@ -16,7 +16,4 @@ const buildUrl = (): string | undefined => {
 const url = buildUrl();
 if (url) process.env.DATABASE_URL = url;
 
-export default defineConfig({
-  schema: "prisma/schema.prisma",
-  datasource: url ? { url } : {},
-});
+export default defineConfig({ schema: "prisma/schema.prisma" });

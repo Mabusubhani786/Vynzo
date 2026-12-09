@@ -41,7 +41,7 @@ Existing databases need this migration before running the updated API, workers, 
 | --- | --- | --- |
 | `MONGODB_URI` | API, workers, setup scripts | Preferred connection string. Include the target database name and, for a local replica set, its replica set name. |
 | `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_NAME`, `DB_OPTIONS` | API and Prisma fallback | Builds an Atlas-style `mongodb+srv` URL when a full URI is absent. `DB_OPTIONS` holds the optional query string. |
-| `DATABASE_URL` | Prisma CLI and generated client | Optional override. Prisma configuration uses it before `MONGODB_URI` and the `DB_*` fallback. For setup, both clients should point to the same database. |
+| `DATABASE_URL` | Prisma CLI, generated client and `prisma:setup` | Optional setup target. Both stages of `prisma:setup` use it before `MONGODB_URI` and the `DB_*` fallback. Standalone `db:indexes` uses the API database settings. |
 | `VYNZO_TEST_MONGODB_URI` | Vitest and Playwright | Connection to a disposable replica set. Integration tests use isolated databases and remove their fixtures. |
 
 Set connection values in [`backend/.env`](../backend/.env.example) or inject them from the deployment environment. The browser connects to the API through `VITE_API_URL`. Keep MongoDB credentials on the backend.

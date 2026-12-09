@@ -94,6 +94,8 @@ Standard codes: `bad_request`, `unauthorized`, `forbidden`, `not_found`, `confli
 | POST | `/workspaces/:workspaceId/invitations/:invitationId/resend` | Resend invitation |
 | POST | `/workspaces/:workspaceId/invitations/:invitationId/revoke` | Revoke invitation |
 
+Invitation routes apply `RATE_LIMIT_MAX` per IP and route in a one-minute window. HTTP 429 includes `Retry-After` and the `rate_limited` error code.
+
 ## Projects / Board / Columns / Tasks
 
 | Method | Path | Purpose |

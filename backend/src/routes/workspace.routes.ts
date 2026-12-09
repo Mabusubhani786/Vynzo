@@ -250,6 +250,7 @@ export const registerWorkspaceRoutes = (server: FastifyInstance): void => {
     "/api/v1/workspaces/:workspaceId/invitations",
     {
       ...authenticate,
+      config: { rateLimit: {} },
       schema: {
         tags: ["Workspace"],
         summary: "Invite a member",
@@ -270,7 +271,7 @@ export const registerWorkspaceRoutes = (server: FastifyInstance): void => {
               token: z.string(),
             }),
           ),
-          ...errorResponses(401, 403, 409, 422, 500),
+          ...errorResponses(401, 403, 409, 422, 429, 500),
         },
       },
     },
@@ -301,11 +302,12 @@ export const registerWorkspaceRoutes = (server: FastifyInstance): void => {
     "/api/v1/workspaces/:workspaceId/invitations",
     {
       ...authenticate,
+      config: { rateLimit: {} },
       schema: {
         tags: ["Workspace"],
         summary: "List workspace invitations",
         params: workspaceParams,
-        response: { 200: successSchema(z.array(invitationViewSchema)), ...errorResponses(401, 403, 500) },
+        response: { 200: successSchema(z.array(invitationViewSchema)), ...errorResponses(401, 403, 429, 500) },
       },
     },
     async (request) => {
@@ -326,6 +328,7 @@ export const registerWorkspaceRoutes = (server: FastifyInstance): void => {
   server.post(
     "/api/v1/invitations/:token/activate",
     {
+      config: { rateLimit: {} },
       schema: {
         tags: ["Workspace"],
         summary: "Activate a new account from an invitation",
@@ -333,7 +336,7 @@ export const registerWorkspaceRoutes = (server: FastifyInstance): void => {
         body: activationBody,
         response: {
           200: successSchema(z.object({ workspace: workspaceSchema, auth: z.unknown() })),
-          ...errorResponses(401, 409, 422, 500),
+          ...errorResponses(401, 409, 422, 429, 500),
         },
       },
     },
@@ -351,6 +354,7 @@ export const registerWorkspaceRoutes = (server: FastifyInstance): void => {
     "/api/v1/workspaces/:workspaceId/invitations/:invitationId/resend",
     {
       ...authenticate,
+      config: { rateLimit: {} },
       schema: {
         tags: ["Workspace"],
         summary: "Resend an invitation",
@@ -370,7 +374,7 @@ export const registerWorkspaceRoutes = (server: FastifyInstance): void => {
               temporary_password: z.string().optional(),
             }),
           ),
-          ...errorResponses(401, 403, 404, 409, 500),
+          ...errorResponses(401, 403, 404, 409, 429, 500),
         },
       },
     },
@@ -400,6 +404,7 @@ export const registerWorkspaceRoutes = (server: FastifyInstance): void => {
   server.get(
     "/api/v1/invitations/:token",
     {
+      config: { rateLimit: {} },
       schema: {
         tags: ["Workspace"],
         summary: "Validate an invitation",
@@ -417,7 +422,7 @@ export const registerWorkspaceRoutes = (server: FastifyInstance): void => {
               status: z.enum(["pending", "accepted", "expired", "revoked"]),
             }),
           ),
-          ...errorResponses(404, 410, 500),
+          ...errorResponses(404, 410, 429, 500),
         },
       },
     },
@@ -429,11 +434,12 @@ export const registerWorkspaceRoutes = (server: FastifyInstance): void => {
     "/api/v1/invitations/:token/accept",
     {
       ...authenticate,
+      config: { rateLimit: {} },
       schema: {
         tags: ["Workspace"],
         summary: "Accept an invitation",
         params: tokenParam,
-        response: { 200: singleWorkspace, ...errorResponses(401, 403, 404, 410, 500) },
+        response: { 200: singleWorkspace, ...errorResponses(401, 403, 404, 410, 429, 500) },
       },
     },
     async (request) =>
@@ -449,11 +455,12 @@ export const registerWorkspaceRoutes = (server: FastifyInstance): void => {
     "/api/v1/workspaces/:workspaceId/invitations/:invitationId/revoke",
     {
       ...authenticate,
+      config: { rateLimit: {} },
       schema: {
         tags: ["Workspace"],
         summary: "Revoke an invitation",
         params: invitationParams,
-        response: { 200: successSchema(z.null()), ...errorResponses(401, 403, 404, 500) },
+        response: { 200: successSchema(z.null()), ...errorResponses(401, 403, 404, 429, 500) },
       },
     },
     async (request) => {

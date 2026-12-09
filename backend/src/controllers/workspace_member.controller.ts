@@ -55,9 +55,7 @@ class WorkspaceMemberController extends RestController<IWorkspaceMember> {
   }
 
   public listWorkspacesForMember(memberId: string) {
-    return WorkspaceMember.find({ member_id: memberId }).lean().exec() as Promise<
-      Array<Record<string, unknown>>
-    >;
+    return WorkspaceMember.find({ member_id: memberId }).lean().exec();
   }
 }
 

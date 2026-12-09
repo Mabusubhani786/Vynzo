@@ -1,7 +1,9 @@
 import mongoose from "mongoose";
 
 export const healthCheckHandler = async () => {
-  const collections = await mongoose.connection.db.listCollections().toArray();
+  const db = mongoose.connection.db;
+  if (!db) throw new Error("MongoDB connection unavailable");
+  const collections = await db.listCollections().toArray();
 
   const tables = collections.map((collection) => ({
     name: collection.name,

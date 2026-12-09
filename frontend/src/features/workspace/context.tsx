@@ -11,16 +11,18 @@ interface WorkspaceContextValue {
   create: (name: string) => Promise<Workspace>;
   refresh: () => Promise<void>;
   loading: boolean;
+  loadFailed: boolean;
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const memberId = useAppStore((state) => state.member?.member_id ?? null);
-  const [snapshot, setSnapshot] = useState<{ memberId: string | null; workspaces: Workspace[] } | null>(null);
+  const [snapshot, setSnapshot] = useState<{ memberId: string | null; workspaces: Workspace[]; loadFailed?: boolean } | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const workspaces = snapshot?.memberId === memberId ? snapshot.workspaces : [];
   const loading = Boolean(memberId && snapshot?.memberId !== memberId);
+  const loadFailed = snapshot?.memberId === memberId && snapshot.loadFailed === true;
 
   const refresh = useCallback(async () => {
     await bootstrapAuth();
@@ -37,7 +39,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void Promise.resolve().then(refresh).catch(() => {
-      if ((useAppStore.getState().member?.member_id ?? null) === memberId) setSnapshot({ memberId, workspaces: [] });
+      if ((useAppStore.getState().member?.member_id ?? null) === memberId) {
+        setSnapshot({ memberId, workspaces: [], loadFailed: true });
+      }
     });
   }, [refresh, memberId]);
 
@@ -50,7 +54,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   return (
     <WorkspaceContext.Provider
-      value={{ workspaces, selectedId: loading || !memberId ? null : selectedId, select: setSelectedId, create, refresh, loading }}
+      value={{ workspaces, selectedId: loading || loadFailed || !memberId ? null : selectedId, select: setSelectedId, create, refresh, loading, loadFailed }}
     >
       {children}
     </WorkspaceContext.Provider>

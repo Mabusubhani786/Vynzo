@@ -11,7 +11,7 @@
     "verify": "npm run build && npm test && npm run openapi:check && npm run db:check",
     "openapi:check": "node --import tsx scripts/openapi/spec.ts check",
     "openapi:generate": "node --import tsx scripts/openapi/spec.ts generate",
-    "prisma:setup": "npm run db:check && npm run prisma:validate && npm run db:push && npm run db:indexes && npm run prisma:generate",
+    "prisma:setup": "npm run db:check && npm run prisma:validate && npm run db:push && npm run db:indexes -- --prisma-target && npm run prisma:generate",
     "prisma:validate": "prisma validate --schema prisma/schema.prisma",
     "prisma:generate": "prisma generate --schema prisma/schema.prisma",
     "db:check": "node --import tsx scripts/checks/prisma-collections.ts",
@@ -34,12 +34,12 @@
     "@fastify/rate-limit": "^11.3.0",
     "@fastify/swagger": "^9.9.5",
     "@fastify/swagger-ui": "^6.1.5",
-    "@prisma/client": "^7.10.1",
+    "@prisma/client": "6.19.3",
     "bcryptjs": "^3.0.3",
     "dotenv": "^16.3.1",
     "fastify": "^5.8.4",
     "fastify-type-provider-zod": "^7.0.0",
-    "mongoose": "^7.5.0",
+    "mongoose": "^9.13.3",
     "nodemailer": "^10.6.1",
     "pino": "^10.4.0",
     "socket.io": "^4.8.4",
@@ -48,14 +48,15 @@
   },
   "overrides": {
     "@prisma/config": {
-      "effect": "3.22.1"
+      "effect": "3.22.1",
+      "deepmerge-ts": "8.0.0"
     }
   },
   "devDependencies": {
     "@types/node": "^25.6.0",
     "@types/nodemailer": "^8.0.2",
     "nodemon": "^3.1.14",
-    "prisma": "^7.10.1",
+    "prisma": "6.19.3",
     "socket.io-client": "4.8.4",
     "tsx": "^4.12.0",
     "typescript": "^6.0.2",

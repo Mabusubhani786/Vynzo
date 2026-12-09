@@ -77,14 +77,16 @@ const publicProject = ({ project_id, workspace_id, name, description, status, vi
   ...(primary_board_id ? { primary_board_id } : {}),
 });
 
-function taskNotices(task: TaskRecord, actorId: string, mode: "created" | "updated" | "moved"): NoticeIntent[] {
+function taskNotices(task: TaskRecord, actorId: string, mode: "assigned" | "updated" | "moved"): NoticeIntent[] {
   const notices: NoticeIntent[] = [];
   if (task.assignee_id && task.assignee_id !== actorId) {
-    notices.push({ memberId: task.assignee_id, title: mode === "created" ? `Task assigned: ${task.title}` : `Task updated: ${task.title}` });
+    notices.push({ memberId: task.assignee_id, title: `Task ${mode}: ${task.title}` });
   }
   if (mode !== "moved" && task.description) {
     for (const memberId of findMentionIds(task.description)) {
-      if (memberId !== actorId) notices.push({ memberId, title: "You were mentioned on a task", dedupeKey: `description:${task.task_id}:mention` });
+      if (memberId !== actorId && memberId !== task.assignee_id) {
+        notices.push({ memberId, title: "You were mentioned on a task", dedupeKey: `description:${task.task_id}:mention` });
+      }
     }
   }
   return notices;
@@ -210,7 +212,7 @@ class DomainController {
     const team = await Team.findOneAndUpdate(
       { team_id: teamId, workspace_id: project.workspace_id, status: "active" },
       { $inc: { association_revision: 1 } },
-      { new: true, lean: true, session },
+      { returnDocument: "after", lean: true, session },
     ).exec();
     if (!team) throw invalid("Team is not eligible for this project");
     return team;
@@ -807,7 +809,7 @@ class DomainController {
         reporter_id: actor.member_id,
         position: (last?.position ?? -1) + 1,
       }, session);
-      record(project.workspace_id, { projectId, type: "task.created", resourceId: task.task_id, actorId: actor.member_id, version: task.version }, taskNotices(task, actor.member_id, "created"));
+      record(project.workspace_id, { projectId, type: "task.created", resourceId: task.task_id, actorId: actor.member_id, version: task.version }, taskNotices(task, actor.member_id, "assigned"));
       return task;
     });
     return result;
@@ -849,7 +851,8 @@ class DomainController {
         ...(due_date === null ? { due_date: "" } : {}),
       }, session);
       if (!updated) throw conflict("Stale task version");
-      record(project.workspace_id, { projectId: project.project_id, type: "task.updated", resourceId: taskId, actorId: actor.member_id, version: updated.version }, taskNotices(updated, actor.member_id, "updated"));
+      const noticeType = updated.assignee_id !== task.assignee_id ? "assigned" : "updated";
+      record(project.workspace_id, { projectId: project.project_id, type: "task.updated", resourceId: taskId, actorId: actor.member_id, version: updated.version }, taskNotices(updated, actor.member_id, noticeType));
       return updated;
     });
     return result;

@@ -76,7 +76,7 @@ describe.runIf(Boolean(uri))("project, board, and team-owned tasks", () => {
     const secondary = (await domain.saveBoard(owner, project.project_id, undefined, "Secondary"))!;
     const secondaryColumn = (await domain.getBoard(owner, project.project_id, secondary.board_id)).columns[0]!.column_id;
     await Project.updateOne({ project_id: project.project_id }, { $unset: { primary_board_id: "", primary_columns: "" } });
-    const base = { project_id: project.project_id, title: "Imported task", reporter_id: owner.member_id, team_id: project.team_ids[0] };
+    const base = { project_id: project.project_id, title: "Imported task", reporter_id: owner.member_id, team_id: project.team_ids[0]! };
     await Task.create([
       { ...base, task_id: "side-task", board_id: secondary.board_id, column_id: secondaryColumn, position: 0 },
       { ...base, task_id: "imported-task", board_id: "imported-board", column_id: "imported-column", position: 1 },

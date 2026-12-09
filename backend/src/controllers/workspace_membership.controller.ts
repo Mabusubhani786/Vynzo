@@ -41,7 +41,7 @@ class WorkspaceMembershipController extends RestController<IWorkspaceMembership>
     const previous = await WorkspaceMembership.findOneAndUpdate(
       { workspace_id: input.workspace_id, member_id: memberId },
       { $set: { role_code: input.role_code, status: "active" } },
-      { upsert: true, new: false },
+      { upsert: true, returnDocument: "before" },
     ).lean().exec();
     if (previous?.status !== "active") {
       await Workspace.updateOne(
@@ -78,7 +78,7 @@ class WorkspaceMembershipController extends RestController<IWorkspaceMembership>
     const previous = await WorkspaceMembership.findOneAndUpdate(
       { workspace_id: input.workspace_id, member_id: memberId },
       { $set: { role_code: input.role_code, status: "active" } },
-      { upsert: true, new: false, session },
+      { upsert: true, returnDocument: "before", session },
     ).lean().exec();
     if (previous?.status !== "active") {
       await Workspace.updateOne(

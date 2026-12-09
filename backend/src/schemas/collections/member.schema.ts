@@ -5,7 +5,7 @@ import type {
 } from "@/schemas/types/member.types.ts";
 import { collectionOptions } from "./collection_options.ts";
 
-export const memberSchema = new mongoose.Schema<MemberDocument>(
+export const memberSchema: mongoose.Schema<MemberDocument> = new mongoose.Schema<MemberDocument>(
   {
     app_name: { type: String, trim: true, default: "vynzo" },
     member_id: { type: String, required: true, trim: true, unique: true, sparse: true },
@@ -33,7 +33,6 @@ Object.assign(memberSchema.path("workspace_id"), {
   checkRequired: (value: unknown) => typeof value === "string",
 });
 
-memberSchema.index({ email: 1 }, { unique: true, sparse: true });
 memberSchema.index({ app_name: 1, workspace_id: 1 });
 
 export const Member: Model<MemberDocument> =

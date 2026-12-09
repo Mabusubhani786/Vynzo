@@ -121,6 +121,8 @@ See [PRD coverage](../prd-coverage.md). Use existing Fastify prehandlers, Zod in
 
 ### BE-12 — Complete activity and notice delivery
 
+- [x] Use distinct assignment and move notices. Deliver one notice when a task description mentions the assignee or a comment mentions a participant who would already receive a notice. Integration tests exercise persisted delivery and an edit that retains the comment mention.
+- [x] Save invitation activity in the same transaction as creation, resend, revocation, activation and acceptance. Integration tests verify that a failed activity write rolls back the invitation and inbox notice or preserves the original invitation and membership state.
 - [x] Build the event matrix for PRD §§5.12–5.13 from workspace, domain and collaboration controllers. Trace project creation, invitation lifecycle, membership changes, comment activity, assignment and relevant changes to assigned tasks. Add missing records through existing transaction boundaries. Never include raw invitation/session credentials in activity.
 - [x] Keep the stable event ID and per-recipient uniqueness. Coordinate DB-06 to retry notice creation after commit without blocking a successful task action. Recheck recipient access at delivery and linked-resource open. Preserve existing inbox item types and same-user mark-read scope.
 - [ ] Verify each added event, no record after rollback, retry without duplicate, delivery after restart, and revoked-user denial. Update OpenAPI if the response changes.

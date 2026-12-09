@@ -56,7 +56,7 @@ The following technologies are identified in the supplied stack document as alre
 | Language | TypeScript 6 | Keep |
 | API framework | Fastify 5 | Keep |
 | Database | MongoDB | Keep |
-| ODM | Mongoose 7 | Keep |
+| ODM | Mongoose 9 | Runtime persistence |
 | Password hashing | bcryptjs | Keep initially; use secure parameters |
 | Token utilities | Existing JWT helper | Review and standardize session handling |
 | Configuration | dotenv | Keep |
@@ -161,7 +161,7 @@ The following resources are approved as **component sources and implementation a
 | Authentication | `@fastify/jwt` or reviewed existing JWT integration | Essential | Signed access tokens |
 | Cookie handling | `@fastify/cookie` | Recommended | Secure HTTP-only refresh/session cookies where cookie-based sessions are selected |
 | Password hashing | bcryptjs | Existing | Password hashing with secure cost parameters |
-| Database | MongoDB + Mongoose 7 | Existing | Durable application data |
+| Database | MongoDB + Mongoose 9 | Existing | Durable application data |
 | Real-time server | `socket.io` | Essential | Authorized live event delivery |
 | Redis client | `ioredis` | When async jobs or multi-instance coordination are introduced | Redis connection for queues and shared coordination; do not add Redis as a mandatory MVP dependency without a concrete use case |
 | Socket.IO scaling | `@socket.io/redis-adapter` | Only when horizontally scaling real-time servers | Cross-instance room/event delivery; not needed for a single API/realtime instance |
@@ -555,7 +555,7 @@ These are sequencing decisions, not permanent prohibitions. Revisit them when me
 | API | REST + versioned OpenAPI specification; Swagger UI for interactive documentation |
 | Backend validation | Zod + Fastify Zod provider |
 | Authentication | Existing JWT integration, standardized session lifecycle |
-| Database | MongoDB + Mongoose 7 |
+| Database | MongoDB + Mongoose 9 |
 | Real-time server | Socket.IO |
 | Cache/coordination | Redis when async jobs or multi-instance coordination are introduced |
 | Background jobs | BullMQ for Release 2 / scheduled asynchronous workloads |

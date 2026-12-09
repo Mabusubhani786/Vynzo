@@ -3,10 +3,10 @@ import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { promisify } from "node:util";
 import mongoose from "mongoose";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildApp } from "@/app/build_app.ts";
 import { cleanLegacySessionFields } from "@/infrastructure/db/legacy-session-cleanup.ts";
-import { MemberNotification } from "@/schemas/collections/collaboration.schema.ts";
+import { MemberNotification, ProjectActivity } from "@/schemas/collections/collaboration.schema.ts";
 import { ProjectEventOutbox, ProjectWebhook, TaskRecurrence, WebhookDelivery } from "@/schemas/collections/integration.schema.ts";
 import { Invitation } from "@/schemas/collections/invitation.schema.ts";
 import { Role } from "@/schemas/collections/role.schema.ts";
@@ -16,16 +16,30 @@ import { MemberAuthToken } from "@/schemas/collections/member_auth_token.schema.
 import { parseSeedFile, seedRoles } from "@/seeds/roles.seed.ts";
 import { hashToken } from "@/shared/auth/token.ts";
 import { onProjectChange, projectTransaction } from "@/shared/realtime/project-events.ts";
+import { collaboration, dispatchNotices } from "./collaboration.controller.ts";
 import domain from "./domain.controller.ts";
 import identity from "./identity.controller.ts";
 import { generateRecurrences, integrations, queueWebhookDeliveries } from "./integration.controller.ts";
 import { recurrenceTaskId } from "./integration.rules.ts";
+import workspace from "./workspace.controller.ts";
 
 const uri = process.env.VYNZO_TEST_MONGODB_URI;
 const run = promisify(execFile);
 const register = (name: string) => identity.register({
   name, email: `${randomUUID()}@example.test`, password: "vynzo-fixture-password",
 });
+
+function testDatabaseUri(uri: string, name: string) {
+  const source = new mongoose.mongo.MongoClient(uri).options.credentials?.source;
+  // Preserve multi-host seed lists and the original URI's implicit authentication database.
+  const [connection, ...options] = uri.split("?");
+  const target = connection!.replace(/^(mongodb(?:\+srv)?:\/\/[^/]+)(?:\/.*)?$/, `$1/${name}`);
+  const query = new URLSearchParams(options.join("?"));
+  if (source && ![...query.keys()].some((key) => key.toLowerCase() === "authsource")) {
+    query.set("authSource", source);
+  }
+  return `${target}?${query}`;
+}
 
 describe.runIf(Boolean(uri))("database delivery and legacy safety", () => {
   beforeAll(async () => {
@@ -56,6 +70,84 @@ describe.runIf(Boolean(uri))("database delivery and legacy safety", () => {
       title: "Database task", team_id: board.teams[0]!.team_id, column_id: board.columns[0]!.column_id,
     } };
   }
+
+  async function joinProjectTeam(owner: Awaited<ReturnType<typeof register>>["member"], teamId: string) {
+    const { member } = await register("Teammate");
+    const { token } = await workspace.createInvitation(owner, owner.workspace_id, { email: member.email, role_code: "EMPLOYEE" });
+    await workspace.acceptInvitation(member, token);
+    await domain.addTeamMember(owner, teamId, member.member_id, "TEAM_MEMBER");
+    return member;
+  }
+
+  it("notifies a teammate of an assignment made through a task edit", async () => {
+    const { owner, project, taskInput } = await projectFixture();
+    const teammate = await joinProjectTeam(owner, taskInput.team_id);
+    const task = await domain.createTask(owner, project.project_id, taskInput);
+    await domain.updateTask(owner, task.task_id, { assignee_id: teammate.member_id, expected_version: task.version });
+    await dispatchNotices();
+    const { notices } = await collaboration.notifications(teammate);
+    expect(notices).toEqual([expect.objectContaining({ task_id: task.task_id, title: "Task assigned: Database task" })]);
+  });
+
+  it("identifies a board move in the assignee's inbox", async () => {
+    const { owner, project, taskInput } = await projectFixture();
+    const teammate = await joinProjectTeam(owner, taskInput.team_id);
+    const task = await domain.createTask(owner, project.project_id, { ...taskInput, assignee_id: teammate.member_id });
+    const { columns } = await domain.getBoard(owner, project.project_id);
+    await domain.moveTask(owner, task.task_id, { column_id: columns[1]!.column_id, position: 0, expected_version: task.version });
+    await dispatchNotices();
+    const { notices } = await collaboration.notifications(teammate);
+    expect(notices.map(({ title }) => title)).toEqual(expect.arrayContaining(["Task moved: Database task"]));
+  });
+
+  it("delivers one assignment notice when the assignee is mentioned in the description", async () => {
+    const { owner, project, taskInput } = await projectFixture();
+    const teammate = await joinProjectTeam(owner, taskInput.team_id);
+    const task = await domain.createTask(owner, project.project_id, {
+      ...taskInput, assignee_id: teammate.member_id, description: `@[${teammate.member_id}] Please review`,
+    });
+    await dispatchNotices();
+    const { notices } = await collaboration.notifications(teammate);
+    expect(notices).toEqual([expect.objectContaining({ task_id: task.task_id, title: "Task assigned: Database task" })]);
+  });
+
+  it("delivers one notice when a comment mentions the assignee", async () => {
+    const { owner, project, taskInput } = await projectFixture();
+    const teammate = await joinProjectTeam(owner, taskInput.team_id);
+    const task = await domain.createTask(owner, project.project_id, taskInput);
+    await domain.updateTask(owner, task.task_id, { assignee_id: teammate.member_id, expected_version: task.version });
+    await dispatchNotices();
+    const content = `@[${teammate.member_id}] Please review`;
+    const comment = await collaboration.addComment(owner, task.task_id, content);
+    await dispatchNotices();
+    await collaboration.changeComment(owner, task.task_id, comment.comment_id, `${content} today`);
+    await dispatchNotices();
+    const { notices } = await collaboration.notifications(teammate);
+    expect(notices).toHaveLength(2);
+    expect(notices.filter((notice) => notice.title === "You were mentioned on a task")).toHaveLength(1);
+  });
+
+  it("rolls back an invitation and its inbox notice when its activity cannot be saved", async () => {
+    const [{ member: owner }, { member: recipient }] = await Promise.all([register("Owner"), register("Recipient")]);
+    vi.spyOn(ProjectActivity, "create").mockRejectedValueOnce(new Error("Activity write failed"));
+    await expect(workspace.createInvitation(owner, owner.workspace_id, {
+      email: recipient.email, role_code: "EMPLOYEE",
+    })).rejects.toThrow("Activity write failed");
+    expect(await Invitation.exists({ workspace_id: owner.workspace_id, email: recipient.email })).toBeNull();
+    expect(await MemberNotification.exists({ workspace_id: owner.workspace_id, member_id: recipient.member_id })).toBeNull();
+  });
+
+  it("leaves an invitation usable when its acceptance activity cannot be saved", async () => {
+    const [{ member: owner }, { member: recipient }] = await Promise.all([register("Owner"), register("Recipient")]);
+    const { token, invitation } = await workspace.createInvitation(owner, owner.workspace_id, {
+      email: recipient.email, role_code: "EMPLOYEE",
+    });
+    vi.spyOn(ProjectActivity, "create").mockRejectedValueOnce(new Error("Activity write failed"));
+    await expect(workspace.acceptInvitation(recipient, token)).rejects.toThrow("Activity write failed");
+    await expect(domain.requireWorkspaceMember(owner.workspace_id, recipient.member_id)).rejects.toMatchObject({ statusCode: 404 });
+    await workspace.acceptInvitation(recipient, token);
+    expect(await ProjectActivity.countDocuments({ resource_id: invitation.invitation_id, type: "invitation.accepted" })).toBe(1);
+  });
 
   it("keeps legacy notices readable and stores and deduplicates invitation notices through HTTP", async () => {
     const [sender, recipient, stranger] = await Promise.all([register("Sender"), register("Recipient"), register("Stranger")]);
@@ -114,14 +206,6 @@ describe.runIf(Boolean(uri))("database delivery and legacy safety", () => {
 
   it("migrates representative pre-rename data without changing identities and can safely rerun", async () => {
     const name = `vynzo_renames_${randomUUID().replaceAll("-", "")}`;
-    const source = new mongoose.mongo.MongoClient(uri!).options.credentials?.source;
-    // Preserve multi-host seed lists and the original URI's implicit authentication database.
-    const [connection, ...options] = uri!.split("?");
-    const target = connection!.replace(/^(mongodb(?:\+srv)?:\/\/[^/]+)(?:\/.*)?$/, `$1/${name}`);
-    const query = new URLSearchParams(options.join("?"));
-    if (source && ![...query.keys()].some((key) => key.toLowerCase() === "authsource")) {
-      query.set("authSource", source);
-    }
     const db = mongoose.connection.getClient().db(name);
     const account = await db.collection("user").insertOne({ user_id: "legacy-member", user_name: "legacy", password: "fixture-hash" });
     const session = await db.collection("user_auth_token").insertOne({ user_id: "legacy-member", token_hash: "fixture-token-hash" });
@@ -137,7 +221,7 @@ describe.runIf(Boolean(uri))("database delivery and legacy safety", () => {
     });
     const migrate = (...args: string[]) => run(process.execPath, [
       "--import", "tsx", "scripts/maintenance/migrate-member-names.ts", ...args,
-    ], { env: { ...process.env, MONGODB_URI: `${target}?${query}` } });
+    ], { env: { ...process.env, MONGODB_URI: testDatabaseUri(uri!, name) } });
 
     try {
       const preview = await migrate();
@@ -177,7 +261,7 @@ describe.runIf(Boolean(uri))("database delivery and legacy safety", () => {
     const task = await domain.createTask(owner, project.project_id, taskInput);
     const fields = {
       member_id: owner.member_id, project_id: project.project_id,
-      workspace_id: project.workspace_id, kind: "task", title: "Inbox history",
+      workspace_id: project.workspace_id, kind: "task" as const, title: "Inbox history",
     };
     const oldNotice = await MemberNotification.create({ ...fields, task_id: task.task_id, notification_id: randomUUID(), event_id: randomUUID() });
     await MemberNotification.insertMany(Array.from({ length: 100 }, () => ({
@@ -247,6 +331,27 @@ describe.runIf(Boolean(uri))("database delivery and legacy safety", () => {
     }
   });
 
+  it("installs setup indexes on the Prisma database when the runtime URI differs", async () => {
+    const id = randomUUID().replaceAll("-", "");
+    const target = mongoose.connection.getClient().db(`vynzo_index_target_${id}`);
+    const runtime = mongoose.connection.getClient().db(`vynzo_index_runtime_${id}`);
+    const runIndexes = (...args: string[]) => run(process.execPath, ["--import", "tsx", "scripts/database/ensure-indexes.ts", ...args], {
+      env: { ...process.env, DATABASE_URL: testDatabaseUri(uri!, target.databaseName), MONGODB_URI: testDatabaseUri(uri!, runtime.databaseName) },
+    });
+    try {
+      await runIndexes("--prisma-target");
+      expect(await target.listCollections({ name: "member" }).hasNext()).toBe(true);
+      expect(await target.collection("member").indexes()).toEqual(expect.arrayContaining([
+        expect.objectContaining({ name: "member_name_1", unique: true, sparse: true }),
+      ]));
+      expect(await runtime.listCollections().toArray()).toEqual([]);
+      await runIndexes();
+      expect(await runtime.listCollections({ name: "member" }).hasNext()).toBe(true);
+    } finally {
+      await Promise.all([target.dropDatabase(), runtime.dropDatabase()]);
+    }
+  }, 30_000);
+
   it("serializes cancellation, competing generation, and the recurring occurrence across retries", async () => {
     const { owner, project, taskInput } = await projectFixture();
     const now = new Date();
@@ -305,9 +410,10 @@ describe.runIf(Boolean(uri))("database delivery and legacy safety", () => {
   });
 
   it("installs the live unique, claim, and TTL indexes", async () => {
-    const [notices, outbox, receipts, recurrences] = await Promise.all(
-      [MemberNotification, ProjectEventOutbox, WebhookDelivery, TaskRecurrence].map((model) => model.collection.indexes()),
+    const [members, notices, outbox, receipts, recurrences] = await Promise.all(
+      [Member, MemberNotification, ProjectEventOutbox, WebhookDelivery, TaskRecurrence].map((model) => model.collection.indexes()),
     );
+    expect(members).toEqual(expect.arrayContaining([expect.objectContaining({ key: { email: 1 }, unique: true, sparse: true })]));
     expect(notices).toEqual(expect.arrayContaining([expect.objectContaining({ key: { member_id: 1, event_id: 1 }, unique: true })]));
     expect(outbox).toEqual(expect.arrayContaining([
       expect.objectContaining({ key: { event_id: 1 }, unique: true }),

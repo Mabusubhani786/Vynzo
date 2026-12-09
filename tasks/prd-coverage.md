@@ -2,6 +2,8 @@
 
 Rechecked December 5, 2026 against `9bd453d`. The [main PRD](../PRD/Vynzo_PRD.md) and [workspace/project PRD](../PRD/workspace_project_team_task_prd.md) define expected behavior. The [E2E checklist](todo.md) records local runs and links to pending module work.
 
+The December 9 follow-up closes implementation gaps in invitation rate limiting and activity, assignment and move notices, workspace-list recovery, and keyboard navigation through inbox history. It also restores the MongoDB schema tooling and extends the browser coverage for recurring tasks. Staging evidence, the full accessibility and role matrix, and the deferred product decisions remain open in the [acceptance index](acceptance-index.md).
+
 | PRD | Present implementation and remaining work | Owner |
 |---|---|---|
 | §3 Roles and access | Workspace and project checks exist. The workspace capability and create endpoint allow active, explicit project managers to create projects in the same workspace. Owners retain role changes. Admins may remove regular members. The approved release policy retains shipped owner rights, role names, team eligibility and optional individual assignment. | BE-09, BE-15, FE-05 |

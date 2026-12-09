@@ -27,7 +27,7 @@ import { ProjectEventOutbox, TaskRecurrence, WebhookDelivery } from "../schemas/
 import { startDueReminders } from "../controllers/productivity.notifications.ts";
 import { registerIntegrationRoutes } from "../routes/integration.routes.ts";
 import { startIntegrationWorkers } from "../controllers/integration.controller.ts";
-import { installErrorHandler } from "../shared/errors/index.ts";
+import { AppError, installErrorHandler } from "../shared/errors/index.ts";
 import { logger } from "../shared/utils/logger.ts";
 import { installProjectSockets } from "../shared/realtime/socket.ts";
 import { errorSchema, fail, ok, serializeDocumentIds, successSchema } from "../shared/utils/response.ts";
@@ -59,7 +59,12 @@ export const buildApp = async (options: BuildAppOptions = {}) => {
     exposedHeaders: ["Link", "X-Request-Id"],
   });
   await app.register(cookie);
-  await app.register(rateLimit, { global: false, max: env.RATE_LIMIT_MAX, timeWindow: "1 minute" });
+  await app.register(rateLimit, {
+    global: false,
+    max: env.RATE_LIMIT_MAX,
+    timeWindow: "1 minute",
+    errorResponseBuilder: () => new AppError(429, "rate_limited", "Too many requests. Try again shortly."),
+  });
   await app.register(swagger, {
     openapi: {
       openapi: "3.1.0",

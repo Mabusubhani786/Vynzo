@@ -85,6 +85,7 @@ Use the [UI design plan](ui-design.md) for layouts and states and the [coverage 
 - [ ] Verify `src/routes/__mainLayout/notifications.tsx` and `src/features/collaboration/project-activity.tsx` against UI-05. Where BE-12 adds supported event types, reuse the existing notice and activity components and handle generic fallbacks.
 - [ ] Confirm independent mark-read state, safe unavailable links after access changes and readable activity for removed resources. Verify a new comment renders for a second authorized session.
 - [x] Wire inbox history to the BE-16 cursor. Chrome covers retry, an empty page with older history, a last page and returning to the newest page. The invitation journey covers individual mark-read.
+- [x] Preserve native link semantics for inbox pagination. The 320 px Chrome journey follows a history link with the keyboard after a failed first request.
 - [x] Keep inbox mark-read operations independent and distinguish Task and Invitation rows. Revalidate the selected activity page during a live refresh, preserve its cursor and back navigation, and clear activity on access errors.
 
 ### FE-10 — Verify roadmap surfaces and close UI gaps
@@ -96,6 +97,7 @@ Use the [UI design plan](ui-design.md) for layouts and states and the [coverage 
 ### FE-11 — Investigate intermittent route fetch failures
 
 - [x] Fix the reproduced workspace failure when the response is interrupted during JSON parsing. Workspace and project loaders handle unavailable resources, and the workspace error offers retry. The tracked Chrome regression injects an interrupted response and recovers without a full page reload. Dev-server fetch errors still appeared during navigation in the passing suite.
+- [x] Show a workspace-list fetch error and recover with the existing Refresh control. The browser test forces the initial failure and uses the keyboard to recover.
 
 ### FE-12 — Complete search and filter acceptance
 

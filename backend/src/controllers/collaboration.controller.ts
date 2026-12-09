@@ -51,7 +51,7 @@ export async function dispatchNotices(now = new Date(), eventId?: string) {
     const row = await ProjectEventOutbox.findOneAndUpdate(
       { notice_next_at: { $lte: now }, ...(eventId ? { event_id: eventId } : {}) },
       { $set: { notice_claim_id: claim, notice_next_at: new Date(now.getTime() + 120_000) } },
-      { sort: { notice_next_at: 1 }, new: true },
+      { sort: { notice_next_at: 1 }, returnDocument: "after" },
     ).lean().exec();
     if (!row) return;
     const { resourceId } = JSON.parse(row.payload) as { resourceId: string };
@@ -102,9 +102,12 @@ export const collaboration = {
       const participants = [...new Set([task.reporter_id, task.assignee_id])].filter(
         (memberId): memberId is string => Boolean(memberId && memberId !== actor.member_id),
       );
-      const notices = participants.map((memberId) => ({ memberId, title: `New comment on ${task.title}` }));
+      const mentions = commentMentions(content, actor.member_id, commentId);
+      const mentioned = new Set(mentions.map(({ memberId }) => memberId));
+      const notices = participants.filter((memberId) => !mentioned.has(memberId))
+        .map((memberId) => ({ memberId, title: `New comment on ${task.title}` }));
       record(project.workspace_id, { projectId: task.project_id, type: "comment.created", resourceId: taskId, actorId: actor.member_id },
-        [...notices, ...commentMentions(content, actor.member_id, commentId)]);
+        [...notices, ...mentions]);
       return created!;
     });
     return comment.toObject();
@@ -116,7 +119,7 @@ export const collaboration = {
       const { task, project } = await domainController.taskInTransaction(actor, taskId, session);
       const changed = content === undefined
         ? await TaskComment.findOneAndDelete(filter, { session }).lean().exec()
-        : await TaskComment.findOneAndUpdate(filter, { $set: { content } }, { new: true, session }).lean().exec();
+        : await TaskComment.findOneAndUpdate(filter, { $set: { content } }, { returnDocument: "after", session }).lean().exec();
       if (!changed) throw new AppError(404, "not_found", "Comment not found");
       record(project.workspace_id, { projectId: task.project_id, type: content === undefined ? "comment.deleted" : "comment.updated",
         resourceId: taskId, actorId: actor.member_id }, content === undefined ? [] : commentMentions(content, actor.member_id, commentId));
@@ -163,7 +166,7 @@ export const collaboration = {
       }
     }));
     const active = await Task.find({
-      task_id: { $in: taskNotices.map((row) => row.task_id) }, deleted_at: null,
+      task_id: { $in: taskNotices.flatMap((row) => row.task_id ? [row.task_id] : []) }, deleted_at: null,
     }).select("task_id project_id").lean().exec();
     const tasks = new Map(active.map((task) => [task.task_id, task.project_id]));
     const invites = new Map<string, string>();
@@ -174,7 +177,7 @@ export const collaboration = {
           workspace_id: { $in: invitationNotices.map((row) => row.workspace_id) }, app_name: "vynzo", status: "active",
         }).select("workspace_id").lean().exec();
         const pending = await Invitation.find({
-          invitation_id: { $in: invitationNotices.map((row) => row.invitation_id) }, email: recipient.email,
+          invitation_id: { $in: invitationNotices.flatMap((row) => row.invitation_id ? [row.invitation_id] : []) }, email: recipient.email,
           workspace_id: { $in: workspaces.map((workspace) => workspace.workspace_id) }, app_name: "vynzo",
           revoked_at: null, accepted_at: null, expires_at: { $gt: new Date() },
         }).select("invitation_id workspace_id").lean().exec();

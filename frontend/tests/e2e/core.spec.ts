@@ -32,6 +32,18 @@ test("workspace navigation can retry an interrupted response", async ({ page }) 
   await expect(page.getByRole("heading", { name: "Workspace Recovery's Workspace" })).toBeVisible();
 });
 
+test("the workspace list can recover after its initial request fails", async ({ page }) => {
+  let unavailable = true;
+  await page.route(/\/api\/v1\/workspaces$/, (route) =>
+    unavailable ? route.abort("failed") : route.continue());
+  await signUp(page, "Workspace List Recovery", `recovery-${randomUUID()}@example.test`);
+  await expect(page.getByRole("alert")).toHaveText("Unable to load workspaces.");
+  unavailable = false;
+  await page.getByRole("button", { name: "Refresh", exact: true }).press("Enter");
+  await expect(page.getByText("Workspace List Recovery's Workspace", { exact: true })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
 test("notification history survives an empty page and a retry at a narrow viewport", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });

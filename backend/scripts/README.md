@@ -16,7 +16,7 @@ Run these commands from `backend/`.
 
 ## Explicit database operations
 
-- `npm run db:indexes` reruns the runtime index setup on its own.
+- `npm run db:indexes` reruns index setup on the database configured for the API. When called by `prisma:setup`, it uses the Prisma database selected for that setup.
 - `npm run db:seed` loads system roles, sample members, and the sample workspace in that order. Reruns update role definitions and preserve existing members and workspaces. Use `npm run db:seed -- --roles-only` on shared databases. Sample accounts use a known development password.
 - `npm run db:sessions:clean` counts legacy session fields.
 - `npm run db:members:normalize-workspace-ids` counts null or missing member workspace IDs.

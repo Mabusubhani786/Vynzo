@@ -53,7 +53,7 @@
 
 - [x] Audit both lockfiles with `npm audit --omit=dev`. Update Vite to 8.1.6 and shadcn to 4.23.1, apply compatible transitive updates, and scope the existing backend `ws` 8.23.1 version to the frontend Engine.IO client. The npm frontend production-dependency audit reports zero advisories.
 - [x] Apply the compatible `minimatch` update and scope the Effect 3.22.1 patch to Prisma tooling on the backend.
-- [ ] Resolve three remaining high-severity backend dependency entries in the `deepmerge-ts` → `@prisma/config` → `prisma` chain. The audit suggests replacing Prisma with a major version outside the release’s MongoDB connector line. Test any compatibility fix against the MongoDB schema, index and migration workflows.
+- [x] Use Mongoose 9.13.3 and its patched MongoDB driver. Pin Prisma CLI and Client to MongoDB-compatible 6.19.3 and override `deepmerge-ts` only under `@prisma/config`. The December 9 audit of both lockfiles with `npm audit --omit=dev` reported zero advisories. Prisma 6 is outside regular upstream support, so connector maintenance remains a release dependency.
 
 ## Local acceptance evidence
 

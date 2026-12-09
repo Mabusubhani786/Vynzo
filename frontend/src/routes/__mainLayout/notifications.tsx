@@ -8,7 +8,7 @@ import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { ClipboardList, Mail } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { NoData } from "@/components/no-data";
 import { notifications, readNotification } from "@/features/collaboration/api";
@@ -109,10 +109,8 @@ function NotificationsPage() {
     {(before || next) && (
       <Pagination aria-label="Notification history" className="mx-0 max-w-4xl justify-start">
         <PaginationContent className="flex-wrap gap-2">
-          {before && <PaginationItem><Button variant="outline" nativeButton={false}
-            render={<Link to="/notifications" search={{}} />}>Newest notifications</Button></PaginationItem>}
-          {next && <PaginationItem><Button variant="outline" nativeButton={false}
-            render={<Link to="/notifications" search={{ before: next }} />}>Older notifications</Button></PaginationItem>}
+          {before && <PaginationItem><Link to="/notifications" search={{}} className={buttonVariants({ variant: "outline" })}>Newest notifications</Link></PaginationItem>}
+          {next && <PaginationItem><Link to="/notifications" search={{ before: next }} className={buttonVariants({ variant: "outline" })}>Older notifications</Link></PaginationItem>}
         </PaginationContent>
       </Pagination>
     )}

@@ -154,7 +154,7 @@ class IdentityController extends RestController<MemberRecord, Partial<MemberReco
     const doc = await Member.findByIdAndUpdate(
       id,
       { $set: { ...(patch.name !== undefined ? { name: patch.name } : {}), ...(patch.updated_by !== undefined ? { updated_by: patch.updated_by } : {}) } },
-      { new: true, runValidators: true },
+      { returnDocument: "after", runValidators: true },
     )
       .select("+password")
       .lean()

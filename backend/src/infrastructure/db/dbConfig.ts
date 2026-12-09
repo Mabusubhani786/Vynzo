@@ -34,10 +34,10 @@ const describeTarget = (uri: string): string => {
   }
 };
 
-const connectDB = async (options?: mongoose.ConnectOptions): Promise<void> => {
-  const uri = buildMongoUri();
+const connectDB = async (options?: mongoose.ConnectOptions, setupUri?: string): Promise<void> => {
+  const uri = setupUri ?? buildMongoUri();
   const target = describeTarget(uri);
-  const source = process.env.MONGODB_URI ? "MONGODB_URI" : "DB_*";
+  const source = setupUri ? "Prisma setup" : process.env.MONGODB_URI ? "MONGODB_URI" : "DB_*";
   logger.info({ target, source }, "Connecting to MongoDB");
   try {
     await mongoose.connect(uri, options);

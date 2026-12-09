@@ -12,10 +12,6 @@ class ProjectController extends RestController<IProject> {
     super({ tableName: "project", schema: "project", lookupID: "project_id" });
   }
 
-  private project(doc: Record<string, unknown>): ProjectRecord {
-    return doc as unknown as ProjectRecord;
-  }
-
   async createProject(
     input: Omit<ProjectRecord, "status"> & { primary_columns: ProjectColumn[] },
     session: ClientSession,
@@ -31,7 +27,7 @@ class ProjectController extends RestController<IProject> {
       project_id: input.project_id,
       project_name: input.name,
     }, session);
-    return this.project(doc.toObject() as Record<string, unknown>);
+    return doc.toObject();
   }
 
   async findProject(project_id: string, session?: ClientSession): Promise<IProject | null> {
@@ -40,7 +36,7 @@ class ProjectController extends RestController<IProject> {
 
   async listProjects(workspace_id: string): Promise<ProjectRecord[]> {
     const docs = await Project.find({ workspace_id, status: "active" }).lean().exec();
-    return docs.map((doc) => this.project(doc as Record<string, unknown>));
+    return docs;
   }
 
   async updateProject(
@@ -60,9 +56,9 @@ class ProjectController extends RestController<IProject> {
         $set: { ...fields, ...(start_date ? { start_date } : {}), ...(target_date ? { target_date } : {}) },
         $unset: { ...(start_date === null ? { start_date: "" } : {}), ...(target_date === null ? { target_date: "" } : {}) },
       },
-      { new: true, lean: true, session },
+      { returnDocument: "after", lean: true, session },
     ).exec();
-    return doc ? this.project(doc as Record<string, unknown>) : null;
+    return doc;
   }
 
   async addProjectTeam(project_id: string, team_id: string, session: ClientSession): Promise<void> {

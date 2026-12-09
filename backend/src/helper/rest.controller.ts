@@ -222,7 +222,7 @@ export default abstract class RestController<
 
       const updated = await this.model
         .findOneAndUpdate(identifierFilter, payload, {
-          new: true,
+          returnDocument: "after",
           runValidators: true,
           lean: true,
         })

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useWorkspaces } from "@/features/workspace/context";
 import { WorkspaceCreateForm } from "@/features/workspace/components/workspace-create-form";
@@ -17,7 +18,7 @@ export const Route = createFileRoute("/__mainLayout/workspaces/")({
 });
 
 function RouteComponent() {
-  const { workspaces, create, loading, refresh } = useWorkspaces();
+  const { workspaces, create, loading, loadFailed, refresh } = useWorkspaces();
   const canCreate = useAppStore((store) =>
     Boolean(store.member && store.member.role_code !== "ADMIN")
   );
@@ -78,6 +79,10 @@ function RouteComponent() {
           <Skeleton className="h-36" />
           <Skeleton className="h-36" />
         </div>
+      ) : loadFailed ? (
+        <Alert variant="destructive">
+          <AlertDescription>Unable to load workspaces.</AlertDescription>
+        </Alert>
       ) : visible.length > 0 ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {visible.map((workspace) => (

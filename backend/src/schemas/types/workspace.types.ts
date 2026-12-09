@@ -1,3 +1,4 @@
+import type { ClientSession } from "mongoose";
 import type { InvitationRecord } from "./invitation.types.ts";
 import type { MembershipRecord } from "./workspace_membership.types.ts";
 
@@ -76,7 +77,7 @@ export interface WorkspaceRepository {
   ): Promise<InvitationRecord | null>;
   findInvitationByTokenHash(token_hash: string): Promise<InvitationRecord | null>;
   findInvitationById(invitation_id: string): Promise<InvitationRecord | null>;
-  revokeInvitation(invitation_id: string): Promise<void>;
+  revokeInvitation(invitation_id: string, session: ClientSession): Promise<void>;
   markInvitationAccepted(invitation_id: string): Promise<void>;
   acceptInvitationAtomic(input: {
     invitation_id: string;
