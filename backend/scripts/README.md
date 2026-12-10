@@ -21,7 +21,7 @@ Run these commands from `backend/`.
 ## Explicit database operations
 
 - `node --import tsx scripts/database/ensure-indexes.ts` reruns index setup on the database configured for the API. When called by `prisma:setup`, it uses the Prisma database selected for that setup.
-- `npm run db:seed` loads system roles, sample members, and the sample workspace in that order. Reruns update role definitions and preserve existing members and workspaces. Use `npm run db:seed -- --roles-only` on shared databases. Sample accounts use a known development password.
+- `npm run db:seed` loads system roles, sample members, and the sample workspace in that order. A blank seed `member_id` gets a UUID on insertion. The seed finds that member by email on reruns, and the sample workspace uses the same email to resolve its owner. Reruns update role definitions and preserve existing member credentials and workspaces. Use `npm run db:seed -- --roles-only` on shared databases.
 - `node --import tsx scripts/maintenance/clean-legacy-sessions.ts` counts legacy session fields.
 - `node --import tsx scripts/maintenance/normalize-member-workspace-ids.ts` counts null or missing member workspace IDs.
 - `node --import tsx scripts/maintenance/migrate-member-names.ts` previews the legacy account, session, notification, and reference renames. See the [database rollout](../../docs/DATABASE.md#member-naming-migration) before applying it.

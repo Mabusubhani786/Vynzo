@@ -12,21 +12,25 @@ const collectionSeedSchema = z.strictObject({
   documents: z.array(z.record(z.string(), z.unknown())).min(1),
 });
 
-export const seedWorkspaceDocument = z.strictObject({
+const workspaceFields = z.strictObject({
   workspace_id: z.string().uuid(),
   name: z.string().trim().min(1),
-  owner_member_id: z.string().uuid(),
   status: z.enum(["active", "archived"]).default("active"),
 });
 
+export const seedWorkspaceDocument = z.union([
+  workspaceFields.extend({ owner_email: z.string().trim().email().toLowerCase() }),
+  workspaceFields.extend({ owner_member_id: z.string().uuid() }),
+]);
+
 export const seedMemberDocument = z.strictObject({
-  member_id: z.string().uuid(),
+  member_id: z.union([z.string().uuid(), z.literal("")]),
   workspace_id: z.union([z.string().uuid(), z.literal(""), z.null()])
     .default("")
     .transform((value) => value ?? ""),
   role_id: z.union([z.int32().positive(), z.string().regex(/^[0-9a-fA-F]{24}$/)]).optional(),
   role_name: z.string().trim().optional(),
-  email: z.string().trim().email(),
+  email: z.string().trim().email().toLowerCase(),
   name: z.string().trim().min(1),
   password: z.string().regex(/^\$2[aby]\$\d{2}\$/, "Password must be a bcrypt hash"),
   role_code: z.string().trim().optional(),

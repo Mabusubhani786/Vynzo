@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { z, ZodError } from "zod";
@@ -40,7 +41,8 @@ async function main() {
         const { role_id, role_code, role_name, email, ...member } = fixture;
         const app_name = memberSeed!.app_name;
         const existing = await tx.member.findFirst({
-          where: { app_name, member_id: member.member_id }, select: { id: true },
+          where: { app_name, ...(member.member_id ? { member_id: member.member_id } : { email }) },
+          select: { id: true },
         });
         if (existing) continue;
         const role = typeof role_id === "number"
@@ -55,7 +57,7 @@ async function main() {
         const roleName = role?.name ?? role_name;
         await tx.member.create({
           data: {
-            ...member, app_name, email: email.toLowerCase(),
+            ...member, app_name, email, member_id: member.member_id || randomUUID(),
             role_id: role?.id ?? (typeof role_id === "string" ? role_id : ""),
             ...(roleCode !== undefined && { role_code: roleCode }),
             ...(roleName !== undefined && { role_name: roleName }),
@@ -69,7 +71,14 @@ async function main() {
           where: { app_name_workspace_id: { app_name, workspace_id: workspace.workspace_id } }, select: { id: true },
         });
         if (existing) continue;
-        await tx.workspace.create({ data: { ...workspace, app_name } });
+        const { workspace_id, name, status } = workspace;
+        const owner = "owner_email" in workspace
+          ? await tx.member.findFirst({
+            where: { app_name, email: workspace.owner_email }, select: { member_id: true },
+          })
+          : { member_id: workspace.owner_member_id };
+        if (!owner?.member_id) throw new SeedConfigurationError("Seed workspace owner could not be resolved.");
+        await tx.workspace.create({ data: { workspace_id, name, status, app_name, owner_member_id: owner.member_id } });
         workspacesInserted++;
       }
       return { roles: roleCounts, membersInserted, workspacesInserted };

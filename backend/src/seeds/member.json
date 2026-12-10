@@ -1,14 +1,14 @@
 {
   "app_name": "vynzo",
   "collection": "member",
-  "key_fields": ["app_name", "member_id"],
+  "key_fields": ["app_name", "email"],
   "documents": [
     {
-      "member_id": "f233c871-7542-4390-bde5-edf1e7a1b19d",
+      "member_id": "",
       "workspace_id": "",
       "email": "owner@vynzo.local",
       "name": "Seed Owner",
-      "password": "$2b$12$VJc.Ba.s4btSxlKQhasA0uFkil10of3I28WOgAyYnofTw1ZK5rBQ6",
+      "password": "$2b$12$SHyv0usW1WvKNnzVqi6XLO.0SZk4FPyACYeNL2zEAJbnThdvSjKNO",
       "role_id": 1,
       "role_code": "OWNER",
       "role_name": "Owner",
