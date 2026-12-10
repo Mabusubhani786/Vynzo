@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { connectPrisma, disconnectPrisma } from "@/infrastructure/db/prisma.ts";
 import { testDatabaseUri } from "@/infrastructure/db/test-database-uri.ts";
 import { Project } from "@/schemas/collections/project.schema.ts";
+import { Team } from "@/schemas/collections/team.schema.ts";
 import { Task } from "@/schemas/collections/task.schema.ts";
 import { Workspace } from "@/schemas/collections/workspace.schema.ts";
 import { WorkspaceMembership } from "@/schemas/collections/workspace_membership.schema.ts";
@@ -16,6 +17,10 @@ const owner = { member_id: "owner", email: "owner@example.test" };
 const member = { member_id: "member", email: "member@example.test" };
 const viewer = { member_id: "viewer", email: "viewer@example.test" };
 const workspaceId = "workspace";
+
+async function enrollFixture(teamId: string, memberId: string) {
+  await Team.updateOne({ team_id: teamId }, { $push: { member_ids: { member_id: memberId, role: "TEAM_MEMBER" } } });
+}
 
 describe.runIf(Boolean(uri))("project, board, and team-owned tasks", () => {
   beforeAll(async () => {
@@ -52,7 +57,7 @@ describe.runIf(Boolean(uri))("project, board, and team-owned tasks", () => {
     const teamId = project.team_ids[0]!;
     const input = { title: "Build board", team_id: teamId, column_id: first.column_id };
     await expect(domain.createTask(viewer, project.project_id, input)).rejects.toMatchObject({ statusCode: 403 });
-    await domain.addTeamMember(owner, teamId, member.member_id, "TEAM_MEMBER");
+    await enrollFixture(teamId, member.member_id);
     const task = await domain.createTask(member, project.project_id, { ...input, assignee_id: member.member_id });
     expect(task).toMatchObject({ version: 1, board_id: project.primary_board_id, team_id: teamId, assignee_id: member.member_id });
 
@@ -91,7 +96,7 @@ describe.runIf(Boolean(uri))("project, board, and team-owned tasks", () => {
     });
     await expect(domain.associateTeam(owner, other.project_id, team.team_id)).rejects.toMatchObject({ statusCode: 422 });
 
-    await domain.addTeamMember(owner, team.team_id, member.member_id, "TEAM_MEMBER");
+    await enrollFixture(team.team_id, member.member_id);
     const task = await domain.createTask(owner, projectId, { ...input, assignee_id: member.member_id });
     expect(await domain.getTask(member, task.task_id)).toMatchObject({ assignee_id: member.member_id });
     await expect(domain.getTask(viewer, task.task_id)).rejects.toMatchObject({ statusCode: 404 });
@@ -151,7 +156,7 @@ describe.runIf(Boolean(uri))("project, board, and team-owned tasks", () => {
     const task = await domain.createTask(owner, projectId, {
       column_id: column.column_id, team_id: project.team_ids[0]!, title: "Secondary only",
     });
-    await domain.addTeamMember(owner, project.team_ids[0]!, member.member_id, "TEAM_MEMBER");
+    await enrollFixture(project.team_ids[0]!, member.member_id);
     const second = await domain.getBoard(member, projectId, additional!.board_id);
     expect(second.columns).toContainEqual(column);
     expect(second.tasks).toMatchObject([{ task_id: task.task_id }]);
@@ -175,7 +180,7 @@ describe.runIf(Boolean(uri))("project, board, and team-owned tasks", () => {
     });
     const projectId = project.project_id;
     await domain.setProjectMember(owner, projectId, member.member_id, "MEMBER");
-    await domain.addTeamMember(owner, project.team_ids[0]!, member.member_id, "TEAM_MEMBER");
+    await enrollFixture(project.team_ids[0]!, member.member_id);
     const board = await domain.getBoard(owner, projectId);
     const task = await domain.createTask(owner, projectId, {
       title: "Review brief", team_id: board.teams[0]!.team_id, column_id: board.columns[0]!.column_id,

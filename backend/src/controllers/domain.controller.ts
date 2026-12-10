@@ -210,6 +210,9 @@ class DomainController {
     if (await Project.exists({
       app_name, workspace_id: project.workspace_id, project_id: { $ne: project.project_id }, team_ids: teamId,
     }).session(session)) throw conflict("Team already belongs to another project");
+    if (!team.member_ids.some((member) => member.role === "TEAM_LEAD")) {
+      throw invalid("Choose a team with a team lead");
+    }
     if (!team.project_id) await Team.updateOne({ app_name, team_id: teamId }, { $set: { project_id: project.project_id } }, { session });
     return team;
   }
@@ -285,6 +288,7 @@ class DomainController {
     const boardId = randomUUID();
     const project = await transaction(async (session) => {
       if (!await this.canCreateProject(actor, workspace_id, session)) throw forbidden();
+      const { workspace } = await this.workspaceAccess(workspace_id, actor.member_id, session);
       const team = initial_team_id
         ? await this.claimTeam({ workspace_id, project_id: projectId }, initial_team_id, session)
         : await teamController.createTeam({
@@ -303,6 +307,14 @@ class DomainController {
         primary_board_id: boardId,
         primary_columns: defaultColumns(boardId),
       }, session);
+      const creator = (await identityController.resolveMembers([actor.member_id], session)).get(actor.member_id);
+      await ProjectMembership.updateOne(
+        { app_name, workspace_id, project_id: projectId, member_id: actor.member_id },
+        { $set: { workspace_name: workspace.name, project_name: created.name,
+          member_name: actor.name ?? creator?.name ?? "Project owner",
+          role_code: "PROJECT_MANAGER", explicit_access: true, status: "active" } },
+        { upsert: true, session },
+      );
       await ProjectActivity.create([{
         event_id: randomUUID(), workspace_id, project_id: projectId, type: "project.created",
         resource_id: projectId, actor_id: actor.member_id, occurred_at: new Date(),
@@ -385,6 +397,7 @@ class DomainController {
 
   async teamWork(actor: Actor, workspaceId: string, teamId: string, filters: {
     after?: string | undefined;
+    project?: string | undefined;
     status?: "open" | "done" | undefined;
     assignee?: string | undefined;
     due?: "overdue" | "scheduled" | "unscheduled" | undefined;
@@ -394,10 +407,14 @@ class DomainController {
       app_name, workspace_id: workspaceId, team_id: teamId, status: "active", "member_ids.member_id": actor.member_id,
     }).select("project_id").lean().exec();
     if (!team) throw missing("Team");
+    const permittedProjects = accessible.filter(({ project_id }) =>
+      (!filters.project || project_id === filters.project) && (!team.project_id || project_id === team.project_id));
+    if (filters.project && !permittedProjects.length) throw missing("Team");
     const projects = await Project.find({
       app_name, workspace_id: workspaceId, status: "active", team_ids: teamId,
-      project_id: { $in: accessible.filter((project) => !team.project_id || project.project_id === team.project_id).map((project) => project.project_id) },
+      project_id: { $in: permittedProjects.map(({ project_id }) => project_id) },
     }).lean().exec();
+    if (filters.project && !projects.length) throw missing("Team");
     const { tasks } = await this.workSnapshot(actor, projects);
     const work = tasks.filter((task) => task.team_id === teamId);
     const leaves = work.filter((task) => task.leaf);
@@ -730,6 +747,14 @@ class DomainController {
   private async changeTeamMember(actor: Actor, teamId: string, memberId: string, role: TeamRole | null) {
     const result = await transaction(async (session, record) => {
       const team = await this.manageTeam(actor, teamId, session, true);
+      const target = team.member_ids.find((member) => member.member_id === memberId);
+      if (role && !target && (team.project_id || await Project.exists({
+        app_name, workspace_id: team.workspace_id, status: "active", team_ids: teamId,
+      }).session(session))) throw conflict("Invite this member to join the team");
+      if (target?.role === "TEAM_LEAD" && role !== "TEAM_LEAD" &&
+        !team.member_ids.some((member) => member.member_id !== memberId && member.role === "TEAM_LEAD")) {
+        throw conflict("Assign another team lead before removing or changing the last lead");
+      }
       if (role) {
         try {
           if (team.project_id) await this.projectAccess(team.project_id, memberId, session);

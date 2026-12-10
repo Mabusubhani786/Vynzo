@@ -10,9 +10,13 @@ export function TeamWork({
   workspaceId,
   teamId,
   memberNames,
+  projectId,
+  revision = 0,
 }: {
   workspaceId: string
   teamId: string
+  projectId?: string
+  revision?: number
   memberNames: ReadonlyMap<string, string>
 }) {
   const [status, setStatus] = useState("")
@@ -30,6 +34,7 @@ export function TeamWork({
   useEffect(() => {
     let active = true
     const filters = new URLSearchParams()
+    if (projectId) filters.set("project", projectId)
     if (status) filters.set("status", status)
     if (assignee) filters.set("assignee", assignee)
     if (due) filters.set("due", due)
@@ -45,7 +50,7 @@ export function TeamWork({
     return () => {
       active = false
     }
-  }, [workspaceId, teamId, status, assignee, due, after, retry])
+  }, [workspaceId, teamId, projectId, revision, status, assignee, due, after, retry])
 
   function change(update: (value: string) => void, value: string) {
     setPages([])
@@ -150,7 +155,7 @@ export function TeamWork({
                       className="font-medium underline-offset-4 hover:underline"
                       to="/workspaces/$workspaceId/projects/$projectId"
                       params={{ workspaceId, projectId: task.project_id }}
-                      search={{ board: task.board_id, task: task.task_id }}
+                      search={{ board: task.board_id, task: task.task_id, ...(projectId ? { view: "teams", team: teamId } : {}) }}
                     >
                       {task.title}
                     </Link>

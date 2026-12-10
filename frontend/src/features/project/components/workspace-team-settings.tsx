@@ -14,6 +14,7 @@ import { ConfirmAction } from "./confirm-action.tsx"
 export function WorkspaceTeamSettings({
   team,
   memberNames,
+  rosterOnly = false,
   canEdit,
   canArchive,
   onSave,
@@ -23,16 +24,19 @@ export function WorkspaceTeamSettings({
 }: {
   team?: Team
   memberNames: ReadonlyMap<string, string>
+  rosterOnly?: boolean
   canEdit: boolean
   canArchive: boolean
   onSave(name: string, description: string): Promise<unknown>
-  onAdd(memberId: string, role: TeamRole): Promise<unknown>
-  onRemove(memberId: string): Promise<unknown>
+  onAdd?: (memberId: string, role: TeamRole) => Promise<unknown>
+  onRemove?: (memberId: string) => Promise<unknown>
   onArchive?: () => Promise<unknown>
 }) {
   const id = useId()
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [memberId, setMemberId] = useState("")
+  const leadCount = team?.member_ids.filter((member) => member.role === "TEAM_LEAD").length ?? 0
   const run = async (action: () => Promise<unknown>) => {
     setError(null)
     setBusy(true)
@@ -58,7 +62,7 @@ export function WorkspaceTeamSettings({
     const form = new FormData(event.currentTarget)
     const member = String(form.get("member") ?? "")
     const role = form.get("role") === "TEAM_LEAD" ? "TEAM_LEAD" : "TEAM_MEMBER"
-    if (member) void run(() => onAdd(member, role))
+    if (member && onAdd) void run(() => onAdd(member, role))
   }
 
   return (
@@ -111,12 +115,12 @@ export function WorkspaceTeamSettings({
                   <Badge variant="secondary">
                     {role === "TEAM_LEAD" ? "Team lead" : "Member"}
                   </Badge>
-                  {canEdit ? (
+                  {canEdit && onRemove ? (
                     <ConfirmAction
                       label="Remove member"
                       detail={`Remove ${memberNames.get(member_id) ?? "this member"} from the team.`}
                       onConfirm={() => onRemove(member_id)}
-                      disabled={busy}
+                      disabled={busy || (role === "TEAM_LEAD" && leadCount === 1)}
                     />
                   ) : null}
                 </li>
@@ -125,17 +129,18 @@ export function WorkspaceTeamSettings({
           ) : (
             <NoData text="No team members yet." />
           )}
-          {canEdit && memberNames.size ? (
+          {canEdit && onAdd && memberNames.size ? (
             <form onSubmit={add} className="flex flex-col gap-3">
               <FieldGroup className="grid grid-cols-2 gap-3">
                 <Field>
                   <FieldLabel htmlFor={id + "-member"}>
-                    Workspace member
+                    {rosterOnly ? "Team member" : "Workspace member"}
                   </FieldLabel>
                   <FormCombobox
                     id={id + "-member"}
                     name="member"
                     required
+                    {...(rosterOnly ? { value: memberId, onValueChange: setMemberId } : {})}
                     className="w-full"
                     options={[
                       { value: "", label: "Choose a member" },
@@ -163,7 +168,7 @@ export function WorkspaceTeamSettings({
                 type="submit"
                 variant="outline"
                 className="self-start"
-                disabled={busy}
+                disabled={busy || (rosterOnly && !memberId)}
               >
                 Save member role
               </Button>

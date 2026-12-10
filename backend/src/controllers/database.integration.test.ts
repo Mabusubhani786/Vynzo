@@ -20,6 +20,7 @@ import { hashToken } from "@/shared/auth/token.ts";
 import { onProjectChange, projectTransaction } from "@/shared/realtime/project-events.ts";
 import { collaboration, dispatchNotices } from "./collaboration.controller.ts";
 import domain from "./domain.controller.ts";
+import { teamInvitations } from "./team-invitation.controller.ts";
 import identity from "./identity.controller.ts";
 import { generateRecurrences, integrations, queueWebhookDeliveries } from "./integration.controller.ts";
 import { recurrenceTaskId } from "./integration.rules.ts";
@@ -79,9 +80,55 @@ describe.runIf(Boolean(uri))("database delivery and legacy safety", () => {
     const { member } = await register("Teammate");
     const { token } = await workspace.createInvitation(owner, owner.workspace_id, { email: member.email, role_code: "EMPLOYEE" });
     await workspace.acceptInvitation(member, token);
-    await domain.addTeamMember(owner, teamId, member.member_id, "TEAM_MEMBER");
+    const team = await getPrisma().team.findFirstOrThrow({ where: { team_id: teamId }, select: { project_id: true } });
+    const invite = await teamInvitations.create(owner, team.project_id!, teamId, member.member_id);
+    await teamInvitations.accept(member, invite.invitation_id);
     return member;
   }
+
+  it("requires a project-team invitation to be accepted by the intended member", async () => {
+    const { owner, accessToken, project, taskInput } = await projectFixture();
+    const { member: invitee, accessToken: inviteeToken } = await register("Invited teammate");
+    const { member: outsider } = await register("Outsider");
+    const { token } = await workspace.createInvitation(owner, owner.workspace_id, { email: invitee.email, role_code: "EMPLOYEE" });
+    await workspace.acceptInvitation(invitee, token);
+    const projectId = project.project_id;
+    const teamId = taskInput.team_id;
+    expect(await domain.listProjectMembers(owner, projectId)).toContainEqual(expect.objectContaining({
+      member_id: owner.member_id, role_code: "PROJECT_MANAGER",
+    }));
+    await expect(domain.removeTeamMember(owner, teamId, owner.member_id)).rejects.toMatchObject({ statusCode: 409 });
+    await expect(domain.addTeamMember(owner, teamId, invitee.member_id, "TEAM_MEMBER")).rejects.toMatchObject({ statusCode: 409 });
+    await expect(teamInvitations.create(owner, projectId, teamId, outsider.member_id)).rejects.toMatchObject({ statusCode: 422 });
+
+    const cancelled = await teamInvitations.create(owner, projectId, teamId, invitee.member_id);
+    await teamInvitations.revoke(owner, projectId, teamId, cancelled.invitation_id);
+    await expect(teamInvitations.accept(invitee, cancelled.invitation_id)).rejects.toMatchObject({ statusCode: 404 });
+    const app = await buildApp();
+    try {
+      const headers = { authorization: `Bearer ${inviteeToken}` };
+      const created = await app.inject({ method: "POST", url: `/api/v1/projects/${projectId}/teams/${teamId}/invitations`,
+        headers: { authorization: `Bearer ${accessToken}` }, payload: { member_id: invitee.member_id } });
+      expect(created.statusCode).toBe(201);
+      const invitationId = created.json().data.invitation_id as string;
+      const notices = await app.inject({ url: "/api/v1/notifications", headers });
+      expect(notices.json().data).toContainEqual(expect.objectContaining({
+        kind: "team_invitation", invitation_id: invitationId, project_id: projectId, team_id: teamId,
+      }));
+      expect((await domain.getBoard(invitee, projectId)).teams).toEqual([]);
+      await expect(domain.createTask(owner, projectId, { ...taskInput, assignee_id: invitee.member_id })).rejects.toMatchObject({ statusCode: 422 });
+      await expect(teamInvitations.accept(outsider, invitationId)).rejects.toMatchObject({ statusCode: 404 });
+      const accepted = await app.inject({ method: "POST", url: `/api/v1/team-invitations/${invitationId}/accept`, headers });
+      expect(accepted.statusCode).toBe(200);
+      expect(accepted.json().data).toMatchObject({ project_id: projectId, team_id: teamId });
+      await expect(teamInvitations.accept(invitee, invitationId)).rejects.toMatchObject({ statusCode: 404 });
+    } finally {
+      await app.close();
+    }
+    expect((await collaboration.notifications(invitee)).notices.some((notice) => notice.kind === "team_invitation")).toBe(false);
+    const task = await domain.createTask(owner, projectId, { ...taskInput, assignee_id: invitee.member_id });
+    expect(await domain.getTask(invitee, task.task_id)).toMatchObject({ assignee_id: invitee.member_id });
+  });
 
   it("notifies a teammate of an assignment made through a task edit", async () => {
     const { owner, project, taskInput } = await projectFixture();

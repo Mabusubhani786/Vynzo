@@ -18,6 +18,7 @@ import { ProjectBoardPanel } from "@/features/project/components/project-board-p
 import { ProjectIntegrations } from "@/features/integrations/project-integrations.tsx"
 import { ProjectActivity } from "@/features/collaboration/project-activity.tsx"
 import { ProductivityPanel } from "@/features/productivity/productivity-panel.tsx"
+import { ProjectTeams } from "@/features/project/components/project-teams.tsx"
 import { ProjectTaskSheet } from "@/features/project/components/project-task-sheet.tsx"
 import type { TaskDetail } from "@/features/project/components/project-task-sheet.tsx"
 import { ProjectSettingsDialog } from "@/features/project/components/project-settings-dialog.tsx"
@@ -40,16 +41,17 @@ import { ApiError } from "@/lib/api.ts"
 import { getAuthMember } from "@/lib/auth.ts"
 import { workspaceRouteApi } from "../route.tsx"
 
-const projectViews = ["board", "overview", "activity", "productivity", "integrations"] as const
+const projectViews = ["board", "overview", "teams", "activity", "productivity", "integrations"] as const
 type ProjectView = (typeof projectViews)[number]
 
 export const Route = createFileRoute(
   "/__mainLayout/workspaces/$workspaceId/projects/$projectId"
 )({
-  validateSearch: (search): { board?: string; task?: string; view?: ProjectView } => ({
+  validateSearch: (search): { board?: string; task?: string; team?: string; view?: ProjectView } => ({
     ...(projectViews.includes(search.view as ProjectView) ? { view: search.view as ProjectView } : {}),
     ...(typeof search.board === "string" ? { board: search.board } : {}),
     ...(typeof search.task === "string" ? { task: search.task } : {}),
+    ...(typeof search.team === "string" ? { team: search.team } : {}),
   }),
   loaderDeps: ({ search }) => ({ board: search.board, task: search.task }),
   loader: async ({ params: { workspaceId, projectId }, deps }) => {
@@ -176,7 +178,7 @@ function ProjectBoard() {
   const [detail, setDetail] = useState<Detail | null>(() =>
     linkedTask ? { type: "task", task: linkedTask } : null
   )
-  const { task: linkedTaskId, view } = Route.useSearch()
+  const { task: linkedTaskId, view, team: selectedTeam } = Route.useSearch()
   const activeView = view === "integrations" && !snapshot.can_manage ? "board" : view ?? "board"
   const [preview, setPreview] = useState<Task[] | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -248,6 +250,7 @@ function ProjectBoard() {
     await action
     await refresh()
     setNotice(message)
+    setManualRevision((previous) => previous + 1)
     if (close) closeDetail()
   }
 
@@ -313,7 +316,7 @@ function ProjectBoard() {
               title="Teams"
               onClick={() => {
                 setActionError(null)
-                setDetail({ type: "teams" })
+                void navigate({ from: Route.fullPath, search: { view: "teams" } })
               }}
             >
               <Members data-icon="inline-start" aria-hidden="true" /> <span className="hidden sm:inline">Teams</span>
@@ -352,6 +355,7 @@ function ProjectBoard() {
         <TabsList aria-label="Project views" variant="line" className="h-auto! w-full flex-wrap justify-start border-b border-border pb-1.5 [&_[role=tab]]:min-h-8 [&_[role=tab]]:flex-none [&_[role=tab]]:px-2 pointer-coarse:[&_[role=tab]]:min-h-11 sm:[&_[role=tab]]:px-4">
           <TabsTrigger value="board">Board</TabsTrigger>
           <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="teams">Teams</TabsTrigger>
           <TabsTrigger value="activity">Activity</TabsTrigger>
           <TabsTrigger value="productivity">Planning</TabsTrigger>
           {snapshot.can_manage ? (
@@ -376,7 +380,7 @@ function ProjectBoard() {
             canManageColumns={canManageColumns}
             isMoving={preview !== null}
             notice={notice}
-            actionError={detail?.type === "teams" ? null : actionError}
+            actionError={actionError}
             onSwitchBoard={(boardId) => {
               void switchBoard(boardId)
             }}
@@ -392,6 +396,12 @@ function ProjectBoard() {
               void move(task, columnId, position).catch(showMoveError)
             }}
           />
+        </TabsContent>
+        <TabsContent value="teams">
+          <ProjectTeams project={project} teams={projectTeams} members={members} grants={grants} selectedId={selectedTeam}
+            snapshot={snapshot} revision={revision} refresh={refreshPage}
+            onOpen={(team) => navigate({ from: Route.fullPath, search: { view: "teams", team } })}
+            onTask={(teamId) => setDetail({ type: "new-task", teamId })} />
         </TabsContent>
         <TabsContent value="activity" className="flex flex-col">
           <ProjectActivity projectId={projectId} revision={revision} actions={projectActions} onRefresh={refreshPage} />
@@ -456,14 +466,12 @@ function ProjectBoard() {
           snapshot={snapshot}
           columns={columns}
           activeBoard={activeBoard}
-          projectTeams={projectTeams}
           members={members}
           grants={grants}
           roles={roles}
           refresh={refresh}
           finish={finish}
           switchBoard={switchBoard}
-          onCreateTeamTask={(teamId) => setDetail({ type: "new-task", teamId })}
           closeDetail={closeDetail}
           onArchiveProject={() =>
             navigate({

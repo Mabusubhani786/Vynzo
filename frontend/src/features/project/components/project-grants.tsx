@@ -18,12 +18,14 @@ const roleNames: Record<ProjectAccessRole, string> = {
 export function ProjectGrants({
   projectId,
   grants,
+  ownerId,
   members,
   roles,
   onChange,
 }: {
   projectId: string
   grants: ProjectGrant[]
+  ownerId: string
   members: Member[]
   roles: ProjectRole[]
   onChange(): Promise<unknown>
@@ -35,8 +37,12 @@ export function ProjectGrants({
     ...roleNames,
     ...Object.fromEntries(roles.map((role) => [role.role_id, role.name])),
   } as Record<string, string>
+  const entries = grants.some(({ member_id }) => member_id === ownerId) ? grants : [
+    { member_id: ownerId, member_name: members.find(({ member_id }) => member_id === ownerId)?.name ?? "Project owner", role_code: "PROJECT_MANAGER" },
+    ...grants,
+  ]
   const eligible = members.filter(
-    (member) => member.status === "active" && member.role_code !== "OWNER"
+    (member) => member.status === "active" && member.member_id !== ownerId
   )
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -66,9 +72,8 @@ export function ProjectGrants({
       <h3 id={id + "-heading"} className="text-sm font-semibold">
         Project access
       </h3>
-      {grants.length ? (
-        <ul className="divide-y">
-          {grants.map((grant) => (
+      <ul className="divide-y">
+          {entries.map((grant) => (
             <li
               key={grant.member_id}
               className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
@@ -79,7 +84,7 @@ export function ProjectGrants({
                   {allRoles[grant.role_code] ?? "Custom role"}
                 </p>
               </div>
-              <ConfirmAction
+              {grant.member_id !== ownerId && <ConfirmAction
                 label="Remove access"
                 detail={`Remove ${grant.member_name}’s explicit project access.`}
                 disabled={busy}
@@ -87,15 +92,10 @@ export function ProjectGrants({
                   await revokeProjectAccess(projectId, grant.member_id)
                   await onChange()
                 }}
-              />
+              />}
             </li>
           ))}
         </ul>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          No explicit project access has been granted.
-        </p>
-      )}
       {eligible.length ? (
         <form onSubmit={save} className="flex flex-col gap-3">
           <FieldGroup className="grid gap-3 sm:grid-cols-2">

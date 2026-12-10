@@ -178,6 +178,7 @@ export function TaskForm({
                   id={id + "-team"}
                   name="team"
                   required
+                  disabled={!task && Boolean(defaultTeam)}
                   value={teamId}
                   onValueChange={(nextValue) => {
                     const nextTeam = teams.find(

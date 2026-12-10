@@ -1,5 +1,8 @@
 export interface IInvitation {
   app_name: string;
+  project_id?: string;
+  team_id?: string;
+  invited_member_id?: string;
   invitation_id: string;
   workspace_id: string;
   email: string;

@@ -1,19 +1,11 @@
-import { useState } from "react"
-import { getAuthMember } from "@/lib/auth.ts"
-import { Button } from "@/components/ui/button"
 import { RecordDialog } from "@/components/record-dialog"
 import type { Member } from "@/features/workspace/api.ts"
 import {
   archiveBoard,
   archiveProject,
-  addTeamMember,
-  createProjectTeam,
-  removeTeamMember,
-  renameTeam,
   createBoard,
   createColumn,
   deleteColumn,
-  detachTeam,
   renameBoard,
   reorderColumn,
   updateColumn,
@@ -26,7 +18,6 @@ import type {
   ProjectBoardSummary,
   ProjectGrant,
   ProjectRole,
-  Team,
 } from "../api.ts"
 import { ColumnSettings } from "./column-settings.tsx"
 import { ConfirmAction } from "./confirm-action.tsx"
@@ -34,14 +25,11 @@ import { ProjectBoardSettings } from "./project-board-settings.tsx"
 import { ProjectForm } from "./project-create-form.tsx"
 import { ProjectGrants } from "./project-grants.tsx"
 import { ProjectRoleSettings } from "./project-role-settings.tsx"
-import { TeamList } from "./team-list.tsx"
-import { WorkspaceTeamSettings } from "./workspace-team-settings.tsx"
 
 export type SettingsDetail =
   | { type: "column"; columnId?: string }
   | { type: "project" }
   | { type: "board"; creating?: boolean }
-  | { type: "teams" }
 
 interface Props {
   detail: SettingsDetail
@@ -49,7 +37,6 @@ interface Props {
   snapshot: BoardSnapshot
   columns: Column[]
   activeBoard?: ProjectBoardSummary
-  projectTeams: Team[]
   members: Member[]
   grants: ProjectGrant[]
   roles: ProjectRole[]
@@ -60,7 +47,6 @@ interface Props {
     close?: boolean
   ): Promise<unknown>
   switchBoard(id?: string): Promise<unknown>
-  onCreateTeamTask(teamId: string): void
   closeDetail(): void
   onArchiveProject(): Promise<unknown>
 }
@@ -71,14 +57,12 @@ export function ProjectSettingsDialog({
   snapshot,
   columns,
   activeBoard,
-  projectTeams,
   members,
   grants,
   roles,
   refresh,
   finish,
   switchBoard,
-  onCreateTeamTask,
   closeDetail,
   onArchiveProject,
 }: Props) {
@@ -87,19 +71,6 @@ export function ProjectSettingsDialog({
     detail.type === "column"
       ? columns.find((column) => column.column_id === detail.columnId)
       : undefined
-  const [selection, setSelection] = useState<string | "new" | null>(null)
-  const team = projectTeams.find(({ team_id }) => team_id === selection)
-  const memberId = getAuthMember()?.member_id
-  const canEditTeam = snapshot.can_manage || Boolean(team?.member_ids.some(
-    (member) => member.member_id === memberId && member.role === "TEAM_LEAD"
-  ))
-  const grantIds = new Set(grants
-    .map((grant) => grant.member_id))
-  const memberNames = new Map(members.filter((member) => member.status === "active" &&
-    (project.visibility !== "private" || !snapshot.can_manage || member.role_code === "OWNER" ||
-      member.role_code === "ADMIN" || member.member_id === project.owner_member_id || grantIds.has(member.member_id)))
-    .map((member) => [member.member_id, member.name]))
-
   const content = {
     column: {
       title: selectedColumn ? "Column settings" : "Add column",
@@ -118,10 +89,6 @@ export function ProjectSettingsDialog({
         detail.type === "board" && detail.creating
           ? "Set up an additional board for this project."
           : "Rename or archive this project board.",
-    },
-    teams: {
-      title: "Project teams",
-      description: "Teams provide ownership for the work on this board.",
     },
   }[detail.type]
 
@@ -185,6 +152,7 @@ export function ProjectSettingsDialog({
             <ProjectGrants
               projectId={projectId}
               grants={grants}
+              ownerId={project.owner_member_id}
               members={members}
               roles={roles}
               onChange={refresh}
@@ -232,53 +200,6 @@ export function ProjectSettingsDialog({
                     }
               }
             />
-          </>
-        ) : detail?.type === "teams" ? (
-          <>
-            {selection ? (
-              <>
-                <Button size="sm" variant="outline" className="self-start" onClick={() => setSelection(null)}>
-                  Back to teams
-                </Button>
-                {team && snapshot.can_write && snapshot.teams.some(({ team_id }) => team_id === team.team_id) && (
-                  <Button size="sm" className="self-start" onClick={() => onCreateTeamTask(team.team_id)}>New team task</Button>
-                )}
-                <WorkspaceTeamSettings
-                  key={selection}
-                  team={team}
-                  memberNames={memberNames}
-                  canEdit={canEditTeam}
-                  canArchive={false}
-                  onSave={async (name, description) => {
-                    if (team) {
-                      await finish(renameTeam(team.team_id, name, description), "Team updated.", false)
-                    } else {
-                      const created = await createProjectTeam(projectId, name, description)
-                      await finish(Promise.resolve(created), "Team created.", false)
-                      setSelection(created.team_id)
-                    }
-                  }}
-                  onAdd={async (id, role) => {
-                    if (team) await finish(addTeamMember(team.team_id, id, role), "Team member saved.", false)
-                  }}
-                  onRemove={async (id) => {
-                    if (team) await finish(removeTeamMember(team.team_id, id), "Team member removed.", false)
-                  }}
-                />
-              </>
-            ) : (
-              <>
-                {snapshot.can_manage && <Button size="sm" className="self-start" onClick={() => setSelection("new")}>New team</Button>}
-                <TeamList
-                  teams={projectTeams}
-                  associatedIds={project.team_ids}
-                  onOpen={(id) => setSelection(id)}
-                  onDetach={snapshot.can_manage
-                    ? async (id) => { await finish(detachTeam(projectId, id), "Team removed.", false) }
-                    : undefined}
-                />
-              </>
-            )}
           </>
         ) : null}
       </div>

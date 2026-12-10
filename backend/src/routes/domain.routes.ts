@@ -3,6 +3,7 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { collaboration } from "@/controllers/collaboration.controller.ts";
 import domainController from "@/controllers/domain.controller.ts";
+import { teamInvitations } from "@/controllers/team-invitation.controller.ts";
 import identityController from "@/controllers/identity.controller.ts";
 import { projectPermissions } from "@/schemas/types/project.types.ts";
 import { makeAuthenticate } from "@/shared/auth/authenticate.ts";
@@ -119,7 +120,7 @@ export const registerDomainRoutes = (app: FastifyInstance): void => {
     schema: {
       tags: ["Team"], summary: "List permitted work and progress for a team", params: workspaceParams.extend({ teamId: id }),
       querystring: z.object({
-        after: id.optional(), status: z.enum(["open", "done"]).optional(), assignee: id.optional(),
+        after: id.optional(), project: id.optional(), status: z.enum(["open", "done"]).optional(), assignee: id.optional(),
         due: z.enum(["overdue", "scheduled", "unscheduled"]).optional(),
       }), response: data,
     },
@@ -354,6 +355,37 @@ export const registerDomainRoutes = (app: FastifyInstance): void => {
       ? await domainController.associateTeam(actorOf(request), projectId, input.team_id)
       : await domainController.createProjectTeam(actorOf(request), projectId, input.name, input.description));
   });
+
+  const projectTeamParams = projectParams.extend({ teamId: id });
+  const projectTeamInvitations = "/api/v1/projects/:projectId/teams/:teamId/invitations";
+
+  server.get(projectTeamInvitations, {
+    preHandler,
+    schema: { tags: ["Team"], summary: "List pending team invitations", params: projectTeamParams, response: data },
+  }, async (request) => ok(await teamInvitations.list(actorOf(request), request.params.projectId, request.params.teamId)));
+
+  server.post(projectTeamInvitations, {
+    preHandler, config: { rateLimit: {} },
+    schema: { tags: ["Team"], summary: "Invite a project member to a team", params: projectTeamParams,
+      body: z.object({ member_id: id }).strict(), response: created },
+  }, async (request, reply) => {
+    const { projectId, teamId } = request.params;
+    return reply.code(201).send(ok(await teamInvitations.create(actorOf(request), projectId, teamId, request.body.member_id)));
+  });
+
+  server.delete(`${projectTeamInvitations}/:invitationId`, {
+    preHandler,
+    schema: { tags: ["Team"], summary: "Cancel a team invitation", params: projectTeamParams.extend({ invitationId: id }), response: empty },
+  }, async (request) => {
+    const { projectId, teamId, invitationId } = request.params;
+    await teamInvitations.revoke(actorOf(request), projectId, teamId, invitationId);
+    return ok(null);
+  });
+
+  server.post("/api/v1/team-invitations/:invitationId/accept", {
+    preHandler, config: { rateLimit: {} },
+    schema: { tags: ["Team"], summary: "Accept a team invitation", params: z.object({ invitationId: id }), response: data },
+  }, async (request) => ok(await teamInvitations.accept(actorOf(request), request.params.invitationId)));
 
   server.delete("/api/v1/projects/:projectId/teams/:teamId", {
     preHandler,

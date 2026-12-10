@@ -198,7 +198,7 @@ export const collaboration = {
     const next = candidates.length > inboxPageSize ? rows.at(-1)?.id : undefined;
     if (!rows.length) return { notices: [], next };
     const taskNotices = rows.filter((row) => row.kind === "task" || row.kind == null);
-    const invitationNotices = rows.filter((row) => row.kind === "workspace_invitation");
+    const invitationNotices = rows.filter((row) => row.kind === "workspace_invitation" || row.kind === "team_invitation");
     const tasks = new Map(await Promise.all([...new Set(taskNotices.flatMap((row) => row.task_id ? [row.task_id] : []))]
       .map(async (id) => {
         try {
@@ -208,7 +208,7 @@ export const collaboration = {
           throw error;
         }
       })));
-    const invites = new Map<string, string>();
+    const invites = new Map<string, { workspace_id: string; team_id: string | null; project_id: string | null }>();
     if (invitationNotices.length) {
       const recipient = await prisma.member.findFirst({
         where: { member_id: actor.member_id, ...activeMember }, select: { email: true },
@@ -223,10 +223,26 @@ export const collaboration = {
             invitation_id: { in: invitationNotices.flatMap((row) => row.invitation_id ? [row.invitation_id] : []) },
             email: recipient.email, workspace_id: { in: workspaces.map(({ workspace_id }) => workspace_id) },
             app_name: "vynzo", ...pendingInvitation, expires_at: { gt: new Date() },
+            OR: [{ team_id: null }, { team_id: { isSet: false } }, { invited_member_id: actor.member_id }],
           },
-          select: { invitation_id: true, workspace_id: true },
+          select: { invitation_id: true, workspace_id: true, team_id: true, project_id: true },
         });
-        for (const invitation of pending) invites.set(invitation.invitation_id, invitation.workspace_id);
+        const projectAccess = new Map<string, ReturnType<typeof domainController.getProject>>();
+        for (const invitation of pending) {
+          if (invitation.team_id) {
+            const projectId = invitation.project_id;
+            if (!projectId) continue;
+            const access = projectAccess.get(projectId) ?? domainController.getProject(actor, projectId);
+            projectAccess.set(projectId, access);
+            try {
+              if (!(await access).team_ids.includes(invitation.team_id)) continue;
+            } catch (error) {
+              if (error instanceof AppError && [403, 404].includes(error.statusCode)) continue;
+              throw error;
+            }
+          }
+          invites.set(invitation.invitation_id, invitation);
+        }
       }
     }
     const notices = [];
@@ -238,8 +254,13 @@ export const collaboration = {
         created_date: (row.created_date ?? new Date(Number.parseInt(row.id.slice(0, 8), 16) * 1000)).toISOString(),
         updated_date: row.updated_date?.toISOString(),
       };
-      if (row.kind === "workspace_invitation") {
-        if (row.invitation_id && invites.get(row.invitation_id) === row.workspace_id) {
+      if (row.kind === "workspace_invitation" || row.kind === "team_invitation") {
+        const invitation = row.invitation_id ? invites.get(row.invitation_id) : undefined;
+        if (!row.invitation_id || invitation?.workspace_id !== row.workspace_id) continue;
+        if (row.kind === "team_invitation" && invitation.team_id && invitation.project_id) {
+          notices.push({ ...base, kind: "team_invitation" as const, invitation_id: row.invitation_id,
+            project_id: invitation.project_id, team_id: invitation.team_id });
+        } else if (row.kind === "workspace_invitation" && !invitation.team_id) {
           notices.push({ ...base, kind: "workspace_invitation" as const, invitation_id: row.invitation_id });
         }
       } else if ((row.kind === "task" || row.kind == null) && row.project_id && row.task_id

@@ -52,6 +52,7 @@ const noticeBase = z.object({
 const notice = z.discriminatedUnion("kind", [
   noticeBase.extend({ kind: z.literal("task"), project_id: z.string(), task_id: z.string() }),
   noticeBase.extend({ kind: z.literal("workspace_invitation"), invitation_id: z.string() }),
+  noticeBase.extend({ kind: z.literal("team_invitation"), invitation_id: z.string(), project_id: z.string(), team_id: z.string() }),
 ]);
 const response = { 200: successSchema(z.unknown()), ...errorResponses(401, 403, 404, 422, 500) };
 const actor = (request: FastifyRequest) => {

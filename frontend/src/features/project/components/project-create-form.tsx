@@ -92,6 +92,7 @@ export function ProjectForm(props: Props) {
         </Field>
         {teams ? (
           <Field>
+            <p className="text-sm text-muted-foreground">You’ll be the project manager and lead any new initial team.</p>
             {teams.length ? (
               <>
                 <FieldLabel htmlFor={id + "-team"}>Initial team</FieldLabel>

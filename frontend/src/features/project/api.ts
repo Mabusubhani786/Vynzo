@@ -290,6 +290,25 @@ export const listProjectTeams = (projectId: string) =>
 export const createProjectTeam = (projectId: string, name: string, description?: string) =>
   request<Team>(`${projectPath(projectId)}/teams`, json("POST", { name, description }))
 
+export interface PendingTeamInvitation {
+  invitation_id: string
+  invited_member_id: string
+  email: string
+  expires_at: string
+}
+
+const teamInvitationsPath = (projectId: string, teamId: string) =>
+  `${projectPath(projectId)}/teams/${encodeURIComponent(teamId)}/invitations`
+
+export const listTeamInvitations = (projectId: string, teamId: string) =>
+  request<{ pending: PendingTeamInvitation[]; eligible_member_ids?: string[] }>(teamInvitationsPath(projectId, teamId))
+
+export const inviteTeamMember = (projectId: string, teamId: string, memberId: string) =>
+  request(teamInvitationsPath(projectId, teamId), json("POST", { member_id: memberId }))
+
+export const cancelTeamInvitation = (projectId: string, teamId: string, invitationId: string) =>
+  request<null>(`${teamInvitationsPath(projectId, teamId)}/${encodeURIComponent(invitationId)}`, remove)
+
 export const detachTeam = (projectId: string, teamId: string) =>
   request<Project>(
     `${projectPath(projectId)}/teams/${encodeURIComponent(teamId)}`,

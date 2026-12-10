@@ -29,6 +29,7 @@ export type Notification = {
 } & (
   | { kind: "task"; project_id: string; task_id: string }
   | { kind: "workspace_invitation"; invitation_id: string }
+  | { kind: "team_invitation"; invitation_id: string; project_id: string; team_id: string }
 );
 
 interface SummaryTask {
@@ -83,3 +84,9 @@ export const readNotification = (id: string) => request<null>(
   `/api/v1/notifications/${id}/read`, { method: "PATCH" },
 );
 export const dashboard = () => request<Dashboard>("/api/v1/dashboard");
+
+export const acceptTeamInvitation = (id: string) => request<{
+  workspace_id: string;
+  project_id: string;
+  team_id: string;
+}>(`/api/v1/team-invitations/${encodeURIComponent(id)}/accept`, { method: "POST" });

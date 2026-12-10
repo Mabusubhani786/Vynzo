@@ -6,6 +6,10 @@ import { recordWorkspaceActivity } from "@/shared/utils/workspace-activity.ts";
 import type { InvitationRecord } from "@/schemas/types/invitation.types.ts";
 import workspaceMembershipController from "./workspace_membership.controller.ts";
 
+const workspaceInvitation = {
+  OR: [{ team_id: null }, { team_id: { isSet: false } }],
+} satisfies Prisma.InvitationWhereInput;
+
 const unavailable = () => new AppError(409, "conflict", "Invitation is no longer available");
 
 function toInvitation(doc: StoredInvitation): InvitationRecord {
@@ -55,18 +59,18 @@ class InvitationController {
 
   async findActiveInvitationByEmail(workspace_id: string, email: string, tx: Prisma.TransactionClient) {
     const row = await tx.invitation.findFirst({
-      where: { ...pendingInvitation, workspace_id, email: email.toLowerCase() }, select: { id: true },
+      where: { ...pendingInvitation, ...workspaceInvitation, workspace_id, email: email.toLowerCase() }, select: { id: true },
     });
     return row !== null;
   }
 
   async findInvitationByTokenHash(token_hash: string) {
-    const doc = await getPrisma().invitation.findUnique({ where: { token_hash } });
+    const doc = await getPrisma().invitation.findUnique({ where: { token_hash, ...workspaceInvitation } });
     return doc ? toInvitation(doc) : null;
   }
 
   async findInvitationById(invitation_id: string) {
-    const doc = await getPrisma().invitation.findUnique({ where: { invitation_id } });
+    const doc = await getPrisma().invitation.findUnique({ where: { invitation_id, ...workspaceInvitation } });
     return doc ? toInvitation(doc) : null;
   }
 
@@ -78,7 +82,7 @@ class InvitationController {
   }
 
   async listInvitations(workspace_id: string) {
-    const docs = await getPrisma().invitation.findMany({ where: { workspace_id } });
+    const docs = await getPrisma().invitation.findMany({ where: { workspace_id, ...workspaceInvitation } });
     return docs.map(toInvitation);
   }
 

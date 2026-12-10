@@ -58,6 +58,8 @@ Project managers can create teams and manage rosters from the project. A new pro
 
 Task access requires both project access and active membership in the task’s team. Team membership grants no workspace or project access. Project managers can manage a team without joining it. Creating, moving, editing, or deleting its tasks still requires team membership and the appropriate project permission. An individual assignee must belong to the task’s team and have project access. Reassign or clear active tasks before removing their assignee from the team.
 
+The creator starts as the project manager and leads any new team they create. Give another team member the lead role before removing or changing the last lead. Project managers and team leads can invite people who already have access to the project. The recipient accepts from Notifications. Acceptance rechecks project access and adds the recipient to the team in the same transaction. Pending invitations can be cancelled from the team page.
+
 Viewers can read discussions on tasks they can access. Comment creation, editing, and deletion require task write access, and editing or deleting a comment requires authorship.
 
 Invitees with an existing account sign in with the invited address and accept the link. New invitees complete their profile and set a password during activation. Self-service password recovery requires a separate product scope decision.
