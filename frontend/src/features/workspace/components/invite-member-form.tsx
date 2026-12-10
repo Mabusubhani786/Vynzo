@@ -121,7 +121,7 @@ export function InviteMemberForm({ workspaceId, roles, onInvited }: Props) {
         </Alert>
       ) : null}
       {result ? (
-        <Card className="flex flex-col gap-2 bg-muted p-4" aria-live="polite">
+        <Card size="sm" className="gap-2 bg-muted px-3" aria-live="polite">
           <p className="text-sm">Invitation created.</p>
           <code className="text-xs break-all">{result.link}</code>
           {result.temporary_password && (

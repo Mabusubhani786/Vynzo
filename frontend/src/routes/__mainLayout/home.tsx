@@ -1,17 +1,18 @@
 import { useState } from "react";
-import { PageToolbar } from "@/components/page-toolbar";
-import { matchesSearch } from "@/lib/utils";
-import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
-import { Check, ChevronRight, CircleAlert, CircleCheck, ClipboardList, Folder, Layers, Pencil, Plus } from "lucide-react";
+import { Link, createFileRoute, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
+import { Check, ChevronRight, Folder, Pencil, Plus, RefreshCw } from "lucide-react";
 import { PageHeading } from "@/components/page-heading";
+import { RecordSearch } from "@/components/record-search";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { dashboard, type Dashboard } from "@/features/collaboration/api";
 import { BoardStatusChart, ProjectProgressChart } from "@/features/collaboration/dashboard-charts";
+import { cn, matchesSearch } from "@/lib/utils";
 
 export const Route = createFileRoute("/__mainLayout/home")({
   loader: dashboard,
@@ -27,151 +28,207 @@ function DashboardLoading() {
   return (
     <div className="vynzo-dashboard" role="status" aria-label="Loading work overview">
       <PageHeading title="Work overview" visuallyHidden />
-      <Skeleton className="h-27 w-full" />
-      <div className="vynzo-dashboard-grid"><Skeleton className="h-72" /><Skeleton className="h-72" /></div>
+      <Skeleton className="h-8 w-36" />
+      <Skeleton className="h-20 w-full" />
+      <div className="vynzo-dashboard-grid">
+        <Skeleton className="h-64" />
+        <Skeleton className="h-44" />
+      </div>
     </div>
   );
 }
 
-function DashboardError() {
+function DashboardError({ reset }: ErrorComponentProps) {
   const router = useRouter();
   return (
-    <div className="vynzo-dashboard">
-      <PageHeading title="Work overview" visuallyHidden />
-      <Alert variant="destructive">
+    <div className="vynzo-dashboard items-start">
+      <PageHeading title="Work overview" />
+      <Alert variant="destructive" role="alert">
         <AlertTitle>Could not load the dashboard</AlertTitle>
         <AlertDescription>Try loading the work overview again.</AlertDescription>
       </Alert>
-      <Button className="self-start" variant="outline" onClick={() => void router.invalidate()}>Try again</Button>
+      <Button size="sm" variant="outline" onClick={() => void router.invalidate().then(reset)}>Try again</Button>
     </div>
   );
 }
 
 function WorkOverview() {
   const data = Route.useLoaderData();
-  const [query, setQuery] = useState("");
 
   return (
     <div className="vynzo-dashboard">
-      <PageToolbar title="Work overview" search={{ label: "Search task queue", value: query, onChange: setQuery }}
-        action={<Button variant="outline" nativeButton={false} render={<Link to="/workspaces" />} aria-label="Workspaces" title="Workspaces">
-          <Folder data-icon="inline-start" aria-hidden="true" /> <span className="hidden sm:inline">Workspaces</span>
-        </Button>} />
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Work overview</h1>
+        <Button variant="outline" nativeButton={false} render={<Link to="/workspaces" />}>
+          <Folder data-icon="inline-start" aria-hidden="true" /> Workspaces
+        </Button>
+      </header>
       <MetricSummary data={data} />
       <div className="vynzo-dashboard-grid">
-        <TaskQueue data={data} query={query} />
-        <ActivityPanel data={data} />
-      </div>
-      <div className="vynzo-dashboard-grid">
-        <BoardStatusChart buckets={data.statusBuckets} />
-        <ProjectProgressChart projects={data.projects} />
+        <div className="flex min-w-0 flex-col gap-3 sm:gap-4">
+          <TaskQueue data={data} />
+          <ActivityPanel activity={data.activity} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-3 sm:gap-4">
+          <ProjectProgressChart projects={data.projects} />
+          <BoardStatusChart buckets={data.statusBuckets} />
+        </div>
       </div>
     </div>
   );
 }
 
 function MetricSummary({ data }: { data: Dashboard }) {
+  const metrics = [
+    { label: "Total tasks", value: data.taskCount },
+    { label: "Completed", value: data.completedCount },
+    { label: "Overdue", value: data.overdueCount, urgent: data.overdueCount > 0 },
+    { label: "Projects", value: data.projects.length },
+  ];
+
   return (
     <dl aria-label="Work summary" className="vynzo-dashboard-metrics">
-      {[
-        { label: "Total tasks", value: data.taskCount, icon: ClipboardList },
-        { label: "Completed", value: data.completedCount, icon: CircleCheck },
-        { label: "Overdue", value: data.overdueCount, icon: CircleAlert },
-        { label: "Projects", value: data.projects.length, icon: Layers },
-      ].map(({ label, value, icon: Icon }) => (
+      {metrics.map(({ label, value, urgent }) => (
         <div key={label} className="vynzo-dashboard-metric">
-          <Icon className="hidden size-5 shrink-0 text-muted-foreground sm:block xl:size-6" aria-hidden="true" />
-          <div className="min-w-0">
-            <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd className="mt-1 break-words text-3xl leading-none font-semibold tracking-tight tabular-nums">{value}</dd>
-          </div>
+          <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
+          <dd className={cn("mt-1 text-xl font-semibold tracking-tight tabular-nums sm:text-2xl", urgent && "text-destructive")}>
+            {value.toLocaleString()}
+          </dd>
         </div>
       ))}
     </dl>
   );
 }
 
-function TaskQueue({ data, query }: { data: Dashboard; query: string }) {
+function TaskQueue({ data }: { data: Dashboard }) {
+  const router = useRouter();
+  const [query, setQuery] = useState("");
+  const [activeQueue, setActiveQueue] = useState("assigned");
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState(false);
   const projects = new Map(data.projects.map((project) => [project.project_id, project]));
   const queues = [
-    { key: "assigned", label: "Assigned to me", tasks: data.myTasks, empty: "You have no assigned tasks." },
+    { key: "assigned", label: "Assigned", tasks: data.myTasks, empty: "You have no assigned tasks." },
     { key: "overdue", label: "Overdue", tasks: data.overdueTasks, empty: "There are no overdue tasks." },
-    { key: "recent", label: "Recently updated", tasks: data.recentTasks, empty: "There are no recent task updates." },
-  ];
+    { key: "recent", label: "Recent", tasks: data.recentTasks, empty: "There are no recent task updates." },
+  ].map(({ tasks, ...queue }) => ({
+    ...queue,
+    hasTasks: tasks.some((task) => projects.has(task.project_id)),
+    visible: tasks.flatMap((task) => {
+      const project = projects.get(task.project_id);
+      return project && matchesSearch(query, task.title, project.name) ? [{ task, project }] : [];
+    }),
+  }));
+  const active = queues.find(({ key }) => key === activeQueue);
+  const matchCount = active?.visible.length ?? 0;
+
+  async function refresh() {
+    setRefreshing(true);
+    setRefreshError(false);
+    try {
+      await router.invalidate({ sync: true });
+    } catch {
+      setRefreshError(true);
+    } finally {
+      setRefreshing(false);
+    }
+  }
 
   return (
-    <Card className="min-w-0 border border-border ring-0 sm:[--card-spacing:--spacing(5)]">
-      <CardHeader><CardTitle><h2 className="vynzo-section-heading">Task queue</h2></CardTitle></CardHeader>
+    <Card size="sm" className="min-w-0 border ring-0">
+      <CardHeader className="flex flex-wrap items-center justify-between gap-2">
+        <CardTitle><h2 className="text-base font-semibold tracking-tight">Task queue</h2></CardTitle>
+        <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+          <RecordSearch label="Filter by task or project" placeholder="Task or project…" value={query}
+            onChange={setQuery} className="flex-1 pointer-coarse:h-11 sm:w-56" />
+          <Button type="button" variant="outline" size="icon" className="pointer-coarse:size-11"
+            aria-label="Refresh dashboard" title="Refresh dashboard"
+            disabled={refreshing} aria-busy={refreshing} onClick={() => void refresh()}>
+            {refreshing ? <Spinner aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}
+          </Button>
+        </div>
+      </CardHeader>
       <CardContent>
-        <Tabs defaultValue="assigned" className="gap-3">
-          <TabsList aria-label="Task queue" variant="line" className="grid h-auto min-h-10 w-full grid-cols-3 border-b border-border sm:flex sm:justify-start">
+        {refreshError && (
+          <Alert variant="destructive" role="alert" className="mb-2">
+            <AlertDescription>Unable to refresh. Try again.</AlertDescription>
+          </Alert>
+        )}
+        <p role="status" className="sr-only">
+          {query.trim() && active ? `${matchCount} matching ${matchCount === 1 ? "task" : "tasks"} in ${active.label}` : ""}
+        </p>
+        <Tabs value={activeQueue} onValueChange={setActiveQueue}>
+          <TabsList aria-label="Task queue" variant="line" className="w-full justify-start border-b p-0 pointer-coarse:h-11">
             {queues.map(({ key, label }) => (
-              <TabsTrigger key={key} value={key} className="h-full min-h-10 whitespace-normal px-1 text-xs leading-tight sm:flex-none sm:px-3 sm:text-sm">
+              <TabsTrigger key={key} value={key} className="after:bottom-0 sm:flex-none sm:px-3">
                 {label}
               </TabsTrigger>
             ))}
           </TabsList>
-          {queues.map(({ key, tasks, empty }) => {
-            const visible = tasks.filter((task) => matchesSearch(query, task.title, projects.get(task.project_id)?.name));
-            return (
+          {queues.map(({ key, visible, empty, hasTasks }) => (
             <TabsContent key={key} value={key} className="min-w-0 focus-visible:outline focus-visible:outline-ring">
-              {key === "overdue" && <p className="mb-2 text-xs text-muted-foreground">
-                Incomplete tasks due before {dateOnly.format(new Date(`${data.dueDateCutoff}T00:00:00Z`))}.
-              </p>}
+              {key === "overdue" && (
+                <p className="py-1.5 text-xs text-muted-foreground">
+                  Incomplete tasks due before {dateOnly.format(new Date(`${data.dueDateCutoff}T00:00:00Z`))}.
+                </p>
+              )}
               {visible.length ? (
                 <ul className="divide-y divide-border">
-                  {visible.map((task) => {
-                    const project = projects.get(task.project_id);
-                    if (!project) return null;
-                    return (
-                      <li key={task.task_id}>
-                        <Link to="/workspaces/$workspaceId/projects/$projectId"
-                          params={{ workspaceId: project.workspace_id, projectId: project.project_id }}
-                          search={{ task: task.task_id }} className="vynzo-dashboard-task-row">
-                          <span className="vynzo-link min-w-0 break-words font-medium">{task.title}</span>
-                          <span className="min-w-0 break-words text-xs text-muted-foreground">{project.name}</span>
-                          <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                        </Link>
-                      </li>
-                    );
-                  })}
+                  {visible.map(({ task, project }) => (
+                    <li key={task.task_id}>
+                      <Link to="/workspaces/$workspaceId/projects/$projectId"
+                        params={{ workspaceId: project.workspace_id, projectId: project.project_id }}
+                        search={{ task: task.task_id }} className="group vynzo-dashboard-task-row">
+                        <span className="min-w-0">
+                          <span className="block font-medium wrap-anywhere group-hover:underline">{task.title}</span>
+                          <span className="block text-xs wrap-anywhere text-muted-foreground">{project.name}</span>
+                        </span>
+                        <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      </Link>
+                    </li>
+                  ))}
                 </ul>
-              ) : <Empty className="min-h-28"><EmptyHeader><EmptyDescription>{tasks.length ? "No tasks match your search." : empty}</EmptyDescription></EmptyHeader></Empty>}
+              ) : (
+                <Empty className="min-h-20 p-3">
+                  <EmptyHeader><EmptyDescription>{hasTasks && query.trim() ? "No tasks match your filter." : empty}</EmptyDescription></EmptyHeader>
+                </Empty>
+              )}
             </TabsContent>
-            );
-          })}
+          ))}
         </Tabs>
       </CardContent>
     </Card>
   );
 }
 
-function ActivityPanel({ data }: { data: Dashboard }) {
+function ActivityPanel({ activity }: { activity: Dashboard["activity"] }) {
   return (
-    <Card className="min-w-0 border border-border ring-0 sm:[--card-spacing:--spacing(5)]">
-      <CardHeader><CardTitle><h2 className="vynzo-section-heading">Recent activity</h2></CardTitle></CardHeader>
+    <Card size="sm" className="min-w-0 border ring-0">
+      <CardHeader><CardTitle><h2 className="text-base font-semibold tracking-tight">Recent activity</h2></CardTitle></CardHeader>
       <CardContent>
-        {data.activity.length ? (
+        {activity.length ? (
           <ul className="divide-y divide-border">
-            {data.activity.map((item) => {
+            {activity.map((item) => {
               const Icon = item.type.endsWith(".created") ? Plus : item.type.endsWith(".completed") ? Check : Pencil;
               return (
-                <li key={item.event_id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                    <Icon className="size-4" aria-hidden="true" />
+                <li key={item.event_id} className="flex items-start gap-2.5 py-2 first:pt-0 last:pb-0">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                    <Icon className="size-3.5" aria-hidden="true" />
                   </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="break-words text-sm font-medium first-letter:uppercase">{item.type.replace(/[._]/g, " ")}</p>
-                    {item.resource?.available && <p className="break-words text-xs text-muted-foreground">{item.resource.label}</p>}
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:justify-between sm:gap-3">
+                    <div className="min-w-0">
+                      <p className="font-medium wrap-anywhere first-letter:uppercase">{item.type.replace(/[._]/g, " ")}</p>
+                      {item.resource?.available && <p className="text-xs wrap-anywhere text-muted-foreground">{item.resource.label}</p>}
+                    </div>
+                    <time className="shrink-0 text-xs text-muted-foreground sm:max-w-28 sm:text-right" dateTime={item.occurred_at}>
+                      {dateTime.format(new Date(item.occurred_at))}
+                    </time>
                   </div>
-                  <time className="max-w-32 text-right text-xs leading-relaxed text-muted-foreground" dateTime={item.occurred_at}>
-                    {dateTime.format(new Date(item.occurred_at))}
-                  </time>
                 </li>
               );
             })}
           </ul>
-        ) : <Empty className="min-h-36"><EmptyHeader><EmptyDescription>No recent activity.</EmptyDescription></EmptyHeader></Empty>}
+        ) : <Empty className="min-h-20 p-3"><EmptyHeader><EmptyDescription>No recent activity.</EmptyDescription></EmptyHeader></Empty>}
       </CardContent>
     </Card>
   );

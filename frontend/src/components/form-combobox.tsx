@@ -116,7 +116,7 @@ export function FormCombobox({
               key={item.value}
               value={item}
               disabled={item.disabled}
-              className="min-h-9"
+              className="pointer-coarse:min-h-11"
             >
               <span className="wrap-anywhere">{item.label}</span>
             </ComboboxItem>

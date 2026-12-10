@@ -163,11 +163,11 @@ function InvitationPage({ token }: { token: string }) {
                 <FieldGroup className="sm:grid sm:grid-cols-2">
                   <Field>
                     <FieldLabel htmlFor="invite-first-name">First name</FieldLabel>
-                    <Input id="invite-first-name" className="min-h-11" autoComplete="given-name" required maxLength={100} value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+                    <Input id="invite-first-name" className="pointer-coarse:min-h-11" autoComplete="given-name" required maxLength={100} value={firstName} onChange={(e) => setFirstName(e.target.value)} />
                   </Field>
                   <Field>
                     <FieldLabel htmlFor="invite-last-name">Last name</FieldLabel>
-                    <Input id="invite-last-name" className="min-h-11" autoComplete="family-name" required maxLength={100} value={lastName} onChange={(e) => setLastName(e.target.value)} />
+                    <Input id="invite-last-name" className="pointer-coarse:min-h-11" autoComplete="family-name" required maxLength={100} value={lastName} onChange={(e) => setLastName(e.target.value)} />
                   </Field>
                   <Field className="sm:col-span-2">
                     <FieldLabel htmlFor="invite-email">Email</FieldLabel>
@@ -175,17 +175,17 @@ function InvitationPage({ token }: { token: string }) {
                   </Field>
                   <Field data-invalid={Boolean(passwordError)}>
                     <FieldLabel htmlFor="invite-temp-password">Temporary password</FieldLabel>
-                    <Input id="invite-temp-password" className="min-h-11" autoComplete="current-password" required type="password" value={temporaryPassword}
+                    <Input id="invite-temp-password" className="pointer-coarse:min-h-11" autoComplete="current-password" required type="password" value={temporaryPassword}
                       aria-invalid={Boolean(passwordError)} aria-describedby={passwordError ? "invite-temp-password-error" : undefined}
                       onChange={(e) => { setTemporaryPassword(e.target.value); setPasswordError(null); }} />
                     {passwordError && <FieldError id="invite-temp-password-error" role="alert">{passwordError}</FieldError>}
                   </Field>
                   <Field>
                     <FieldLabel htmlFor="invite-new-password">New password</FieldLabel>
-                    <Input id="invite-new-password" className="min-h-11" autoComplete="new-password" required minLength={8} maxLength={128} type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+                    <Input id="invite-new-password" className="pointer-coarse:min-h-11" autoComplete="new-password" required minLength={8} maxLength={128} type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
                   </Field>
                 </FieldGroup>
-                <Button type="submit" className="min-h-11" disabled={busy}>
+                <Button type="submit" className="pointer-coarse:min-h-11" disabled={busy}>
                   {busy ? "Activating..." : "Activate and join"}
                 </Button>
               </form>

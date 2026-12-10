@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-router"
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx"
 import { Button } from "@/components/ui/button.tsx"
+import { menuLinkOptions, menuLinks } from "@/config/menu.ts"
 import { ApiError } from "@/lib/api.ts"
 import { getAuthMember } from "@/lib/auth.ts"
 import { getWorkspace, listMembers } from "@/features/workspace/api.ts"
@@ -32,8 +33,36 @@ export const Route = createFileRoute("/__mainLayout/workspaces/$workspaceId")({
     return { ...workspace, navigationRole }
   },
   errorComponent: WorkspaceLoadError,
-  component: Outlet,
+  component: WorkspaceLayout,
 })
+
+function WorkspaceLayout() {
+  const { workspace_id, navigationRole } = Route.useLoaderData()
+  const sections = menuLinks(navigationRole, "workspace")
+
+  return (
+    <div className="flex min-w-0 flex-1 flex-col gap-4">
+      <nav aria-label="Workspace tabs" className="flex flex-wrap gap-x-1 border-b border-border">
+        {sections.map(({ id, to, shortcut, exact }) => {
+          const destination = menuLinkOptions(to, workspace_id)
+          if (!shortcut || !destination) return null
+
+          return (
+            <Link
+              key={id}
+              {...destination}
+              activeOptions={{ exact, includeSearch: false }}
+              className="inline-flex min-h-8 items-center rounded-t-md border-b-2 border-transparent px-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-offset-0 aria-[current=page]:border-primary aria-[current=page]:text-foreground pointer-coarse:min-h-11"
+            >
+              {shortcut}
+            </Link>
+          )
+        })}
+      </nav>
+      <Outlet />
+    </div>
+  )
+}
 
 function WorkspaceLoadError({ reset }: { reset: () => void }) {
   const router = useRouter()

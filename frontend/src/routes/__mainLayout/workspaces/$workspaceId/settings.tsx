@@ -30,7 +30,7 @@ function WorkspaceSettingsPage() {
     <section aria-labelledby="workspace-settings-title" className="flex max-w-3xl flex-col gap-6">
       <PageToolbar id="workspace-settings-title" title="Workspace settings" />
       {canEdit ? <EditWorkspace key={workspace.workspace_id} workspace={workspace} image={image} /> : (
-        <Card className="flex flex-col gap-4 p-4 sm:p-5">
+        <Card size="sm" className="px-3">
           <WorkspaceImage workspaceId={workspace.workspace_id} image={image} editable={false} onSaved={async () => {}} />
           <FieldGroup>
             <Field>
@@ -103,7 +103,7 @@ function EditWorkspace({ workspace, image }: { workspace: Workspace; image: stri
     }
   };
   return (
-    <Card className="p-4 sm:p-5">
+    <Card size="sm" className="px-3">
       <WorkspaceImage workspaceId={workspace.workspace_id} image={image} editable onSaved={() => router.invalidate()} />
       <form onSubmit={submit} className="flex flex-col items-start gap-4">
         <FieldGroup>

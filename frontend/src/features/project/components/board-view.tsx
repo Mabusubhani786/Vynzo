@@ -157,7 +157,7 @@ export function BoardView({
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  className="size-10 sm:size-8"
+                  className="pointer-coarse:size-11"
                   aria-label={`Add task to ${column.name}`}
                   onClick={() => onAdd(column.column_id)}
                 >
@@ -169,7 +169,7 @@ export function BoardView({
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  className="size-10 sm:size-8"
+                  className="pointer-coarse:size-11"
                   aria-label={`Manage ${column.name} column`}
                   onClick={() => onColumn(column)}
                 >

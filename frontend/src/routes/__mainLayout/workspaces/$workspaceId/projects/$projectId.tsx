@@ -349,7 +349,7 @@ function ProjectBoard() {
           void navigate({ from: Route.fullPath, search: (current) => ({ ...current, view: next as ProjectView }), replace: true })
         }
       }}>
-        <TabsList aria-label="Project views" variant="line" className="h-auto! w-full flex-wrap justify-start border-b border-border pb-1.5 [&_[role=tab]]:min-h-10 [&_[role=tab]]:flex-none [&_[role=tab]]:px-2 sm:[&_[role=tab]]:px-4">
+        <TabsList aria-label="Project views" variant="line" className="h-auto! w-full flex-wrap justify-start border-b border-border pb-1.5 [&_[role=tab]]:min-h-8 [&_[role=tab]]:flex-none [&_[role=tab]]:px-2 pointer-coarse:[&_[role=tab]]:min-h-11 sm:[&_[role=tab]]:px-4">
           <TabsTrigger value="board">Board</TabsTrigger>
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="activity">Activity</TabsTrigger>

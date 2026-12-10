@@ -9,6 +9,7 @@ import {
 
 export function RecordSearch({
   label,
+  placeholder = label + "…",
   value,
   onChange,
   className,
@@ -18,6 +19,7 @@ export function RecordSearch({
   inputRef,
 }: {
   label: string;
+  placeholder?: string;
   value: string;
   onChange: (value: string) => void;
   className?: string;
@@ -38,7 +40,7 @@ export function RecordSearch({
         type="search"
         autoComplete="off"
         aria-label={label}
-        placeholder={label + "…"}
+        placeholder={placeholder}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         className="[&::-webkit-search-cancel-button]:hidden"
@@ -47,9 +49,9 @@ export function RecordSearch({
         <Search aria-hidden="true" />
       </InputGroupAddon>
       {value && showClear && (
-        <InputGroupAddon align="inline-end">
+        <InputGroupAddon align="inline-end" className="py-0">
           <InputGroupButton
-            size="icon-xs"
+            size="icon-sm"
             aria-label="Clear search"
             onClick={() => {
               onChange("");

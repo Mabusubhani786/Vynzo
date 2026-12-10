@@ -68,12 +68,12 @@ export function DateField({
         className="min-w-0 [&::-webkit-calendar-picker-indicator]:hidden"
         {...props}
       />
-      <InputGroupAddon align="inline-end">
+      <InputGroupAddon align="inline-end" className="py-0">
         <Popover open={open} onOpenChange={changeOpen}>
           <PopoverTrigger
             render={
               <InputGroupButton
-                size="icon-xs"
+                size="icon-sm"
                 disabled={disabled || readOnly}
               />
             }

@@ -42,7 +42,7 @@ export function ProjectOverview({ projectId, revision, onOpenTask, actions, onRe
       {!overview && !error ? <p role="status">Loading project overview…</p> : null}
       {overview?.project.project_id === projectId && !error ? (
         <>
-          <Card>
+          <Card size="sm">
             <CardHeader><CardTitle>Progress</CardTitle></CardHeader>
             <CardContent className="grid gap-3">
               <p>{overview.completed} of {overview.total} leaf tasks complete · {overview.overdueCount} overdue</p>
@@ -65,7 +65,7 @@ export function ProjectOverview({ projectId, revision, onOpenTask, actions, onRe
             <WorkList title="Overdue" items={overview.overdue} query={query} onOpenTask={onOpenTask} />
             <WorkList title="Recently updated" items={overview.recent} query={query} onOpenTask={onOpenTask} />
           </div>
-          <Card>
+          <Card size="sm">
             <CardHeader><CardTitle>Recent activity</CardTitle></CardHeader>
             <CardContent>
               {overview.activity.length ? <ul className="divide-y">
@@ -94,7 +94,7 @@ function WorkList({ title, items, onOpenTask, query }: {
 }) {
   const visible = items.filter((item) => matchesSearch(query, item.title))
   return (
-    <Card>
+    <Card size="sm">
       <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
       <CardContent>
         {visible.length ? <ul className="divide-y">

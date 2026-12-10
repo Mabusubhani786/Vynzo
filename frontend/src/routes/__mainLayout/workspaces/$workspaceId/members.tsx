@@ -87,7 +87,7 @@ function MembersPage() {
         <div className="flex flex-col gap-2">
           <h2 className="vynzo-section-heading">Invitations</h2>
           {visibleInvitations.map((invitation) => (
-            <Card key={invitation.invitation_id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+            <Card key={invitation.invitation_id} size="sm" className="flex-wrap items-center justify-between px-3">
               <div className="flex min-w-0 flex-1 basis-52 flex-col gap-1">
                 <p className="wrap-anywhere text-sm font-medium">{invitation.email}</p>
                 <p className="text-xs text-muted-foreground">

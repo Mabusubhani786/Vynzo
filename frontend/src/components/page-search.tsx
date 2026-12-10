@@ -47,9 +47,11 @@ export function PageSearch() {
         <Button
           type="button"
           variant="outline"
+          aria-label="Search"
           className="min-w-0 justify-start sm:w-40"
         >
-          <Search data-icon="inline-start" aria-hidden="true" /> Search
+          <Search data-icon="inline-start" aria-hidden="true" />
+          <span className="max-[359px]:sr-only">Search</span>
         </Button>
       }
     >

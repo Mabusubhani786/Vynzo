@@ -72,7 +72,7 @@ function NotificationsPage() {
     )}
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
     {visible.length > 0 && (
-      <Card className="w-full max-w-4xl py-0">
+      <Card size="sm" className="w-full max-w-4xl py-0">
         <ul className="divide-y divide-border">
           {visible.map((item) => {
             const Icon = item.kind === "workspace_invitation" ? Mail : ClipboardList;

@@ -418,31 +418,28 @@
     @apply text-primary underline-offset-4 hover:underline;
   }
   .vynzo-dashboard {
-    @apply flex min-w-0 flex-col gap-5 sm:gap-6;
+    @apply flex min-w-0 flex-col gap-3 sm:gap-4;
   }
   .vynzo-dashboard-grid {
-    @apply grid min-w-0 gap-5 sm:gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)];
+    @apply grid min-w-0 gap-3 sm:gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)];
   }
   .vynzo-dashboard-metrics {
     @apply grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-card sm:grid-cols-4;
   }
   .vynzo-dashboard-metric {
-    @apply flex min-w-0 items-center gap-3 px-4 py-4 sm:px-5 sm:py-5;
+    @apply min-w-0 px-3 py-2.5 sm:px-4 sm:py-3;
   }
   .vynzo-dashboard-metric:nth-child(n+3) {
-    @apply border-t border-border sm:border-t-0;
+    @apply border-t sm:border-t-0;
   }
   .vynzo-dashboard-metric:nth-child(odd) {
-    @apply border-r border-border;
+    @apply border-r;
   }
   .vynzo-dashboard-metric:nth-child(2) {
-    @apply sm:border-r sm:border-border;
+    @apply sm:border-r;
   }
   .vynzo-dashboard-task-row {
-    @apply grid min-h-12 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 rounded-sm py-2.5 hover:bg-muted/45 focus-visible:outline-offset-0 sm:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)_auto];
-  }
-  .vynzo-dashboard-task-row svg {
-    @apply col-start-2 row-start-1 sm:col-start-3;
+    @apply flex min-h-11 items-center justify-between gap-2 rounded-sm px-1 py-1.5 hover:bg-muted/45 focus-visible:outline-offset-0;
   }
 }
 

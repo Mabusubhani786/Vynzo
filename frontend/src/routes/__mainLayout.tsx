@@ -196,7 +196,7 @@ function AppSidebar() {
                     <CardTitle>Account</CardTitle>
                   </CardHeader>
                   <CardContent>
-                    <Item size="xs" className="flex-nowrap px-0">
+                    <Item size="sm" className="flex-nowrap px-0">
                       <ItemMedia>
                         <Avatar size="sm">
                           <AvatarFallback>
@@ -306,7 +306,7 @@ function SidebarLinks({
                       />
                     }
                     tooltip={title}
-                    className="min-h-11 md:min-h-9 data-active:bg-sidebar-primary data-active:text-sidebar-primary-foreground"
+                    className="pointer-coarse:min-h-11 data-active:bg-sidebar-primary data-active:text-sidebar-primary-foreground"
                     isActive={Boolean(
                       matchRoute({ ...destination, fuzzy: !exact })
                     )}
@@ -343,7 +343,7 @@ function LayoutHeader() {
   const dashboard = pathname === "/home" || pathname === "/";
   return (
     <header className="vynzo-shell-header vynzo-content-header flex flex-wrap items-center gap-x-2 gap-y-1 border-border bg-card py-2 md:flex-nowrap">
-      <SidebarTrigger className="size-11 sm:size-9" />
+      <SidebarTrigger className="pointer-coarse:size-11" />
       <div className="min-w-0 flex-1">
         <Breadcrumb>
           <BreadcrumbList className="flex-nowrap">
@@ -417,7 +417,7 @@ function LayoutHeader() {
       {workspaces.length > 1 && (
         <FormCombobox
           aria-label="Switch workspace"
-          className="order-last h-11 w-full sm:order-none sm:h-8 sm:w-auto sm:max-w-48"
+          className="order-last w-full pointer-coarse:min-h-11 sm:order-none sm:w-auto sm:max-w-48"
           value={workspaceId ?? ""}
           onValueChange={(nextValue) => {
             const id = nextValue;
@@ -443,13 +443,13 @@ function LayoutHeader() {
         to="/notifications"
         className={cn(
           buttonVariants({ variant: "ghost", size: "icon" }),
-          "size-11 sm:size-8"
+          "pointer-coarse:size-11"
         )}
         aria-label="Notifications"
       >
         <Bell aria-hidden="true" />
       </Link>
-      <ThemeToggle className="size-11 sm:size-8" />
+      <ThemeToggle className="pointer-coarse:size-11" />
     </header>
   );
 }

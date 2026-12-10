@@ -59,7 +59,7 @@ export function ConfirmAction({
       >
         {label}
       </AlertDialogTrigger>
-      <AlertDialogContent>
+      <AlertDialogContent size="sm">
         <AlertDialogHeader>
           <AlertDialogTitle>{label}?</AlertDialogTitle>
           <AlertDialogDescription>{detail}</AlertDialogDescription>

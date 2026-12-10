@@ -11,7 +11,7 @@ function OnboardingPage() {
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <PageHeading visuallyHidden title="Workspace onboarding" />
-      <Card className="p-4 text-sm sm:p-5">
+      <Card size="sm" className="px-3">
         <ol className="flex list-inside list-decimal flex-col gap-2">
           <li>Create a workspace.</li>
           <li>Invite your teammates.</li>

@@ -29,7 +29,7 @@ export function TeamList({
         const associated = associatedIds.includes(team.team_id)
         return (
           <li key={team.team_id}>
-            <Card className="py-3">
+            <Card size="sm">
               <CardContent className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="font-medium break-words">{team.name}</p>

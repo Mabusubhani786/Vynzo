@@ -139,7 +139,7 @@ export function AuthForm({ mode, returnTo }: { mode: "sign-in" | "sign-up"; retu
         aria-invalid={Boolean(fieldErrors[field])}
         aria-describedby={fieldErrors[field] ? `${field}-error` : undefined}
         placeholder={placeholder}
-        className="min-h-11 text-base"
+        className="pointer-coarse:min-h-11"
       />
       <FieldError id={`${field}-error`}>{fieldErrors[field]}</FieldError>
     </Field>
@@ -187,7 +187,7 @@ export function AuthForm({ mode, returnTo }: { mode: "sign-in" | "sign-up"; retu
           {renderField("password", "password", "Password")}
         </FieldGroup>
 
-        <Button type="submit" size="lg" className="min-h-11" disabled={busy}>
+        <Button type="submit" size="default" disabled={busy}>
           {busy && <Spinner data-icon="inline-start" aria-hidden="true" />}
           {busy ? (isSignUp ? "Creating account..." : "Signing in...") : isSignUp ? "Sign up" : "Sign in"}
         </Button>

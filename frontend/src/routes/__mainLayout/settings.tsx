@@ -44,24 +44,24 @@ function RouteComponent() {
       <PageHeading visuallyHidden id="settings-title" title="Settings" />
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="grid min-w-0 gap-5">
-          <Card>
+          <Card size="sm">
             <CardHeader><CardTitle><h2 className="vynzo-section-heading">Profile</h2></CardTitle></CardHeader>
             <CardContent className="flex min-w-0 items-center gap-3">
-              <Avatar size="lg"><AvatarFallback>{member?.name?.charAt(0).toUpperCase() || "U"}</AvatarFallback></Avatar>
+              <Avatar><AvatarFallback>{member?.name?.charAt(0).toUpperCase() || "U"}</AvatarFallback></Avatar>
               <div className="min-w-0">
                 <p className="wrap-anywhere font-medium">{member?.name ?? "—"}</p>
                 <p className="wrap-anywhere text-sm text-muted-foreground">{member?.email ?? "—"}</p>
               </div>
             </CardContent>
           </Card>
-          <Card>
+          <Card size="sm">
             <CardHeader className="flex items-center justify-between">
               <CardTitle><h2 className="vynzo-section-heading">Appearance</h2></CardTitle>
               <ThemeToggle />
             </CardHeader>
           </Card>
         </div>
-        <Card>
+        <Card size="sm">
           <CardHeader><CardTitle><h2 className="vynzo-section-heading">Password</h2></CardTitle></CardHeader>
           <CardContent>
             <form onSubmit={submit} className="flex flex-col gap-4">

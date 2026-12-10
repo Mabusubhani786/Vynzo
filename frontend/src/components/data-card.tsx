@@ -19,7 +19,7 @@ interface DataCardProps {
 export function DataCard({ title, description, meta, to }: DataCardProps) {
   return (
     <Link to={to} className="group block min-w-0 rounded-xl">
-      <Card className="h-full transition-colors group-hover:ring-ring">
+      <Card size="sm" className="h-full transition-colors group-hover:ring-ring">
         <CardHeader>
           <span className="mb-2 grid size-9 place-items-center rounded-md bg-muted text-muted-foreground">
             <Folder className="size-4" aria-hidden="true" />
