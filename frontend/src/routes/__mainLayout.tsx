@@ -240,6 +240,7 @@ function AppSidebar() {
                     type="button"
                     variant="destructive"
                     disabled={signingOut}
+                    aria-busy={signingOut}
                     aria-label="Log out"
                     onClick={async () => {
                       setSigningOut(true);

@@ -1,3 +1,4 @@
+import { Skeleton } from "@/components/ui/skeleton"
 import { PageToolbar } from "@/components/page-toolbar"
 import { NoData } from "@/components/no-data"
 import { matchesSearch } from "@/lib/utils"
@@ -39,7 +40,7 @@ export function ProjectOverview({ projectId, revision, onOpenTask, actions, onRe
           </AlertDescription>
         </Alert>
       ) : null}
-      {!overview && !error ? <p role="status">Loading project overview…</p> : null}
+      {!overview && !error ? <Skeleton className="h-40 w-full" role="status" aria-label="Loading project overview" /> : null}
       {overview?.project.project_id === projectId && !error ? (
         <>
           <Card size="sm">

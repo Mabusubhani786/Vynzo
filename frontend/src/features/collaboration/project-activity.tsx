@@ -1,3 +1,4 @@
+import { Skeleton } from "@/components/ui/skeleton";
 import { PageToolbar } from "@/components/page-toolbar";
 import { matchesSearch } from "@/lib/utils";
 import { NoData } from "@/components/no-data";
@@ -45,8 +46,8 @@ export function ProjectActivity({ projectId, revision, actions, onRefresh }: { p
   return (
     <section className="flex flex-1 flex-col gap-3 rounded-lg border p-4" aria-label="Project activity">
       <h3 className="sr-only" ref={heading} tabIndex={-1}>Project activity</h3>
-      {loading && <p role="status" className="pt-2 text-sm text-muted-foreground">Loading activity…</p>}
       <PageToolbar action={actions} onRefresh={onRefresh} search={{ label: "Search activity on this page", value: query, onChange: setQuery }} />
+      {loading && <Skeleton className="h-24 w-full" role="status" aria-label="Loading activity" />}
       {visible?.length === 0 && <NoData fill text={items?.length ? "No activity matches your search." : before ? "No earlier activity." : "No activity yet."} />}
       <ul className="flex flex-col gap-2 pt-2">
         {visible?.map((item) => <li key={item.event_id} className="flex flex-col gap-1 text-sm sm:flex-row sm:justify-between sm:gap-4">

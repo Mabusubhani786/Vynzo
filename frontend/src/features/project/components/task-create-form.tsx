@@ -1,3 +1,4 @@
+import { Spinner } from "@/components/ui/spinner"
 import { DateField } from "@/components/date-field"
 import { useId, useState } from "react"
 import type { FormEvent, ReactNode } from "react"
@@ -307,8 +308,10 @@ export function TaskForm({
             type="submit"
             className="self-start"
             disabled={busy || !teamId || !columns.length}
+            aria-busy={busy}
           >
-            {busy ? "Saving…" : task ? "Save changes" : "Create task"}
+            {busy && <Spinner data-icon="inline-start" aria-hidden="true" />}
+            {task ? "Save changes" : "Create task"}
           </Button>
         ) : null}
       </form>

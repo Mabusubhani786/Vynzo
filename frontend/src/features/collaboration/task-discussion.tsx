@@ -1,3 +1,4 @@
+import { Skeleton } from "@/components/ui/skeleton";
 import { FormCombobox } from "@/components/form-combobox";
 import { NoData } from "@/components/no-data";
 import { useEffect, useState, type FormEvent } from "react";
@@ -101,7 +102,7 @@ export function TaskDiscussion({
     <section className="flex flex-col gap-3" aria-label="Task discussion">
       <h3 className="font-medium">Discussion</h3>
       {items === null && !error ? (
-        <p role="status">Loading discussion…</p>
+        <Skeleton className="h-16 w-full" role="status" aria-label="Loading discussion" />
       ) : null}
       {items?.length === 0 ? <NoData text="No comments yet." /> : null}
       {items?.map((item) => (

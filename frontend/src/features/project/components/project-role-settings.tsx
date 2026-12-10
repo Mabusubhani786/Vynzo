@@ -1,3 +1,4 @@
+import { Spinner } from "@/components/ui/spinner"
 import { useId, useState } from "react"
 import type { FormEvent } from "react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -141,9 +142,11 @@ function RoleForm({
           type="submit"
           variant="outline"
           disabled={busy}
+          aria-busy={busy}
           className="self-start"
         >
-          {busy ? "Saving…" : "Save role"}
+          {busy && <Spinner data-icon="inline-start" aria-hidden="true" />}
+          Save role
         </Button>
       </form>
       {onDelete ? (

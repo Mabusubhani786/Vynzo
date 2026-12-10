@@ -1,3 +1,4 @@
+import { Skeleton } from "@/components/ui/skeleton"
 import { useEffect, useState, type FormEvent } from "react"
 import { FormCombobox } from "@/components/form-combobox"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -86,7 +87,7 @@ export function ProjectTeamInvitations({ projectId, teamId, candidates, revision
           ))}
         </ul>
       ) : items && !options.length ? <p className="text-sm text-muted-foreground">No project members are available to invite.</p> : null}
-      {!items && !error && <p role="status" className="text-sm">Loading invitations…</p>}
+      {!items && !error && <Skeleton className="h-12 w-full" role="status" aria-label="Loading invitations" />}
       {notice && <p role="status" className="text-sm">{notice}</p>}
       {error && (
         <Alert variant="destructive" role="alert">

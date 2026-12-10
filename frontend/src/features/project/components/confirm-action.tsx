@@ -1,3 +1,4 @@
+import { Spinner } from "@/components/ui/spinner"
 import { useState } from "react"
 import {
   AlertDialog,
@@ -75,9 +76,11 @@ export function ConfirmAction({
             type="button"
             variant="destructive"
             disabled={busy}
+            aria-busy={busy}
             onClick={() => void confirm()}
           >
-            {busy ? "Working…" : label}
+            {busy && <Spinner data-icon="inline-start" aria-hidden="true" />}
+            {label}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

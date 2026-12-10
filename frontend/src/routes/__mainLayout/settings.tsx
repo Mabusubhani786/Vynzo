@@ -1,3 +1,4 @@
+import { Spinner } from "@/components/ui/spinner";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
@@ -75,8 +76,9 @@ function RouteComponent() {
                   <Input id="new-password" type="password" autoComplete="new-password" required minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
                 </Field>
               </FieldGroup>
-              <Button type="submit" disabled={busy} className="w-fit">
-                {busy ? "Saving..." : "Change password"}
+              <Button type="submit" disabled={busy} aria-busy={busy} className="w-fit">
+                {busy && <Spinner data-icon="inline-start" aria-hidden="true" />}
+                Change password
               </Button>
             </form>
             {message ? <p role="status" className="mt-3 text-sm text-muted-foreground">{message}</p> : null}

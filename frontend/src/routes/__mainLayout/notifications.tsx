@@ -1,3 +1,4 @@
+import { Spinner } from "@/components/ui/spinner";
 import { Pagination, PaginationContent, PaginationItem } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
@@ -97,6 +98,7 @@ function NotificationsPage() {
         <ul className="divide-y divide-border">
           {visible.map((item) => {
             const Icon = item.kind === "task" ? ClipboardList : Mail;
+            const itemPending = pending.has(item.notification_id);
             return (
                   <li key={item.notification_id} className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-5">
                     <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
@@ -119,12 +121,14 @@ function NotificationsPage() {
                       </div>
                     </div>
                     {item.kind === "team_invitation" && (
-                      <Button size="sm" disabled={pending.has(item.notification_id)} onClick={() => void accept(item)}>
-                        {pending.has(item.notification_id) ? "Joining…" : "Accept invitation"}
+                      <Button size="sm" disabled={itemPending} aria-busy={itemPending} onClick={() => void accept(item)}>
+                        {itemPending && <Spinner data-icon="inline-start" aria-hidden="true" />}
+                        Accept invitation
                       </Button>
                     )}
-                    {!item.read_at && item.kind !== "team_invitation" && <Button variant="outline" size="sm" disabled={pending.has(item.notification_id)} onClick={() => void markRead(item.notification_id)}>
-                      {pending.has(item.notification_id) ? "Saving…" : "Mark read"}
+                    {!item.read_at && item.kind !== "team_invitation" && <Button variant="outline" size="sm" disabled={itemPending} aria-busy={itemPending} onClick={() => void markRead(item.notification_id)}>
+                      {itemPending && <Spinner data-icon="inline-start" aria-hidden="true" />}
+                      Mark read
                     </Button>}
                   </li>
             );

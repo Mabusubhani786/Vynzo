@@ -187,9 +187,9 @@ export function AuthForm({ mode, returnTo }: { mode: "sign-in" | "sign-up"; retu
           {renderField("password", "password", "Password")}
         </FieldGroup>
 
-        <Button type="submit" size="default" disabled={busy}>
+        <Button type="submit" size="default" disabled={busy} aria-busy={busy}>
           {busy && <Spinner data-icon="inline-start" aria-hidden="true" />}
-          {busy ? (isSignUp ? "Creating account..." : "Signing in...") : isSignUp ? "Sign up" : "Sign in"}
+          {isSignUp ? "Sign up" : "Sign in"}
         </Button>
       </form>
 

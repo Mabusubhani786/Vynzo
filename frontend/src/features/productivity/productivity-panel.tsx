@@ -1,3 +1,5 @@
+import { Spinner } from "@/components/ui/spinner";
+import { Skeleton } from "@/components/ui/skeleton";
 import { RecordDialog } from "@/components/record-dialog";
 import { PageToolbar } from "@/components/page-toolbar";
 import { NoData } from "@/components/no-data";
@@ -462,8 +464,9 @@ function ProjectProductivity({
                   />
                 </Field>
               </FieldGroup>
-              <Button type="submit" className="self-start" disabled={busy}>
-                {busy ? "Saving…" : "Save view"}
+              <Button type="submit" className="self-start" disabled={busy} aria-busy={busy}>
+                {busy && <Spinner data-icon="inline-start" aria-hidden="true" />}
+                Save view
               </Button>
             </form>
           </RecordDialog>
@@ -505,9 +508,7 @@ function ProjectProductivity({
         </TabsList>
         <TabsContent value="list" className="flex flex-col pt-2">
           {!projectWork && !workError && (
-            <p role="status" className="text-muted-foreground">
-              Loading project tasks…
-            </p>
+            <Skeleton className="h-32 w-full" role="status" aria-label="Loading project tasks" />
           )}
           {projectWork &&
             (filtered.length === 0 ? (
@@ -547,9 +548,7 @@ function ProjectProductivity({
         </TabsContent>
         <TabsContent value="calendar" className="pt-2">
           {!projectWork && !workError && (
-            <p role="status" className="text-muted-foreground">
-              Loading project calendar…
-            </p>
+            <Skeleton className="h-64 w-full" role="status" aria-label="Loading project calendar" />
           )}
           {projectWork && (
             <ProjectCalendar tasks={filtered} onOpenTask={onOpenTask} />

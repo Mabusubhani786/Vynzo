@@ -1,3 +1,4 @@
+import { Skeleton } from "@/components/ui/skeleton";
 import { MailPlus } from "lucide-react";
 import { NoData } from "@/components/no-data";
 import { RecordDialog } from "@/components/record-dialog";
@@ -34,7 +35,7 @@ export const Route = createFileRoute("/__mainLayout/workspaces/$workspaceId/memb
     ]) : [[], []];
     return { members, invitations, roles, canInvite, isOwner: role === "OWNER" };
   },
-  pendingComponent: () => <p role="status">Loading members…</p>,
+  pendingComponent: () => <Skeleton className="h-48 w-full" role="status" aria-label="Loading members" />,
   component: MembersPage,
 });
 

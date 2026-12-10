@@ -1,3 +1,5 @@
+import { Spinner } from "@/components/ui/spinner";
+import { Skeleton } from "@/components/ui/skeleton";
 import { DateField } from "@/components/date-field";
 import { RecordDialog } from "@/components/record-dialog";
 import { NoData } from "@/components/no-data";
@@ -127,9 +129,7 @@ export function ProjectPlanningPanel({
         </Alert>
       )}
       {!controls && !error && (
-        <p role="status" className="text-muted-foreground">
-          Loading project planning…
-        </p>
+        <Skeleton className="h-40 w-full" role="status" aria-label="Loading project planning" />
       )}
       {controls && (
         <Tabs defaultValue="sprints">
@@ -443,8 +443,9 @@ function SprintForm({
         </Field>
       </FieldGroup>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm" disabled={busy}>
-          {busy ? "Saving…" : sprint ? "Save sprint" : "Create sprint"}
+        <Button type="submit" size="sm" disabled={busy} aria-busy={busy}>
+          {busy && <Spinner data-icon="inline-start" aria-hidden="true" />}
+          {sprint ? "Save sprint" : "Create sprint"}
         </Button>
         {sprint && (
           <Button type="button" size="sm" variant="ghost" onClick={onCancel}>

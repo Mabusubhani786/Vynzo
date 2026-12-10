@@ -1,3 +1,4 @@
+import { Spinner } from "@/components/ui/spinner"
 import { useId, useState } from "react"
 import type { FormEvent } from "react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -48,8 +49,9 @@ export function ProjectBoardSettings({
             maxLength={150}
           />
         </Field>
-        <Button type="submit" disabled={busy} className="self-start">
-          {busy ? "Saving…" : "Save board"}
+        <Button type="submit" disabled={busy} aria-busy={busy} className="self-start">
+          {busy && <Spinner data-icon="inline-start" aria-hidden="true" />}
+          Save board
         </Button>
       </form>
       {onArchive ? (

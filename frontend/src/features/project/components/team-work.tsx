@@ -1,3 +1,4 @@
+import { Skeleton } from "@/components/ui/skeleton"
 import { NoData } from "@/components/no-data"
 import { Link } from "@tanstack/react-router"
 import { useEffect, useState } from "react"
@@ -136,7 +137,7 @@ export function TeamWork({
           </AlertDescription>
         </Alert>
       ) : !result ? (
-        <p role="status">Loading team work…</p>
+        <Skeleton className="h-32 w-full" role="status" aria-label="Loading team work" />
       ) : (
         <>
           <p className="text-sm">

@@ -1,3 +1,4 @@
+import { Spinner } from "@/components/ui/spinner"
 import { useId, useState } from "react"
 import type { FormEvent } from "react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -135,9 +136,11 @@ export function ProjectGrants({
             type="submit"
             variant="outline"
             disabled={busy}
+            aria-busy={busy}
             className="self-start"
           >
-            {busy ? "Saving…" : "Save project access"}
+            {busy && <Spinner data-icon="inline-start" aria-hidden="true" />}
+            Save project access
           </Button>
         </form>
       ) : null}

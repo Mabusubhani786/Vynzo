@@ -1,3 +1,4 @@
+import { Spinner } from "@/components/ui/spinner";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -52,8 +53,9 @@ export function WorkspaceCreateForm({ onCreate }: Props) {
             aria-describedby={error ? "workspace-error" : undefined}
             placeholder="Product team"
           />
-          <Button type="submit" disabled={busy}>
-            {busy ? "Creating..." : "Create"}
+          <Button type="submit" disabled={busy} aria-busy={busy}>
+            {busy && <Spinner data-icon="inline-start" aria-hidden="true" />}
+            Create
           </Button>
           <FieldError id="workspace-error">{error}</FieldError>
         </Field>

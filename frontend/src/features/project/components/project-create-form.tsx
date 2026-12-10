@@ -1,3 +1,4 @@
+import { Spinner } from "@/components/ui/spinner"
 import { DateField } from "@/components/date-field"
 import { useId, useState } from "react"
 import type { FormEvent } from "react"
@@ -167,8 +168,9 @@ export function ProjectForm(props: Props) {
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
-      <Button type="submit" disabled={busy} className="self-start">
-        {busy ? "Saving…" : project ? "Save changes" : "Create project"}
+      <Button type="submit" disabled={busy} aria-busy={busy} className="self-start">
+        {busy && <Spinner data-icon="inline-start" aria-hidden="true" />}
+        {project ? "Save changes" : "Create project"}
       </Button>
     </form>
   )

@@ -1,3 +1,4 @@
+import { Spinner } from "@/components/ui/spinner";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -134,7 +135,7 @@ function InvitationPage({ token }: { token: string }) {
       <section aria-labelledby="invitation-title" className="flex flex-col gap-5">
         <PageHeading id="invitation-title" title="Workspace invitation" />
         {validating && !preview && !error ? (
-          <p role="status" className="text-sm text-muted-foreground">Checking invitation…</p>
+          <Spinner aria-label="Checking invitation" />
         ) : null}
         {preview ? (
           <div className="flex flex-col gap-4">
@@ -146,8 +147,9 @@ function InvitationPage({ token }: { token: string }) {
               This invitation expires at {new Date(preview.expires_at).toLocaleString()}.
             </p>
             {canAcceptWithExistingAccount ? (
-              <Button disabled={busy} onClick={accept}>
-                {busy ? "Joining..." : "Accept invitation"}
+              <Button disabled={busy} aria-busy={busy} onClick={accept}>
+                {busy && <Spinner data-icon="inline-start" aria-hidden="true" />}
+                Accept invitation
               </Button>
             ) : session ? (
               <Button variant="outline" onClick={async () => {
@@ -185,8 +187,9 @@ function InvitationPage({ token }: { token: string }) {
                     <Input id="invite-new-password" className="pointer-coarse:min-h-11" autoComplete="new-password" required minLength={8} maxLength={128} type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
                   </Field>
                 </FieldGroup>
-                <Button type="submit" className="pointer-coarse:min-h-11" disabled={busy}>
-                  {busy ? "Activating..." : "Activate and join"}
+                <Button type="submit" className="pointer-coarse:min-h-11" disabled={busy} aria-busy={busy}>
+                  {busy && <Spinner data-icon="inline-start" aria-hidden="true" />}
+                  Activate and join
                 </Button>
               </form>
             )}

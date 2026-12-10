@@ -1,3 +1,4 @@
+import { Spinner } from "@/components/ui/spinner";
 import { PageToolbar } from "@/components/page-toolbar";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
@@ -113,14 +114,19 @@ function EditWorkspace({ workspace, image }: { workspace: Workspace; image: stri
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
         {saved && <p role="status" className="text-sm text-muted-foreground">Workspace settings saved.</p>}
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="submit" disabled={busy}>{busy ? "Saving…" : "Save changes"}</Button>
+          <Button type="submit" disabled={busy} aria-busy={busy}>
+            {busy && <Spinner data-icon="inline-start" aria-hidden="true" />}
+            Save changes
+          </Button>
           <Button
             type="button"
             variant="outline"
             disabled={exporting}
+            aria-busy={exporting}
             onClick={() => void exportAuditFile()}
           >
-            {exporting ? "Exporting…" : "Export workspace audit"}
+            {exporting && <Spinner data-icon="inline-start" aria-hidden="true" />}
+            Export workspace audit
           </Button>
         </div>
         {exportError && (

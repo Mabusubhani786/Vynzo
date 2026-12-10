@@ -1,3 +1,4 @@
+import { Spinner } from "@/components/ui/spinner"
 import { useId, useState } from "react"
 import type { FormEvent } from "react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -79,8 +80,9 @@ export function ColumnSettings({
             </FieldLabel>
           </Field>
         </FieldGroup>
-        <Button type="submit" className="self-start" disabled={busy}>
-          {busy ? "Saving…" : "Save column"}
+        <Button type="submit" className="self-start" disabled={busy} aria-busy={busy}>
+          {busy && <Spinner data-icon="inline-start" aria-hidden="true" />}
+          Save column
         </Button>
       </form>
       {column ? (

@@ -1,3 +1,4 @@
+import { Skeleton } from "@/components/ui/skeleton";
 import { RecordDialog } from "@/components/record-dialog";
 import { NoData } from "@/components/no-data";
 import { useEffect, useId, useState, type FormEvent } from "react";
@@ -310,9 +311,11 @@ function TaskProductivitySections({
           Checklist
         </h3>
         {items === null ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            {error ? "Checklist unavailable." : "Loading checklist…"}
-          </p>
+          error ? (
+            <p role="status" className="text-sm text-muted-foreground">Checklist unavailable.</p>
+          ) : (
+            <Skeleton className="h-12 w-full" role="status" aria-label="Loading checklist" />
+          )
         ) : items.length === 0 ? (
           <NoData text="No checklist items." />
         ) : (
@@ -443,9 +446,11 @@ function TaskProductivitySections({
           Attachments
         </h3>
         {files === null ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            {error ? "Attachments unavailable." : "Loading attachments…"}
-          </p>
+          error ? (
+            <p role="status" className="text-sm text-muted-foreground">Attachments unavailable.</p>
+          ) : (
+            <Skeleton className="h-12 w-full" role="status" aria-label="Loading attachments" />
+          )
         ) : files.length === 0 ? (
           <NoData text="No attachments." />
         ) : (

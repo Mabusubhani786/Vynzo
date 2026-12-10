@@ -1,3 +1,4 @@
+import { Spinner } from "@/components/ui/spinner";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -109,8 +110,9 @@ export function InviteMemberForm({ workspaceId, roles, onInvited }: Props) {
             disabled={roleItems.length === 0}
           />
         </Field>
-        <Button type="submit" className="self-end" disabled={busy || !role}>
-          {busy ? "Sending..." : "Invite"}
+        <Button type="submit" className="self-end" disabled={busy || !role} aria-busy={busy}>
+          {busy && <Spinner data-icon="inline-start" aria-hidden="true" />}
+          Invite
         </Button>
       </FieldGroup>
       {error || roles === null ? (

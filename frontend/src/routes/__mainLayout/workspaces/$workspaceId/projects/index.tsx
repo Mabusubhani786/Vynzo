@@ -28,7 +28,7 @@ export const Route = createFileRoute(
     return { projects, teams, capabilities }
   },
   pendingComponent: () => (
-    <Skeleton aria-label="Loading projects" className="h-40 w-full" />
+    <Skeleton role="status" aria-label="Loading projects" className="h-40 w-full" />
   ),
   component: WorkspaceProjectsPage,
 })

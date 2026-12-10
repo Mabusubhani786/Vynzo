@@ -3,6 +3,7 @@ import { Plus, SlidersHorizontal } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Spinner } from "@/components/ui/spinner"
 import { PageToolbar } from "@/components/page-toolbar"
 import { NoData } from "@/components/no-data"
 import { FormCombobox } from "@/components/form-combobox"
@@ -151,6 +152,7 @@ export function ProjectBoardPanel({
     dueFilter,
   ].filter(Boolean).length
   const isFiltered = !!query || activeFilterCount > 0
+  const syncing = status === "Connecting" || status === "Reconnecting"
 
   return (
     <>
@@ -287,15 +289,23 @@ export function ProjectBoardPanel({
             variant={status === "Synced" ? "secondary" : "outline"}
             className="gap-1.5"
             role="status"
+            aria-label={syncing ? status : undefined}
+            title={syncing ? status : undefined}
           >
-            <span
-              aria-hidden="true"
-              className={cn(
-                "size-1.5 shrink-0 rounded-full",
-                status === "Synced" ? "bg-success" : "bg-muted-foreground"
-              )}
-            />
-            {status}
+            {syncing ? (
+              <Spinner className="size-3" aria-hidden="true" />
+            ) : (
+              <>
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "size-1.5 shrink-0 rounded-full",
+                    status === "Synced" ? "bg-success" : "bg-muted-foreground"
+                  )}
+                />
+                {status}
+              </>
+            )}
           </Badge>
           {canManageColumns ? (
             <Button
