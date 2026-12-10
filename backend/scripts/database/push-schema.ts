@@ -20,7 +20,7 @@ async function checkMemberCollections() {
 
 try {
   if (await checkMemberCollections()) {
-    console.error("Migrate the existing member collections with npm run db:members:migrate before setup.");
+    console.error("Migrate the existing member collections with node --import tsx scripts/maintenance/migrate-member-names.ts before setup.");
     process.exit(1);
   }
 } catch (error: unknown) {

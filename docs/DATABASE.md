@@ -22,7 +22,7 @@ The owner fixture specifies `role_id: 1` and `role_code: "OWNER"`. When insertin
 
 ### Member workspace
 
-`Member.workspace_id` is a required string. Unassigned accounts store `""`. For older databases, run `npm run db:members:normalize-workspace-ids` from `backend/` to count null or missing values. With the target confirmed, `npm run db:members:normalize-workspace-ids -- --apply <expected-database>` replaces those values with `""` and preserves populated IDs.
+`Member.workspace_id` is a required string. Unassigned accounts store `""`. For older databases, run `node --import tsx scripts/maintenance/normalize-member-workspace-ids.ts` from `backend/` to count null or missing values. With the target confirmed, add `--apply <expected-database>` to replace those values with `""` and preserve populated IDs.
 
 The authentication API returns `member.workspace_name` from the currently accessible workspace matching `member.workspace_id`. It returns `""` for empty, missing, archived, or inaccessible workspaces. Renaming a workspace updates the next member response.
 
@@ -32,16 +32,16 @@ The authentication API returns `member.workspace_name` from the currently access
 
 Existing databases need this migration before running the updated API, workers, seed, or Prisma setup. It renames `user` to `member`, `user_auth_token` to `member_auth_token`, and `user_notification` to `member_notification`. It renames stored identifiers and updates team roster entries and pending notification recipients. Document keys, UUIDs, password hashes, and refresh-token hashes keep their original values.
 
-1. Run `npm run db:members:migrate` from `backend/` and review the collections, document counts, and indexes. This mode performs reads only.
+1. Run `node --import tsx scripts/maintenance/migrate-member-names.ts` from `backend/` and review the collections, document counts, and indexes. This mode performs reads only.
 2. Take a database backup and stop API and worker writes during the migration. Deploy the backend and frontend together because the response uses `member` and `member_id`.
-3. Run `npm run db:members:migrate -- --apply <expected-database>`, then run `npm run prisma:setup`. A rerun resumes a partially finished migration. The command can replace an empty target with standard indexes. It refuses to replace a populated target or one with custom collection options or indexes.
+3. Run `node --import tsx scripts/maintenance/migrate-member-names.ts --apply <expected-database>`, then run `npm run prisma:setup`. A rerun resumes a partially finished migration. The command can replace an empty target with standard indexes. It refuses to replace a populated target or one with custom collection options or indexes.
 4. Verify sign-in, session refresh, workspace access, and notifications before resuming traffic.
 
 | Setting | Used by | Purpose |
 | --- | --- | --- |
 | `MONGODB_URI` | API, workers, setup scripts | Preferred connection string. Include the target database name and, for a local replica set, its replica set name. |
 | `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_NAME`, `DB_OPTIONS` | API and Prisma fallback | Builds an Atlas-style `mongodb+srv` URL when a full URI is absent. `DB_OPTIONS` holds the optional query string. |
-| `DATABASE_URL` | Prisma CLI, generated client and `prisma:setup` | Optional setup target. Both stages of `prisma:setup` use it before `MONGODB_URI` and the `DB_*` fallback. Standalone `db:indexes` uses the API database settings. |
+| `DATABASE_URL` | Prisma CLI, generated client and `prisma:setup` | Optional setup target. Both stages of `prisma:setup` use it before `MONGODB_URI` and the `DB_*` fallback. The standalone index script uses the API database settings. |
 | `VYNZO_TEST_MONGODB_URI` | Vitest and Playwright | Connection to a disposable replica set. Integration tests use isolated databases and remove their fixtures. |
 
 Set connection values in [`backend/.env`](../backend/.env.example) or inject them from the deployment environment. The browser connects to the API through `VITE_API_URL`. Keep MongoDB credentials on the backend.
@@ -59,7 +59,7 @@ npm run prisma:setup
 npm run db:seed
 ```
 
-`prisma:setup` checks collection mappings, validates the schema, applies additive Prisma changes to MongoDB, runs `db:indexes`, and generates the client. Shared indexes use the same names in Prisma and Mongoose. Runtime index setup initializes the unique sparse username index and the inbox, outbox, webhook delivery, and recurrence indexes. Use `npm run db:seed -- --roles-only` on shared databases. See the [backend script guide](../backend/scripts/README.md).
+`prisma:setup` checks collection mappings, validates the schema, applies additive Prisma changes to MongoDB, sets up runtime indexes, and generates the client. Shared indexes use the same names in Prisma and Mongoose. Runtime index setup initializes the unique sparse username index and the inbox, outbox, webhook delivery, and recurrence indexes. Use `npm run db:seed -- --roles-only` on shared databases. See the [backend script guide](../backend/scripts/README.md).
 
 ## Collection inventory
 

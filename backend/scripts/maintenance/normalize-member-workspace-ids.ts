@@ -5,7 +5,7 @@ import { Member } from "../../src/schemas/collections/member.schema.ts";
 async function main() {
   const [mode, database, ...rest] = process.argv.slice(2);
   if (rest.length || (mode !== undefined && (mode !== "--apply" || !database))) {
-    throw new Error("Usage: npm run db:members:normalize-workspace-ids [-- --apply <expected-database>]");
+    throw new Error("Usage: node --import tsx scripts/maintenance/normalize-member-workspace-ids.ts [--apply <expected-database>]");
   }
   await connectDB({ autoCreate: false, autoIndex: false });
   try {

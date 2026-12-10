@@ -5,7 +5,7 @@ import { cleanLegacySessionFields } from "../../src/infrastructure/db/legacy-ses
 async function main() {
   const [mode, database, ...rest] = process.argv.slice(2);
   if (rest.length || (mode !== undefined && (mode !== "--apply" || !database))) {
-    throw new Error("Usage: npm run db:sessions:clean [-- --apply <expected-database>]");
+    throw new Error("Usage: node --import tsx scripts/maintenance/clean-legacy-sessions.ts [--apply <expected-database>]");
   }
   await connectDB({ autoCreate: false, autoIndex: false });
   try {

@@ -105,7 +105,7 @@ async function applyCollections(db: Database, plans: Awaited<ReturnType<typeof p
 async function main() {
   const [mode, expectedDatabase, ...rest] = process.argv.slice(2);
   if (rest.length || (mode !== undefined && (mode !== "--apply" || !expectedDatabase))) {
-    throw new Error("Usage: npm run db:members:migrate [-- --apply <expected-database>]");
+    throw new Error("Usage: node --import tsx scripts/maintenance/migrate-member-names.ts [--apply <expected-database>]");
   }
 
   await connectDB({ autoCreate: false, autoIndex: false });
