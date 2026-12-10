@@ -44,12 +44,12 @@ describe.runIf(Boolean(uri))("project, board, and team-owned tasks", () => {
     const board = await domain.getBoard(member, project.project_id);
     expect(board.board.board_id).toBe(project.primary_board_id);
     expect(board.columns.map(({ name }) => name)).toEqual(["To Do", "In Progress", "Review", "Done"]);
-    expect(board.can_write).toBe(true);
+    expect(board.can_write).toBe(false);
     expect((await domain.getBoard(viewer, project.project_id)).can_write).toBe(false);
 
     const first = board.columns[0]!;
     const second = board.columns[1]!;
-    const teamId = board.teams[0]!.team_id;
+    const teamId = project.team_ids[0]!;
     const input = { title: "Build board", team_id: teamId, column_id: first.column_id };
     await expect(domain.createTask(viewer, project.project_id, input)).rejects.toMatchObject({ statusCode: 403 });
     await domain.addTeamMember(owner, teamId, member.member_id, "TEAM_MEMBER");
@@ -70,6 +70,38 @@ describe.runIf(Boolean(uri))("project, board, and team-owned tasks", () => {
     expect((await domain.getBoard(member, project.project_id)).tasks).toMatchObject([
       { task_id: task.task_id, column_id: second.column_id, position: 0, version: 2 },
     ]);
+  });
+
+  it("creates project-only teams and keeps tasks within their member roster", async () => {
+    const project = await domain.createProject(owner, {
+      workspace_id: workspaceId, name: "Team scope", initial_team_name: "General",
+    });
+    const projectId = project.project_id;
+    const team = await domain.createProjectTeam(owner, projectId, "Delivery");
+    const board = await domain.getBoard(owner, projectId);
+    const input = { column_id: board.columns[0]!.column_id, team_id: team.team_id, title: "Team-only task" };
+    expect(team).toMatchObject({ project_id: projectId, workspace_id: workspaceId });
+    expect((await domain.listTeams(owner, workspaceId)).some(({ team_id }) => team_id === team.team_id)).toBe(false);
+    expect(await domain.getProject(member, projectId)).toMatchObject({ project_id: projectId });
+    await expect(domain.createTask(owner, projectId, { ...input, assignee_id: member.member_id }))
+      .rejects.toMatchObject({ statusCode: 422 });
+
+    const other = await domain.createProject(owner, {
+      workspace_id: workspaceId, name: "Other project", initial_team_name: "Other team",
+    });
+    await expect(domain.associateTeam(owner, other.project_id, team.team_id)).rejects.toMatchObject({ statusCode: 422 });
+
+    await domain.addTeamMember(owner, team.team_id, member.member_id, "TEAM_MEMBER");
+    const task = await domain.createTask(owner, projectId, { ...input, assignee_id: member.member_id });
+    expect(await domain.getTask(member, task.task_id)).toMatchObject({ assignee_id: member.member_id });
+    await expect(domain.getTask(viewer, task.task_id)).rejects.toMatchObject({ statusCode: 404 });
+    await expect(collaboration.comments(viewer, task.task_id)).rejects.toMatchObject({ statusCode: 404 });
+    expect(await domain.listTasks(viewer, projectId)).toEqual([]);
+    await expect(domain.removeTeamMember(owner, team.team_id, member.member_id)).rejects.toMatchObject({ statusCode: 409 });
+
+    await domain.updateTask(owner, task.task_id, { assignee_id: null, expected_version: task.version });
+    await domain.removeTeamMember(owner, team.team_id, member.member_id);
+    await expect(domain.getTask(member, task.task_id)).rejects.toMatchObject({ statusCode: 404 });
   });
 
   it("repairs old project boards while retaining imported tasks and stable column IDs", async () => {
@@ -119,6 +151,7 @@ describe.runIf(Boolean(uri))("project, board, and team-owned tasks", () => {
     const task = await domain.createTask(owner, projectId, {
       column_id: column.column_id, team_id: project.team_ids[0]!, title: "Secondary only",
     });
+    await domain.addTeamMember(owner, project.team_ids[0]!, member.member_id, "TEAM_MEMBER");
     const second = await domain.getBoard(member, projectId, additional!.board_id);
     expect(second.columns).toContainEqual(column);
     expect(second.tasks).toMatchObject([{ task_id: task.task_id }]);
@@ -142,6 +175,7 @@ describe.runIf(Boolean(uri))("project, board, and team-owned tasks", () => {
     });
     const projectId = project.project_id;
     await domain.setProjectMember(owner, projectId, member.member_id, "MEMBER");
+    await domain.addTeamMember(owner, project.team_ids[0]!, member.member_id, "TEAM_MEMBER");
     const board = await domain.getBoard(owner, projectId);
     const task = await domain.createTask(owner, projectId, {
       title: "Review brief", team_id: board.teams[0]!.team_id, column_id: board.columns[0]!.column_id,

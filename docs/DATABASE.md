@@ -67,7 +67,9 @@ The backend already includes `prisma/schema.prisma` and `prisma.config.ts`. Use 
 2. From `backend/`, run `npm run db:push`. It checks collection mappings, validates the schema, generates Prisma Client, and applies additive changes to the configured MongoDB database. The push preserves the project's custom indexes. Review any other removals separately.
 3. Use `npm run prisma:generate` when you only need to refresh the local client and `npm run prisma:validate` when you want to validate the schema with the configured connection string. The backend build also generates the client.
 
-Existing MongoDB documents keep their field values during a schema push. Use a separate data migration when a schema change requires updating those documents. [Prisma MongoDB connector](https://www.prisma.io/docs/orm/v6/overview/databases/mongodb#how-to-migrate-existing-data-to-match-your-prisma-schema)
+MongoDB has no separate column to create when you add a Prisma field. After checking collections and indexes, `db:push` scans existing documents for missing top-level keys using their mapped MongoDB names. It writes supported literal defaults for missing required fields and reports each backfill. Existing values, including explicit `null`, are preserved. Results are reported separately from collection and index changes. [Prisma MongoDB connector](https://www.prisma.io/docs/orm/v6/overview/databases/mongodb#how-to-migrate-existing-data-to-match-your-prisma-schema)
+
+Add a `/// @backfill` line immediately above an optional field to materialize its supported default, or `null` if it has no default. This is enabled for `Team.project_id`, so legacy teams get a null project key without changing existing project assignments. Optional fields without the marker stay unset. Use a separate data migration for embedded keys, generated or per-document values, and fields with unique constraints.
 
 `prisma:setup` runs `db:push` and installs the custom sparse member indexes, partial role indexes, and webhook and outbox retention indexes. Use `npm run db:seed -- --roles-only` on shared databases. See the [backend script guide](../backend/scripts/README.md).
 

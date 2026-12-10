@@ -194,9 +194,10 @@ class DomainController {
     }
   }
 
-  private async activeTeam(project: Pick<IProject, "workspace_id">, teamId: string, session: ClientSession) {
+  private async activeTeam(project: { workspace_id: string; project_id?: string }, teamId: string, session: ClientSession) {
     const team = await Team.findOneAndUpdate(
-      { team_id: teamId, workspace_id: project.workspace_id, status: "active" },
+      { app_name, team_id: teamId, workspace_id: project.workspace_id, status: "active",
+        $or: [{ project_id: null }, ...(project.project_id ? [{ project_id: project.project_id }] : [])] },
       { $inc: { association_revision: 1 } },
       { returnDocument: "after", lean: true, session },
     ).exec();
@@ -204,9 +205,30 @@ class DomainController {
     return team;
   }
 
+  private async claimTeam(project: { project_id: string; workspace_id: string }, teamId: string, session: ClientSession) {
+    const team = await this.activeTeam(project, teamId, session);
+    if (await Project.exists({
+      app_name, workspace_id: project.workspace_id, project_id: { $ne: project.project_id }, team_ids: teamId,
+    }).session(session)) throw conflict("Team already belongs to another project");
+    if (!team.project_id) await Team.updateOne({ app_name, team_id: teamId }, { $set: { project_id: project.project_id } }, { session });
+    return team;
+  }
+
   private async eligibleTeam(project: IProject, teamId: string, session: ClientSession) {
     if (!project.team_ids.includes(teamId)) throw invalid("Team is not eligible for this project");
     return this.activeTeam(project, teamId, session);
+  }
+
+  async taskTeamIds(project: Pick<IProject, "workspace_id" | "project_id" | "team_ids">, memberId: string, session?: ClientSession) {
+    return Team.distinct("team_id", {
+      app_name, workspace_id: project.workspace_id, status: "active", team_id: { $in: project.team_ids },
+      $or: [{ project_id: null }, { project_id: project.project_id }],
+      "member_ids.member_id": memberId,
+    }).session(session ?? null).exec();
+  }
+
+  private assertTeamMember(team: Pick<TeamRecord, "member_ids">, memberId: string) {
+    if (!team.member_ids.some((member) => member.member_id === memberId)) throw missing("Task");
   }
 
   private async assertAssignee(project: IProject, team: TeamRecord, memberId: string | undefined, session: ClientSession) {
@@ -230,14 +252,12 @@ class DomainController {
     return column;
   }
 
-  findTask(taskId: string) {
-    return taskController.findTask(taskId);
-  }
-
-  async getTask(actor: Actor, taskId: string) {
+  async getTask(actor: Actor, taskId: string, write = false) {
     const task = await taskController.findTask(taskId);
     if (!task || task.deleted_at || task.status !== "active") throw missing("Task");
-    await this.projectAccess(task.project_id, actor.member_id);
+    const access = await this.projectAccess(task.project_id, actor.member_id);
+    if (!(await this.taskTeamIds(access.project, actor.member_id)).includes(task.team_id)) throw missing("Task");
+    if (write && !access.can_write) throw forbidden();
     return task;
   }
 
@@ -266,9 +286,9 @@ class DomainController {
     const project = await transaction(async (session) => {
       if (!await this.canCreateProject(actor, workspace_id, session)) throw forbidden();
       const team = initial_team_id
-        ? await this.activeTeam({ workspace_id }, initial_team_id, session)
+        ? await this.claimTeam({ workspace_id, project_id: projectId }, initial_team_id, session)
         : await teamController.createTeam({
-            app_name, workspace_id, team_id: randomUUID(), name: initial_team_name!,
+            app_name, workspace_id, project_id: projectId, team_id: randomUUID(), name: initial_team_name!,
             member_ids: [{ member_id: actor.member_id, role: "TEAM_LEAD" }],
           }, session);
 
@@ -325,9 +345,12 @@ class DomainController {
     const bucketKey = ({ project_id, board_id, column_id }: { project_id: string; board_id?: string | undefined; column_id: string }) =>
       JSON.stringify([project_id, board_id, column_id]);
     const byColumn = new Map(buckets.map((bucket) => [bucketKey(bucket), bucket]));
-    const rows = await Task.find({ app_name, project_id: { $in: projects.map((project) => project.project_id) }, ...activeTasks })
+    const scopes = await Promise.all(projects.map(async (project) => ({
+      project_id: project.project_id, team_id: { $in: await this.taskTeamIds(project, actor.member_id) },
+    })));
+    const rows = scopes.length ? await Task.find({ app_name, $or: scopes, ...activeTasks })
       .select("task_id project_id board_id column_id team_id title assignee_id due_date updated_date parent_task_id -_id")
-      .sort({ updated_date: -1, task_id: 1 }).lean().exec();
+      .sort({ updated_date: -1, task_id: 1 }).lean().exec() : [];
     const visible = rows.flatMap((task) => {
       const bucket = byColumn.get(bucketKey(task));
       return bucket ? [{ task, bucket }] : [];
@@ -367,11 +390,13 @@ class DomainController {
     due?: "overdue" | "scheduled" | "unscheduled" | undefined;
   }) {
     const accessible = await this.listProjects(actor, workspaceId);
-    const team = await Team.exists({ app_name, workspace_id: workspaceId, team_id: teamId, status: "active" });
+    const team = await Team.findOne({
+      app_name, workspace_id: workspaceId, team_id: teamId, status: "active", "member_ids.member_id": actor.member_id,
+    }).select("project_id").lean().exec();
     if (!team) throw missing("Team");
     const projects = await Project.find({
       app_name, workspace_id: workspaceId, status: "active", team_ids: teamId,
-      project_id: { $in: accessible.map((project) => project.project_id) },
+      project_id: { $in: accessible.filter((project) => !team.project_id || project.project_id === team.project_id).map((project) => project.project_id) },
     }).lean().exec();
     const { tasks } = await this.workSnapshot(actor, projects);
     const work = tasks.filter((task) => task.team_id === teamId);
@@ -566,15 +591,19 @@ class DomainController {
         await this.lockProject(projectId, session);
         return this.findBoard(current, session);
       }));
-    const [tasks, teams] = await Promise.all([taskController.listTasks(projectId, board.board_id), this.teamsForProject(project)]);
+    const [teamIds, teams] = await Promise.all([
+      this.taskTeamIds(project, actor.member_id),
+      this.teamsForProject(project),
+    ]);
+    const tasks = await taskController.listTasks(projectId, board.board_id, teamIds);
     return {
       board: { board_id: board.board_id, project_id: projectId, name: board.name },
       columns: [...board.columns].sort((left, right) => left.position - right.position)
         .map((column) => ({ ...column, board_id: board.board_id, project_id: projectId })),
       tasks,
-      teams,
+      teams: teams.filter((team) => teamIds.includes(team.team_id)),
       can_manage: access.can_manage,
-      can_write: access.can_write,
+      can_write: access.can_write && teamIds.length > 0,
       can_delete_tasks: access.can_delete_tasks,
       can_manage_columns: access.can_manage_columns,
     };
@@ -651,6 +680,21 @@ class DomainController {
     });
   }
 
+  async createProjectTeam(actor: Actor, projectId: string, name: string, description?: string) {
+    return transaction(async (session, record) => {
+      const project = await this.requireProjectManager(projectId, actor.member_id, session);
+      await this.lockProject(projectId, session);
+      const team = await teamController.createTeam({
+        app_name, workspace_id: project.workspace_id, project_id: projectId, team_id: randomUUID(), name,
+        ...(description !== undefined ? { description } : {}),
+        member_ids: [{ member_id: actor.member_id, role: "TEAM_LEAD" }],
+      }, session);
+      await projectController.addProjectTeam(projectId, team.team_id, session);
+      record(project.workspace_id, { projectId, type: "project.teams.changed", resourceId: team.team_id, actorId: actor.member_id });
+      return team;
+    });
+  }
+
   async listTeams(actor: Actor, workspaceId: string) {
     await this.workspaceAccess(workspaceId, actor.member_id);
     return teamController.listTeams(workspaceId);
@@ -661,7 +705,11 @@ class DomainController {
     if (!team || team.status !== "active") throw missing("Team");
     const { role } = await this.workspaceAccess(team.workspace_id, actor.member_id, session);
     const lead = allowLead && team.member_ids.some((member) => member.member_id === actor.member_id && member.role === "TEAM_LEAD");
-    if (!managerRoles.includes(role) && !lead) throw forbidden();
+    if (team.project_id) {
+      const access = await this.projectAccess(team.project_id, actor.member_id, session);
+      if (!access.project.team_ids.includes(teamId)) throw missing("Team");
+      if (!access.can_manage && !lead) throw forbidden();
+    } else if (!managerRoles.includes(role) && !lead) throw forbidden();
     return team;
   }
 
@@ -684,13 +732,17 @@ class DomainController {
       const team = await this.manageTeam(actor, teamId, session, true);
       if (role) {
         try {
-          await this.workspaceAccess(team.workspace_id, memberId, session);
+          if (team.project_id) await this.projectAccess(team.project_id, memberId, session);
+          else await this.workspaceAccess(team.workspace_id, memberId, session);
         } catch (error) {
-          if (error instanceof AppError && error.statusCode === 404) throw invalid("Member is not an active workspace member");
+          if (error instanceof AppError && error.statusCode === 404) throw invalid(team.project_id ? "Member must already have project access" : "Member is not an active workspace member");
           throw error;
         }
         await teamController.addTeamMember(teamId, memberId, role, session);
       } else {
+        if (await Task.exists({ team_id: teamId, assignee_id: memberId, ...activeTasks }).session(session)) {
+          throw conflict("Reassign or unassign this member’s active team tasks first");
+        }
         await teamController.removeTeamMember(teamId, memberId, session);
       }
       const projects = await Project.find({ status: "active", team_ids: teamId }).select("project_id workspace_id").session(session).lean().exec();
@@ -710,20 +762,24 @@ class DomainController {
     return this.changeTeamMember(actor, teamId, memberId, null);
   }
 
-  private teamsForProject(project: Pick<IProject, "workspace_id" | "team_ids">) {
-    return Team.find({ workspace_id: project.workspace_id, team_id: { $in: project.team_ids }, status: "active" })
+  private teamsForProject(project: Pick<IProject, "workspace_id" | "project_id" | "team_ids">) {
+    return Team.find({ workspace_id: project.workspace_id, team_id: { $in: project.team_ids }, status: "active",
+      $or: [{ project_id: null }, { project_id: project.project_id }] })
       .sort({ name: 1, team_id: 1 }).select("-association_revision -_id").lean().exec();
   }
 
   async projectTeams(actor: Actor, projectId: string) {
-    return this.teamsForProject(await this.getProject(actor, projectId));
+    const access = await this.projectAccess(projectId, actor.member_id);
+    if (access.can_manage) return this.teamsForProject(access.project);
+    const teamIds = await this.taskTeamIds(access.project, actor.member_id);
+    return this.teamsForProject({ ...access.project, team_ids: teamIds });
   }
 
   async associateTeam(actor: Actor, projectId: string, teamId: string) {
     const result = await transaction(async (session, record) => {
       const project = await this.requireProjectManager(projectId, actor.member_id, session);
       await this.lockProject(projectId, session);
-      await this.activeTeam(project, teamId, session);
+      await this.claimTeam(project, teamId, session);
       await projectController.addProjectTeam(projectId, teamId, session);
       const updated = await projectController.findProject(projectId, session);
       if (!updated) throw missing("Project");
@@ -746,6 +802,8 @@ class DomainController {
         throw conflict("Reassign active tasks before removing this team");
       }
       await projectController.removeProjectTeam(projectId, teamId, session);
+      await Team.updateOne({ app_name, workspace_id: project.workspace_id, project_id: projectId, team_id: teamId },
+        { $set: { status: "archived" } }, { session });
       record(project.workspace_id, { projectId, type: "project.teams.changed", resourceId: teamId, actorId: actor.member_id });
       return publicProject({ ...project, team_ids: otherTeamIds });
     });
@@ -763,6 +821,7 @@ class DomainController {
       if (preparePrimaryTask) await preparePrimaryTask(session);
       const board = await this.findBoard(project, session, { columnId: input.column_id });
       const team = await this.eligibleTeam(project, input.team_id, session);
+      this.assertTeamMember(team, actor.member_id);
       if (preparePrimaryTask) {
         if (project.additional_boards?.some(({ board_id }) => board.board_id === board_id)) {
           throw invalid("Select a column on the primary board");
@@ -779,7 +838,8 @@ class DomainController {
       await this.assertAssignee(project, team, input.assignee_id, session);
       if (input.parent_task_id) {
         const parent = await Task.exists({
-          project_id: projectId, board_id: board.board_id, task_id: input.parent_task_id, parent_task_id: null, ...activeTasks,
+          project_id: projectId, board_id: board.board_id, task_id: input.parent_task_id, parent_task_id: null,
+          team_id: { $in: await this.taskTeamIds(project, actor.member_id, session) }, ...activeTasks,
         }).session(session);
         if (!parent) throw invalid("Subtasks require an active top-level parent in the same project");
       }
@@ -802,8 +862,8 @@ class DomainController {
   }
 
   async listTasks(actor: Actor, projectId: string) {
-    await this.projectAccess(projectId, actor.member_id);
-    return taskController.listTasks(projectId);
+    const { project } = await this.projectAccess(projectId, actor.member_id);
+    return taskController.listTasks(projectId, undefined, await this.taskTeamIds(project, actor.member_id));
   }
 
   async taskInTransaction(actor: Actor, taskId: string, session: ClientSession, deleting = false) {
@@ -813,6 +873,7 @@ class DomainController {
     if (deleting ? !access.can_delete_tasks : !access.can_write) throw forbidden();
     const { project } = access;
     await this.lockProject(project.project_id, session);
+    this.assertTeamMember(await this.eligibleTeam(project, task.team_id, session), actor.member_id);
     return { task, project };
   }
 
@@ -823,6 +884,7 @@ class DomainController {
       if (task.version !== expected_version) throw conflict("Stale task version");
       assertDateOrder(start_date === undefined ? task.start_date : start_date, due_date === undefined ? task.due_date : due_date);
       const team = await this.eligibleTeam(project, details.team_id ?? task.team_id, session);
+      this.assertTeamMember(team, actor.member_id);
       if (details.team_id !== undefined || assignee_id !== undefined) {
         await this.assertAssignee(project, team, assignee_id === undefined ? task.assignee_id : assignee_id ?? undefined, session);
       }
@@ -851,18 +913,21 @@ class DomainController {
       const board = await this.findBoard(project, session, project.primary_columns?.length ? { boardId: task.board_id } : {});
       this.column(board.columns, input.column_id);
       const tasks = await Task.find({ project_id: task.project_id, board_id: board.board_id, column_id: input.column_id, task_id: { $ne: taskId }, ...activeTasks })
-        .sort({ position: 1, task_id: 1 }).select("task_id position").session(session).lean().exec();
-      if (input.position > tasks.length) throw conflict("Column has changed. Reload the board and try again");
+        .sort({ position: 1, task_id: 1 }).select("task_id position team_id").session(session).lean().exec();
+      const teamIds = await this.taskTeamIds(project, actor.member_id, session);
+      const visible = tasks.map((item, index) => teamIds.includes(item.team_id) ? index : -1).filter((index) => index >= 0);
+      if (input.position > visible.length) throw conflict("Column has changed. Reload the board and try again");
+      const insertion = visible[input.position] ?? ((visible.at(-1) ?? tasks.length - 1) + 1);
       // shortcut: positions are compacted on each move, switch to sparse ranks for unusually large columns.
       const positionUpdates = tasks.flatMap((item, index) => {
-        const position = index < input.position ? index : index + 1;
+        const position = index < insertion ? index : index + 1;
         return item.position === position ? [] : [{
           updateOne: { filter: { task_id: item.task_id }, update: { $set: { position } }, timestamps: false },
         }];
       });
       if (positionUpdates.length) await Task.bulkWrite(positionUpdates, { session });
       const updated = await taskController.updateTask(taskId, input.expected_version, {
-        column_id: input.column_id, position: input.position, board_id: board.board_id,
+        column_id: input.column_id, position: insertion, board_id: board.board_id,
       }, {}, session);
       if (!updated) throw conflict("Stale task version");
       record(project.workspace_id, { projectId: project.project_id, type: "task.moved", resourceId: taskId, actorId: actor.member_id, version: updated.version }, taskNotices(updated, actor.member_id, "moved"));

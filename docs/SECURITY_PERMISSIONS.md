@@ -54,7 +54,11 @@ The December 5 release decision retains the shipped role and membership rules in
 | OQ-09 · Required create fields | A workspace and team need a name. A project needs a name and one existing or new initial team. A task needs a title, column, and eligible team. |
 | OQ-10 · Role combinations | A workspace membership and project grant each hold one role in their scope. Team roles are assigned separately. |
 
-Viewers can read discussions on tasks they can access. Comment creation, editing, and deletion require task write access, and editing or deleting a comment requires authorship. An owner’s workspace role grants project management and task writing within that workspace. Assigning an individual still requires eligible team membership and project access.
+Project managers can create teams and manage rosters from the project. A new project team belongs to that project and cannot be attached elsewhere. An existing workspace team can be attached if it has no other project. Legacy teams already shared across projects keep their stored associations.
+
+Task access requires both project access and active membership in the task’s team. Team membership grants no workspace or project access. Project managers can manage a team without joining it. Creating, moving, editing, or deleting its tasks still requires team membership and the appropriate project permission. An individual assignee must belong to the task’s team and have project access. Reassign or clear active tasks before removing their assignee from the team.
+
+Viewers can read discussions on tasks they can access. Comment creation, editing, and deletion require task write access, and editing or deleting a comment requires authorship.
 
 Invitees with an existing account sign in with the invited address and accept the link. New invitees complete their profile and set a password during activation. Self-service password recovery requires a separate product scope decision.
 

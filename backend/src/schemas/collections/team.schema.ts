@@ -7,6 +7,7 @@ export const teamSchema = new mongoose.Schema<ITeam>(
     team_id: { type: String, required: true },
     app_name: { type: String, default: "vynzo" },
     workspace_id: { type: String, required: true },
+    project_id: { type: String },
     name: { type: String, required: true },
     description: { type: String },
     status: { type: String, enum: ["active", "archived"], default: "active" },

@@ -1,13 +1,15 @@
 import { useState } from "react"
-import { Link } from "@tanstack/react-router"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { getAuthMember } from "@/lib/auth.ts"
 import { Button } from "@/components/ui/button"
 import { RecordDialog } from "@/components/record-dialog"
 import type { Member } from "@/features/workspace/api.ts"
 import {
   archiveBoard,
   archiveProject,
-  associateTeam,
+  addTeamMember,
+  createProjectTeam,
+  removeTeamMember,
+  renameTeam,
   createBoard,
   createColumn,
   deleteColumn,
@@ -33,6 +35,7 @@ import { ProjectForm } from "./project-create-form.tsx"
 import { ProjectGrants } from "./project-grants.tsx"
 import { ProjectRoleSettings } from "./project-role-settings.tsx"
 import { TeamList } from "./team-list.tsx"
+import { WorkspaceTeamSettings } from "./workspace-team-settings.tsx"
 
 export type SettingsDetail =
   | { type: "column"; columnId?: string }
@@ -42,12 +45,11 @@ export type SettingsDetail =
 
 interface Props {
   detail: SettingsDetail
-  workspaceId: string
   project: Project
   snapshot: BoardSnapshot
   columns: Column[]
   activeBoard?: ProjectBoardSummary
-  workspaceTeams: Team[]
+  projectTeams: Team[]
   members: Member[]
   grants: ProjectGrant[]
   roles: ProjectRole[]
@@ -58,24 +60,25 @@ interface Props {
     close?: boolean
   ): Promise<unknown>
   switchBoard(id?: string): Promise<unknown>
+  onCreateTeamTask(teamId: string): void
   closeDetail(): void
   onArchiveProject(): Promise<unknown>
 }
 
 export function ProjectSettingsDialog({
   detail,
-  workspaceId,
   project,
   snapshot,
   columns,
   activeBoard,
-  workspaceTeams,
+  projectTeams,
   members,
   grants,
   roles,
   refresh,
   finish,
   switchBoard,
+  onCreateTeamTask,
   closeDetail,
   onArchiveProject,
 }: Props) {
@@ -84,22 +87,18 @@ export function ProjectSettingsDialog({
     detail.type === "column"
       ? columns.find((column) => column.column_id === detail.columnId)
       : undefined
-  const [teamBusy, setTeamBusy] = useState(false)
-  const [actionError, setActionError] = useState<string | null>(null)
-
-  const updateTeam = async (teamId: string) => {
-    setActionError(null)
-    setTeamBusy(true)
-    try {
-      await finish(associateTeam(projectId, teamId), "Team added.", false)
-    } catch (cause) {
-      setActionError(
-        cause instanceof Error ? cause.message : "Unable to add team"
-      )
-    } finally {
-      setTeamBusy(false)
-    }
-  }
+  const [selection, setSelection] = useState<string | "new" | null>(null)
+  const team = projectTeams.find(({ team_id }) => team_id === selection)
+  const memberId = getAuthMember()?.member_id
+  const canEditTeam = snapshot.can_manage || Boolean(team?.member_ids.some(
+    (member) => member.member_id === memberId && member.role === "TEAM_LEAD"
+  ))
+  const grantIds = new Set(grants
+    .map((grant) => grant.member_id))
+  const memberNames = new Map(members.filter((member) => member.status === "active" &&
+    (project.visibility !== "private" || !snapshot.can_manage || member.role_code === "OWNER" ||
+      member.role_code === "ADMIN" || member.member_id === project.owner_member_id || grantIds.has(member.member_id)))
+    .map((member) => [member.member_id, member.name]))
 
   const content = {
     column: {
@@ -236,46 +235,50 @@ export function ProjectSettingsDialog({
           </>
         ) : detail?.type === "teams" ? (
           <>
-            {actionError ? (
-              <Alert role="alert" variant="destructive">
-                <AlertDescription>{actionError}</AlertDescription>
-              </Alert>
-            ) : null}
-            <TeamList
-              teams={workspaceTeams.filter((team) => team.status === "active")}
-              associatedIds={project.team_ids}
-              onAssociate={
-                snapshot.can_manage
-                  ? (teamId) => {
-                      void updateTeam(teamId)
+            {selection ? (
+              <>
+                <Button size="sm" variant="outline" className="self-start" onClick={() => setSelection(null)}>
+                  Back to teams
+                </Button>
+                {team && snapshot.can_write && snapshot.teams.some(({ team_id }) => team_id === team.team_id) && (
+                  <Button size="sm" className="self-start" onClick={() => onCreateTeamTask(team.team_id)}>New team task</Button>
+                )}
+                <WorkspaceTeamSettings
+                  key={selection}
+                  team={team}
+                  memberNames={memberNames}
+                  canEdit={canEditTeam}
+                  canArchive={false}
+                  onSave={async (name, description) => {
+                    if (team) {
+                      await finish(renameTeam(team.team_id, name, description), "Team updated.", false)
+                    } else {
+                      const created = await createProjectTeam(projectId, name, description)
+                      await finish(Promise.resolve(created), "Team created.", false)
+                      setSelection(created.team_id)
                     }
-                  : undefined
-              }
-              onDetach={
-                snapshot.can_manage
-                  ? async (teamId) => {
-                      await finish(
-                        detachTeam(projectId, teamId),
-                        "Team removed.",
-                        false
-                      )
-                    }
-                  : undefined
-              }
-              busy={teamBusy}
-            />
-            <Button
-              variant="outline"
-              nativeButton={false}
-              render={
-                <Link
-                  to="/workspaces/$workspaceId/teams"
-                  params={{ workspaceId }}
+                  }}
+                  onAdd={async (id, role) => {
+                    if (team) await finish(addTeamMember(team.team_id, id, role), "Team member saved.", false)
+                  }}
+                  onRemove={async (id) => {
+                    if (team) await finish(removeTeamMember(team.team_id, id), "Team member removed.", false)
+                  }}
                 />
-              }
-            >
-              Workspace teams
-            </Button>
+              </>
+            ) : (
+              <>
+                {snapshot.can_manage && <Button size="sm" className="self-start" onClick={() => setSelection("new")}>New team</Button>}
+                <TeamList
+                  teams={projectTeams}
+                  associatedIds={project.team_ids}
+                  onOpen={(id) => setSelection(id)}
+                  onDetach={snapshot.can_manage
+                    ? async (id) => { await finish(detachTeam(projectId, id), "Team removed.", false) }
+                    : undefined}
+                />
+              </>
+            )}
           </>
         ) : null}
       </div>

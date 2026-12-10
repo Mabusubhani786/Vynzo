@@ -28,7 +28,7 @@ export function WorkspaceTeamSettings({
   onSave(name: string, description: string): Promise<unknown>
   onAdd(memberId: string, role: TeamRole): Promise<unknown>
   onRemove(memberId: string): Promise<unknown>
-  onArchive(): Promise<unknown>
+  onArchive?: () => Promise<unknown>
 }) {
   const id = useId()
   const [error, setError] = useState<string | null>(null)
@@ -169,7 +169,7 @@ export function WorkspaceTeamSettings({
               </Button>
             </form>
           ) : null}
-          {canArchive ? (
+          {canArchive && onArchive ? (
             <div className="border-t pt-4">
               <ConfirmAction
                 label="Archive team"

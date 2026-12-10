@@ -14,7 +14,7 @@ import type { BoardSnapshot, Column, Task } from "../api.ts"
 import { TaskForm } from "./task-create-form.tsx"
 
 export type TaskDetail =
-  { type: "task"; task: Task } | { type: "new-task"; columnId?: string }
+  { type: "task"; task: Task } | { type: "new-task"; columnId?: string; teamId?: string }
 
 interface Props {
   detail: TaskDetail
@@ -71,6 +71,7 @@ export function ProjectTaskSheet({
           tasks={tasks}
           memberNames={memberNames}
           defaultColumn={detail.columnId}
+          defaultTeam={detail.teamId}
           onReload={refresh}
           onSave={(input) =>
             finish(createTask(projectId, input), "Task created.")

@@ -20,6 +20,7 @@ interface Props {
   memberNames: ReadonlyMap<string, string>
   task?: Task
   defaultColumn?: string
+  defaultTeam?: string
   readOnly?: boolean
   onSave(input: TaskInput): Promise<unknown>
   onDelete?: () => Promise<unknown>
@@ -35,6 +36,7 @@ export function TaskForm({
   memberNames,
   task,
   defaultColumn,
+  defaultTeam,
   readOnly,
   onSave,
   onMove,
@@ -43,7 +45,7 @@ export function TaskForm({
   children,
 }: Props) {
   const id = useId()
-  const [teamId, setTeamId] = useState(task?.team_id ?? teams[0]?.team_id ?? "")
+  const [teamId, setTeamId] = useState(task?.team_id ?? defaultTeam ?? teams[0]?.team_id ?? "")
   const [assignee, setAssignee] = useState(task?.assignee_id ?? "")
   const [destination, setDestination] = useState(task?.column_id ?? "")
   const [busy, setBusy] = useState(false)

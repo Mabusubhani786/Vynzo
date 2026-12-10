@@ -21,22 +21,17 @@ interface Notice {
   eventId: string;
 }
 
-async function activeTask(taskId: string) {
-  const task = await domainController.findTask(taskId);
-  if (!task || task.deleted_at) throw new AppError(404, "not_found", "Task not found");
-  return task;
-}
-
 export async function notifyMember(input: Notice): Promise<void> {
-  const project = await domainController.getProject({ member_id: input.memberId, email: "" }, input.projectId)
+  const task = await domainController.getTask({ member_id: input.memberId, email: "" }, input.taskId)
     .catch((error: unknown) => {
       if (error instanceof AppError && [403, 404].includes(error.statusCode)) return null;
       throw error;
     });
   const prisma = getPrisma();
-  if (!project || !await prisma.member.findFirst({
+  if (!task || task.project_id !== input.projectId || !await prisma.member.findFirst({
     where: { member_id: input.memberId, ...activeMember }, select: { id: true },
   })) return;
+  const project = await domainController.getProject({ member_id: input.memberId, email: "" }, input.projectId);
   const key = { member_id: input.memberId, event_id: input.eventId };
   const where = { member_id_event_id: key };
   try {
@@ -98,12 +93,19 @@ export function installCollaborationEvents() {
 async function writableCommentTask(tx: Prisma.TransactionClient, taskId: string, memberId: string) {
   const task = await tx.task.findFirst({
     where: { task_id: taskId, status: "active", ...nonDeletedTask },
-    select: { project_id: true, reporter_id: true, assignee_id: true, title: true },
+    select: { project_id: true, team_id: true, reporter_id: true, assignee_id: true, title: true },
   });
   if (!task) throw new AppError(404, "not_found", "Task not found");
   const access = await prismaProjectAccess(tx, task.project_id, memberId);
+  const team = access.project.team_ids.includes(task.team_id) && await tx.team.findFirst({
+    where: { app_name: "vynzo", workspace_id: access.project.workspace_id, team_id: task.team_id, status: "active",
+      OR: [{ project_id: task.project_id }, { project_id: null }, { project_id: { isSet: false } }],
+      member_ids: { some: { member_id: memberId } } }, select: { id: true },
+  });
+  if (!team) throw new AppError(404, "not_found", "Task not found");
   if (!access.can_write) throw new AppError(403, "forbidden", "Insufficient permissions");
   await lockProjectForPrisma(tx, access.project.id);
+  await tx.team.update({ where: { id: team.id }, data: { association_revision: { increment: 1 } } });
   return { task, project: access.project };
 }
 
@@ -112,12 +114,15 @@ function commentMentions(content: string, actorId: string, commentId: string): N
     .map((memberId) => ({ memberId, title: "You were mentioned on a task", dedupeKey: `${commentId}:mention` }));
 }
 
+function isTaskActivity(type: string) {
+  return type.startsWith("task.") || type.startsWith("comment.");
+}
+
 export const inboxPageSize = 100;
 
 export const collaboration = {
   async comments(actor: Actor, taskId: string, before?: string) {
-    const task = await activeTask(taskId);
-    await domainController.getProject(actor, task.project_id);
+    await domainController.getTask(actor, taskId);
     return getPrisma().taskComment.findMany({
       where: { task_id: taskId, ...(before && { id: { lt: before } }) },
       orderBy: { id: "desc" },
@@ -162,12 +167,17 @@ export const collaboration = {
 
   async activity(actor: Actor, projectId: string, before?: string) {
     const access = await domainController.getProject(actor, projectId);
-    const [project, rows] = await Promise.all([
+    const [project, teamIds] = await Promise.all([
       Project.findOne({ app_name: access.app_name, workspace_id: access.workspace_id, project_id: projectId, status: "active" })
         .lean().exec(),
-      findActivity(projectId, before),
+      domainController.taskTeamIds(access, actor.member_id),
     ]);
     if (!project) throw new AppError(404, "not_found", "Project not found");
+    const tasks = await getPrisma().task.findMany({
+      where: { project_id: projectId, team_id: { in: teamIds } },
+      select: { task_id: true },
+    });
+    const rows = await findActivity(projectId, tasks.map(({ task_id }) => task_id), before);
     if (!rows.length) return [];
     try {
       return await describeActivity(project, rows);
@@ -189,21 +199,15 @@ export const collaboration = {
     if (!rows.length) return { notices: [], next };
     const taskNotices = rows.filter((row) => row.kind === "task" || row.kind == null);
     const invitationNotices = rows.filter((row) => row.kind === "workspace_invitation");
-    const projects = [...new Set(taskNotices.flatMap((row) => row.project_id ? [row.project_id] : []))];
-    const visible = await Promise.all(projects.map(async (id) => {
-      try {
-        await domainController.getProject(actor, id);
-        return id;
-      } catch (error) {
-        if (error instanceof AppError && [403, 404].includes(error.statusCode)) return null;
-        throw error;
-      }
-    }));
-    const active = await prisma.task.findMany({
-      where: { task_id: { in: taskNotices.flatMap((row) => row.task_id ? [row.task_id] : []) }, ...nonDeletedTask },
-      select: { task_id: true, project_id: true },
-    });
-    const tasks = new Map(active.map((task) => [task.task_id, task.project_id]));
+    const tasks = new Map(await Promise.all([...new Set(taskNotices.flatMap((row) => row.task_id ? [row.task_id] : []))]
+      .map(async (id) => {
+        try {
+          return [id, (await domainController.getTask(actor, id)).project_id] as const;
+        } catch (error) {
+          if (error instanceof AppError && [403, 404].includes(error.statusCode)) return [id, null] as const;
+          throw error;
+        }
+      })));
     const invites = new Map<string, string>();
     if (invitationNotices.length) {
       const recipient = await prisma.member.findFirst({
@@ -239,7 +243,7 @@ export const collaboration = {
           notices.push({ ...base, kind: "workspace_invitation" as const, invitation_id: row.invitation_id });
         }
       } else if ((row.kind === "task" || row.kind == null) && row.project_id && row.task_id
-        && visible.includes(row.project_id) && tasks.get(row.task_id) === row.project_id) {
+        && tasks.get(row.task_id) === row.project_id) {
         notices.push({ ...base, kind: "task" as const, project_id: row.project_id, task_id: row.task_id });
       }
     }
@@ -268,9 +272,12 @@ export const collaboration = {
     const repairedBoards = new Map(await Promise.all(workflows
       .filter((project) => !project.primary_board_id || !project.primary_columns?.length)
       .map(async ({ project_id }) => [project_id, await domainController.getBoard(actor, project_id)] as const)));
+    const taskScopes = await Promise.all(projects.map(async (project) => ({
+      project_id: project.project_id, team_id: { in: await domainController.taskTeamIds(project, actor.member_id) },
+    })));
     const [tasks, activity] = await Promise.all([
       prisma.task.findMany({
-        where: { app_name: "vynzo", project_id: { in: projectIds }, ...nonDeletedTask, status: "active" },
+        where: { app_name: "vynzo", AND: [{ OR: taskScopes }, nonDeletedTask], status: "active" },
         select: { task_id: true, project_id: true, board_id: true, title: true, column_id: true,
           team_id: true, assignee_id: true, due_date: true, updated_date: true, parent_task_id: true, id: true },
         orderBy: { updated_date: "desc" },
@@ -315,6 +322,7 @@ export const collaboration = {
         overdueTasks.push(task);
       }
     }
+    const taskIds = new Set(tasks.map(({ task_id }) => task_id));
     return { workspaces, projects: projects.map((project) => {
       const repaired = repairedBoards.get(project.project_id);
       return { ...project, ...(repaired && { primary_board_id: repaired.board.board_id }), ...progress.get(project.project_id) };

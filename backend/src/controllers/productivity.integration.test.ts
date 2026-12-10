@@ -36,6 +36,7 @@ describe.runIf(Boolean(uri))("project productivity persistence", () => {
     });
     const board = await domain.getBoard(owner, project.project_id);
     const input = { team_id: board.teams[0]!.team_id, column_id: board.columns[0]!.column_id };
+    await domain.addTeamMember(owner, input.team_id, viewer.member_id, "TEAM_MEMBER");
     const parent = await domain.createTask(owner, project.project_id, { ...input, title: "Release" });
     const child = await domain.createTask(owner, project.project_id, {
       ...input, title: "Smoke test", parent_task_id: parent.task_id,

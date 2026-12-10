@@ -9,6 +9,7 @@ import "../../prisma.config.ts";
 import { connectPrisma, disconnectPrisma, getPrisma } from "../../src/infrastructure/db/prisma.ts";
 import { listCollections } from "../../src/infrastructure/db/mongo-commands.ts";
 import { customIndexes } from "./custom-indexes.ts";
+import { pushFields } from "./push-fields.ts";
 
 const legacyCollections = ["user", "user_auth_token", "user_notification"];
 const prisma = createRequire(import.meta.url).resolve("prisma/build/index.js");
@@ -97,22 +98,22 @@ async function main() {
     const diff = compare(schema);
     if (!additions.test(diff)) {
       console.log("No Prisma collections or indexes need to be added.");
-      return;
-    }
-    if (!removals.test(diff)) {
+    } else if (!removals.test(diff)) {
       push(schema, diff);
-      return;
+    } else {
+      const source = await retainCustomIndexes(collections);
+      const directory = mkdtempSync(join(tmpdir(), "vynzo-prisma-push-"));
+      try {
+        const target = join(directory, "schema.prisma");
+        writeFileSync(target, source);
+        push(target, compare(target));
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
     }
 
-    const source = await retainCustomIndexes(collections);
-    const directory = mkdtempSync(join(tmpdir(), "vynzo-prisma-push-"));
-    try {
-      const target = join(directory, "schema.prisma");
-      writeFileSync(target, source);
-      push(target, compare(target));
-    } finally {
-      rmSync(directory, { recursive: true, force: true });
-    }
+    const fields = await databaseStep("check and backfill MongoDB document fields", () => pushFields(getPrisma(), collections));
+    console.log(fields.length ? fields.join("\n") : "No missing Prisma document fields require attention.");
   } finally {
     await disconnectPrisma();
   }

@@ -10,6 +10,7 @@ export interface Project {
   visibility?: "workspace" | "private"
   start_date?: string | null
   target_date?: string | null
+  owner_member_id: string
   team_ids: string[]
   primary_board_id?: string
 }
@@ -53,6 +54,7 @@ export type TeamRole = "TEAM_LEAD" | "TEAM_MEMBER"
 export interface Team {
   team_id: string
   workspace_id: string
+  project_id?: string
   name: string
   description?: string
   status: string
@@ -282,8 +284,11 @@ export const renameTeam = (teamId: string, name: string, description?: string) =
 export const archiveTeam = (teamId: string) =>
   request<null>(teamPath(teamId), remove)
 
-export const associateTeam = (projectId: string, team_id: string) =>
-  request<Project>(`${projectPath(projectId)}/teams`, json("POST", { team_id }))
+export const listProjectTeams = (projectId: string) =>
+  request<Team[]>(`${projectPath(projectId)}/teams`)
+
+export const createProjectTeam = (projectId: string, name: string, description?: string) =>
+  request<Team>(`${projectPath(projectId)}/teams`, json("POST", { name, description }))
 
 export const detachTeam = (projectId: string, teamId: string) =>
   request<Project>(

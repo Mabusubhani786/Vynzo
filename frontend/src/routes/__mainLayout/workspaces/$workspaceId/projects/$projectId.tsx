@@ -29,7 +29,7 @@ import {
   listBoards,
   listProjectGrants,
   listProjectRoles,
-  listWorkspaceTeams,
+  listProjectTeams,
   moveTask,
 } from "@/features/project/api.ts"
 import type { Task } from "@/features/project/api.ts"
@@ -70,9 +70,9 @@ export const Route = createFileRoute(
       listMembers(workspaceId),
       listBoards(projectId),
     ])
-    const [workspaceTeams, grants, roles] = board.can_manage
+    const [projectTeams, grants, roles] = board.can_manage
       ? await Promise.all([
-          listWorkspaceTeams(workspaceId),
+          listProjectTeams(projectId),
           listProjectGrants(projectId),
           listProjectRoles(projectId),
         ])
@@ -82,7 +82,7 @@ export const Route = createFileRoute(
       project,
       snapshot: board,
       members,
-      workspaceTeams,
+      projectTeams,
       grants,
       roles,
       boards,
@@ -154,7 +154,7 @@ function ProjectBoard() {
     project,
     snapshot,
     members,
-    workspaceTeams,
+    projectTeams,
     grants,
     roles,
     boards,
@@ -452,18 +452,18 @@ function ProjectBoard() {
       {detail && detail.type !== "task" && detail.type !== "new-task" ? (
         <ProjectSettingsDialog
           detail={detail}
-          workspaceId={workspaceId}
           project={project}
           snapshot={snapshot}
           columns={columns}
           activeBoard={activeBoard}
-          workspaceTeams={workspaceTeams}
+          projectTeams={projectTeams}
           members={members}
           grants={grants}
           roles={roles}
           refresh={refresh}
           finish={finish}
           switchBoard={switchBoard}
+          onCreateTeamTask={(teamId) => setDetail({ type: "new-task", teamId })}
           closeDetail={closeDetail}
           onArchiveProject={() =>
             navigate({

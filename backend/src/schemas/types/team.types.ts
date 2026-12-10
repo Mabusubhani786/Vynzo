@@ -2,6 +2,7 @@ export interface ITeam {
   team_id: string;
   app_name: string;
   workspace_id: string;
+  project_id?: string;
   name: string;
   description?: string;
   status: "active" | "archived";
@@ -13,6 +14,7 @@ export interface TeamRecord {
   team_id: string;
   app_name: string;
   workspace_id: string;
+  project_id?: string;
   name: string;
   description?: string;
   status: "active" | "archived";

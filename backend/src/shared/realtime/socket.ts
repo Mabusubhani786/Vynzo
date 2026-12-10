@@ -94,7 +94,7 @@ export function installProjectSockets(app: FastifyInstance): void {
         accessBySubject.set(subject, access);
         try {
           if (await access && expiresAt > Date.now()) {
-            socket.emit("project:changed", event);
+            socket.emit("project:changed", { eventId: event.eventId, projectId: event.projectId });
           } else {
             socket.disconnect(true);
           }

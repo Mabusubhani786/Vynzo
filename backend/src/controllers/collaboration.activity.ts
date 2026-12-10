@@ -4,9 +4,13 @@ import type { IProject } from "@/schemas/types/project.types.ts";
 
 type ActivityRow = Awaited<ReturnType<typeof findActivity>>[number];
 
-export function findActivity(projectId: string, before?: string) {
+export function findActivity(projectId: string, visibleTaskIds: string[], before?: string) {
   return getPrisma().projectActivity.findMany({
-    where: { project_id: projectId, ...(before && { id: { lt: before } }) },
+    where: { project_id: projectId, ...(before && { id: { lt: before } }),
+      OR: [
+        { NOT: { OR: [{ type: { startsWith: "task." } }, { type: { startsWith: "comment." } }] } },
+        { resource_id: { in: visibleTaskIds } },
+      ] },
     orderBy: { id: "desc" },
     take: 50,
   });

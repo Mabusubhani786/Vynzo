@@ -7,7 +7,7 @@ Run these commands from `backend/`.
 | Daily development | `npm run dev` |
 | Verify a backend change | `npm run verify` |
 | Initialize a database and install custom indexes | `npm run prisma:setup` |
-| Apply new collections or indexes from the Prisma schema | `npm run db:push` |
+| Apply Prisma collection and index changes, and backfill missing document fields | `npm run db:push` |
 | Validate the Prisma schema and connection configuration | `npm run prisma:validate` |
 | Regenerate Prisma Client | `npm run prisma:generate` |
 | Check collection mappings and MongoDB IDs | `npm run db:check` |
@@ -17,6 +17,8 @@ Run these commands from `backend/`.
 `verify` runs the collection mapping check, TypeScript build, Vitest, and OpenAPI drift check. Set `VYNZO_TEST_MONGODB_URI` to a disposable replica set to include the database integration tests. The build also generates Prisma Client.
 
 `db:push` checks collection mappings, validates the schema, generates Prisma Client, and applies a guarded schema push. It uses `DATABASE_URL` first, then `MONGODB_URI` or the `DB_*` settings. The push preserves the project's existing custom indexes and stops if applying additions would remove other indexes. `prisma:setup` also installs missing sparse, partial, and TTL indexes on the same database.
+
+The field check runs even when collections and indexes are current. It reports missing top-level keys and fills supported required defaults, including strings, booleans, numbers, and empty lists. Use `/// @backfill` on an optional field to materialize its supported default or `null`. Existing values are preserved. [Field rollout details](../../docs/DATABASE.md#add-a-collection-or-update-the-prisma-schema)
 
 ## Explicit database operations
 

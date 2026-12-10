@@ -17,7 +17,7 @@ class TeamController {
   }
 
   async listTeams(workspace_id: string): Promise<TeamRecord[]> {
-    const docs = await Team.find({ workspace_id, status: "active" }).sort({ name: 1, team_id: 1 }).lean().exec();
+    const docs = await Team.find({ workspace_id, project_id: null, status: "active" }).sort({ name: 1, team_id: 1 }).lean().exec();
     return docs;
   }
 

@@ -44,8 +44,7 @@ function replaceKey<T, K extends keyof T>(items: T[], key: K, next: T) {
   return [...items.filter((item) => item[key] !== next[key]), next];
 }
 
-function applyChange(plan: ProjectPlan, change: PlanningChange, teamIds: string[]) {
-  const taskIds = new Set(plan.assignments.map((entry) => entry.task_id));
+function applyChange(plan: ProjectPlan, change: PlanningChange, teamIds: string[], taskIds: ReadonlySet<string>) {
   function validateTask(id: string) {
     if (!taskIds.has(id)) throw missing("Task");
   }
@@ -87,6 +86,8 @@ function applyChange(plan: ProjectPlan, change: PlanningChange, teamIds: string[
       plan.dependencies = addDependency(plan.dependencies, change.dependency);
       break;
     case "remove_dependency":
+      validateTask(change.dependency.task_id);
+      validateTask(change.dependency.depends_on);
       plan.dependencies = plan.dependencies.filter((edge) => edge.task_id !== change.dependency.task_id ||
         edge.depends_on !== change.dependency.depends_on);
       break;
@@ -103,13 +104,14 @@ function applyChange(plan: ProjectPlan, change: PlanningChange, teamIds: string[
 
 export async function getProjectPlanning(actor: Actor, projectId: string) {
   await domainController.getProject(actor, projectId);
-  const [project, stored, tasks] = await Promise.all([
+  const [project, stored, tasks, teams] = await Promise.all([
     projectController.findProject(projectId),
     getPrisma().projectPlanning.findUnique({ where: { project_id: projectId } }),
     domainController.listTasks(actor, projectId),
+    domainController.projectTeams(actor, projectId),
   ]);
   if (!project) throw missing("Project");
-  const plan = filterPlanning(stored ? planSchema.parse(stored) : emptyPlan(), tasks, project.team_ids);
+  const plan = filterPlanning(stored ? planSchema.parse(stored) : emptyPlan(), tasks, teams.map(({ team_id }) => team_id));
   const columns = [
     ...(project.primary_columns ?? []),
     ...(project.additional_boards ?? []).filter((board) => !board.archived).flatMap((board) => board.columns),
@@ -172,12 +174,20 @@ export async function updateProjectPlanning(actor: Actor, projectId: string, exp
     const { project, can_manage } = await prismaProjectAccess(tx, projectId, actor.member_id);
     if (!can_manage) throw new AppError(403, "forbidden", "Insufficient permissions");
     const tasks = await tx.task.findMany({
-      where: { project_id: projectId, status: "active", ...nonDeletedTask }, select: { task_id: true, position: true },
+      where: { project_id: projectId, status: "active", ...nonDeletedTask }, select: { task_id: true, position: true, team_id: true },
     });
     const stored = await tx.projectPlanning.findUnique({ where: { project_id: projectId } });
     const plan = filterPlanning(stored ? planSchema.parse(stored) : emptyPlan(), tasks, project.team_ids);
     if (plan.revision !== expected) throw stale();
-    applyChange(plan, change, project.team_ids);
+    const visibleTeamIds = await tx.team.findMany({
+      where: { app_name: "vynzo", workspace_id: project.workspace_id, status: "active", team_id: { in: project.team_ids },
+        OR: [{ project_id: projectId }, { project_id: null }, { project_id: { isSet: false } }],
+        member_ids: { some: { member_id: actor.member_id } } },
+      select: { team_id: true },
+    });
+    const visibleTeams = new Set(visibleTeamIds.map(({ team_id }) => team_id));
+    const visibleTasks = tasks.filter(({ team_id }) => visibleTeams.has(team_id));
+    applyChange(plan, change, project.team_ids, new Set(visibleTasks.map(({ task_id }) => task_id)));
     // shortcut: keep planning in one bounded document, split storage for projects over this limit.
     if (plan.assignments.length > 5000 || plan.dependencies.length > 5000 ||
         plan.sprints.length > 200 || plan.milestones.length > 200) {
@@ -206,6 +216,6 @@ export async function updateProjectPlanning(actor: Actor, projectId: string, exp
       projectId, type: `planning.${change.action}`, resourceId, actorId: actor.member_id,
       version: plan.revision,
     });
-    return plan;
+    return filterPlanning(plan, visibleTasks, project.team_ids);
   });
 }

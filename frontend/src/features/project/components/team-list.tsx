@@ -6,7 +6,7 @@ import { ConfirmAction } from "./confirm-action.tsx"
 
 interface Props {
   teams: Team[]
-  onAssociate?: (teamId: string) => void
+  onOpen: (teamId: string) => void
   onDetach?: (teamId: string) => Promise<void>
   associatedIds?: string[]
   busy?: boolean
@@ -14,14 +14,14 @@ interface Props {
 
 export function TeamList({
   teams,
-  onAssociate,
+  onOpen,
   onDetach,
   associatedIds = [],
   busy,
 }: Props) {
   if (teams.length === 0)
     return (
-      <NoData text="Create a team in the workspace to add it to this project." />
+      <NoData text="No project teams available." />
     )
   return (
     <ul className="flex flex-col gap-2">
@@ -38,23 +38,17 @@ export function TeamList({
                     {team.member_ids.length === 1 ? "member" : "members"}
                   </p>
                 </div>
-                {associated && onDetach ? (
-                  <ConfirmAction
-                    label="Remove team"
-                    detail="This team will remain in the workspace. A project needs at least one active team."
-                    onConfirm={() => onDetach(team.team_id)}
-                    disabled={busy || associatedIds.length < 2}
-                  />
-                ) : onAssociate && !associated ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => onAssociate(team.team_id)}
-                  >
-                    Add to project
-                  </Button>
-                ) : null}
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button size="sm" variant="outline" onClick={() => onOpen(team.team_id)}>View members</Button>
+                  {associated && onDetach && (
+                    <ConfirmAction
+                      label="Remove team"
+                      detail="Reassign its tasks before removal. A project needs at least one active team."
+                      onConfirm={() => onDetach(team.team_id)}
+                      disabled={busy || associatedIds.length < 2}
+                    />
+                  )}
+                </div>
               </CardContent>
             </Card>
           </li>

@@ -36,8 +36,8 @@ class TaskController {
     return doc ? this.task(doc) : null;
   }
 
-  async listTasks(project_id: string, board_id?: string): Promise<TaskRecord[]> {
-    const docs = await Task.find({ project_id, ...(board_id ? { board_id } : {}), status: "active", deleted_at: null })
+  async listTasks(project_id: string, board_id?: string, teamIds?: string[]): Promise<TaskRecord[]> {
+    const docs = await Task.find({ project_id, ...(board_id ? { board_id } : {}), ...(teamIds ? { team_id: { $in: teamIds } } : {}), status: "active", deleted_at: null })
       .sort({ position: 1, task_id: 1 }).lean().exec();
     return docs.map((doc) => this.task(doc));
   }

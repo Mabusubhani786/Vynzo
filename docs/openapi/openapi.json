@@ -21500,7 +21500,7 @@
         }
       },
       "post": {
-        "summary": "Associate a team with a project",
+        "summary": "Create or associate a project team",
         "tags": [
           "Team"
         ],
@@ -21509,18 +21509,40 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "team_id": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 200
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "team_id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "team_id"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 150
+                      },
+                      "description": {
+                        "type": "string",
+                        "maxLength": 5000
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "additionalProperties": false
                   }
-                },
-                "required": [
-                  "team_id"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }

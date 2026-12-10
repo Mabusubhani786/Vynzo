@@ -343,10 +343,17 @@ export const registerDomainRoutes = (app: FastifyInstance): void => {
   server.post("/api/v1/projects/:projectId/teams", {
     preHandler,
     schema: {
-      tags: ["Team"], summary: "Associate a team with a project", params: projectParams,
-      body: z.object({ team_id: id }).strict(), response: data,
+      tags: ["Team"], summary: "Create or associate a project team", params: projectParams,
+      body: z.union([z.object({ team_id: id }).strict(), z.object({ name, description: description.optional() }).strict()]),
+      response: data,
     },
-  }, async (request) => ok(await domainController.associateTeam(actorOf(request), request.params.projectId, request.body.team_id)));
+  }, async (request) => {
+    const { projectId } = request.params;
+    const input = request.body;
+    return ok("team_id" in input
+      ? await domainController.associateTeam(actorOf(request), projectId, input.team_id)
+      : await domainController.createProjectTeam(actorOf(request), projectId, input.name, input.description));
+  });
 
   server.delete("/api/v1/projects/:projectId/teams/:teamId", {
     preHandler,

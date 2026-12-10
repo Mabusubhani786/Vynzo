@@ -211,6 +211,8 @@ model Team {
   app_name     String       @default("vynzo")
   workspace_id String
   name         String
+  /// @backfill
+  project_id   String?
   association_revision Int @default(0)
   description  String?
   status       String       @default("active")

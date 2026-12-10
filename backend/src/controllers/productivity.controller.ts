@@ -12,17 +12,8 @@ const attachmentFields = { attachment_id: true, uploader_id: true, name: true, c
 const savedViewFields = { view_id: true, name: true, filters: true } as const;
 type SavedViewFilters = z.infer<typeof savedViewFilters>;
 
-export async function requireProductivityTask(actor: Actor, taskId: string, write = false) {
-  const task = await domainController.findTask(taskId);
-  if (!task || task.deleted_at || task.status !== "active") {
-    throw new AppError(404, "not_found", "Task not found");
-  }
-  if (write) {
-    await domainController.requireProjectWrite(task.project_id, actor.member_id);
-  } else {
-    await domainController.getProject(actor, task.project_id);
-  }
-  return task;
+export function requireProductivityTask(actor: Actor, taskId: string, write = false) {
+  return domainController.getTask(actor, taskId, write);
 }
 
 export const productivityController = {
