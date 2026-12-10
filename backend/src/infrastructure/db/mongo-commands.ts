@@ -7,11 +7,10 @@ const collectionsResult = z.object({
   }),
 });
 
-export async function listCollections(client: PrismaClient, filter: Prisma.InputJsonObject = {}) {
+export async function listCollections(client: Pick<PrismaClient, "$runCommandRaw">) {
   const result = await client.$runCommandRaw({
     listCollections: 1,
     nameOnly: true,
-    filter,
     cursor: { batchSize: 1000 },
   });
   const { cursor } = collectionsResult.parse(result);
