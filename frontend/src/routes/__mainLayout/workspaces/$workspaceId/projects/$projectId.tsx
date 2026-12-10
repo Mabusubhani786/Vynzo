@@ -1,5 +1,4 @@
 import { PageToolbar } from "@/components/page-toolbar"
-import { PageHeading } from "@/components/page-heading"
 import {
   createFileRoute,
   Link,
@@ -319,7 +318,7 @@ function ProjectBoard() {
                 void navigate({ from: Route.fullPath, search: { view: "teams" } })
               }}
             >
-              <Members data-icon="inline-start" aria-hidden="true" /> <span className="hidden sm:inline">Teams</span>
+              <Members data-icon="inline-start" aria-hidden="true" /> <span className="hidden lg:inline">Teams</span>
             </Button>
             {snapshot.can_manage ? (
               <Button
@@ -329,7 +328,7 @@ function ProjectBoard() {
                 title="Project settings"
                 onClick={() => setDetail({ type: "project" })}
               >
-                <Settings2 data-icon="inline-start" aria-hidden="true" /> <span className="hidden sm:inline">Project settings</span>
+                <Settings2 data-icon="inline-start" aria-hidden="true" /> <span className="hidden lg:inline">Project settings</span>
               </Button>
             ) : null}
           </>
@@ -337,22 +336,24 @@ function ProjectBoard() {
 
   return (
     <section
-      className="flex min-w-0 flex-1 flex-col gap-5"
+      className="flex min-w-0 flex-1 flex-col gap-3 sm:gap-5"
       aria-labelledby="project-title"
     >
-      <PageHeading id="project-title" title={project.name} visuallyHidden />
+      <h1 id="project-title" className="text-xl font-semibold tracking-tight wrap-anywhere lg:sr-only">
+        {project.name}
+      </h1>
       {activeView === "integrations" && <PageToolbar action={projectActions} onRefresh={refreshPage} />}
       {linkedTaskId && !linkedTask ? (
         <Alert variant="destructive" role="alert">
           <AlertDescription>This task is no longer available.</AlertDescription>
         </Alert>
       ) : null}
-      <Tabs className="min-w-0 flex-1 gap-4" value={activeView} onValueChange={(next) => {
+      <Tabs className="min-w-0 flex-1 gap-3 sm:gap-4" value={activeView} onValueChange={(next) => {
         if (projectViews.includes(next as ProjectView)) {
           void navigate({ from: Route.fullPath, search: (current) => ({ ...current, view: next as ProjectView }), replace: true })
         }
       }}>
-        <TabsList aria-label="Project views" variant="line" className="h-auto! w-full flex-wrap justify-start border-b border-border pb-1.5 [&_[role=tab]]:min-h-8 [&_[role=tab]]:flex-none [&_[role=tab]]:px-2 pointer-coarse:[&_[role=tab]]:min-h-11 sm:[&_[role=tab]]:px-4">
+        <TabsList aria-label="Project views" variant="line" className="h-auto! w-full flex-wrap justify-start border-b border-border pb-1.5 [&_[role=tab]]:min-h-8 [&_[role=tab]]:flex-none [&_[role=tab]]:px-2 pointer-coarse:[&_[role=tab]]:min-h-11 lg:[&_[role=tab]]:px-4">
           <TabsTrigger value="board">Board</TabsTrigger>
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="teams">Teams</TabsTrigger>
@@ -363,7 +364,7 @@ function ProjectBoard() {
           ) : null}
         </TabsList>
         <TabsContent value="overview"><ProjectOverview projectId={projectId} revision={revision} onOpenTask={openTask} actions={projectActions} onRefresh={refreshPage} /></TabsContent>
-        <TabsContent value="board" className="flex min-w-0 flex-col gap-4">
+        <TabsContent value="board" className="flex min-w-0 flex-col gap-3">
           <ProjectBoardPanel
             actions={projectActions}
             onRefresh={refreshPage}

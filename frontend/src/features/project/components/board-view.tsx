@@ -1,7 +1,7 @@
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty"
 import { useLayoutEffect, useRef, useState } from "react"
 import type { DragEvent, KeyboardEvent } from "react"
-import { Ellipsis, GripVertical, Plus } from "lucide-react"
+import { CalendarDays, Ellipsis, GripVertical, Plus } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -133,22 +133,22 @@ export function BoardView({
             onDragOver={(event) => allowDrop(event, column.column_id)}
             onDrop={(event) => drop(event, column.column_id)}
             className={cn(
-              "flex min-h-80 w-[min(19rem,82vw)] shrink-0 snap-start flex-col gap-3 rounded-xl border bg-muted/65 p-3 xl:min-w-56 xl:flex-1",
+              "flex min-h-80 w-[min(19rem,calc(100%-1.75rem))] shrink-0 snap-start flex-col gap-2.5 rounded-xl border bg-muted/65 p-2.5 sm:p-3 xl:min-w-56 xl:flex-1",
               dropTarget === column.column_id &&
                 "border-primary ring-1 ring-primary ring-inset"
             )}
           >
-            <header className="flex min-w-0 items-center gap-2">
+            <header className="flex min-h-8 min-w-0 items-center gap-1">
               <h3
                 id={`column-${column.column_id}`}
-                className="min-w-0 flex-1 text-sm font-semibold break-words"
+                className="min-w-0 wrap-anywhere text-sm font-semibold"
               >
                 {column.name}
               </h3>
               <Badge
                 title={`${columnTasks.length} tasks`}
-                variant="secondary"
-                className="tabular-nums"
+                variant="outline"
+                className="mr-auto border-transparent bg-muted text-muted-foreground tabular-nums"
               >
                 {columnTasks.length}
               </Badge>
@@ -178,7 +178,7 @@ export function BoardView({
               ) : null}
             </header>
             {columnTasks.length === 0 ? (
-              <Empty className="p-3">
+              <Empty className="min-h-20 flex-none rounded-lg border p-3">
                 <EmptyHeader><EmptyDescription>No tasks</EmptyDescription></EmptyHeader>
               </Empty>
             ) : (
@@ -192,7 +192,7 @@ export function BoardView({
                     }}
                     onDrop={(event) => drop(event, column.column_id, task)}
                     className={cn(
-                      "flex items-start gap-1 rounded-lg border bg-card px-2 py-2.5 text-card-foreground",
+                      "relative rounded-lg border bg-card text-card-foreground hover:border-ring/50 focus-within:border-ring/50",
                       dropTarget === task.task_id &&
                         dragging !== task.task_id &&
                         "border-primary ring-1 ring-primary",
@@ -204,7 +204,7 @@ export function BoardView({
                         draggable
                         aria-hidden="true"
                         title="Drag task"
-                        className="flex size-7 shrink-0 cursor-grab items-center justify-center text-muted-foreground active:cursor-grabbing"
+                        className="absolute top-1.5 right-1.5 z-10 flex size-7 cursor-grab items-center justify-center rounded-md text-muted-foreground hover:bg-muted active:cursor-grabbing pointer-coarse:hidden"
                         onDragStart={(event) => {
                           event.dataTransfer.setData("text/plain", task.task_id)
                           event.dataTransfer.effectAllowed = "move"
@@ -221,18 +221,23 @@ export function BoardView({
                       onClick={() => onOpen(task)}
                       onKeyDown={(event) => moveByKeyboard(event, task)}
                       aria-keyshortcuts={allowDrag ? "ArrowLeft ArrowRight ArrowUp ArrowDown" : undefined}
-                      className="grid min-w-0 flex-1 gap-2 rounded-md p-1 text-left hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+                      className="group/task grid w-full min-w-0 gap-2 rounded-lg p-3 text-left focus-visible:outline-offset-0"
                     >
-                      <span className="min-w-0 text-sm font-medium break-words">
+                      <span
+                        className={cn(
+                          "min-w-0 wrap-anywhere text-sm/5 font-semibold group-hover/task:text-primary",
+                          allowDrag && "pointer-fine:pr-7"
+                        )}
+                      >
                         {task.title}
                       </span>
                       {task.description ? (
-                        <span className="line-clamp-2 text-xs break-words text-muted-foreground">
+                        <span className="line-clamp-2 text-xs/relaxed wrap-anywhere text-muted-foreground">
                           {task.description}
                         </span>
                       ) : null}
                       <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-                        <Badge variant="secondary" className="max-w-full">
+                        <Badge variant="outline" className="max-w-full border-transparent bg-muted">
                           <span className="truncate">
                             {teamNames.get(task.team_id) ?? "Archived team"}
                           </span>
@@ -254,15 +259,19 @@ export function BoardView({
                         ))}
                       </span>
                       {task.assignee_id || task.due_date ? (
-                        <span className="flex flex-wrap justify-between gap-1 text-xs text-muted-foreground">
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t pt-2 text-xs text-muted-foreground">
                           {task.assignee_id ? (
-                            <span className="min-w-0 break-all">
+                            <span className="min-w-0 wrap-anywhere">
                               {memberNames.get(task.assignee_id) ??
                                 "Assigned member"}
                             </span>
                           ) : null}
                           {task.due_date ? (
-                            <time dateTime={task.due_date.slice(0, 10)}>
+                            <time
+                              className="ml-auto inline-flex items-center gap-1 tabular-nums"
+                              dateTime={task.due_date.slice(0, 10)}
+                            >
+                              <CalendarDays aria-hidden="true" className="size-3" />
                               {task.due_date.slice(0, 10)}
                             </time>
                           ) : null}

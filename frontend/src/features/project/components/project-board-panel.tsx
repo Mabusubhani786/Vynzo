@@ -1,11 +1,12 @@
-import { useEffect, useState, type ReactNode } from "react"
-import { Plus } from "lucide-react"
+import { useEffect, useId, useState, type ReactNode } from "react"
+import { Plus, SlidersHorizontal } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { PageToolbar } from "@/components/page-toolbar"
 import { NoData } from "@/components/no-data"
 import { FormCombobox } from "@/components/form-combobox"
+import { cn } from "@/lib/utils"
 import { priorities } from "../api.ts"
 import type { Column, ProjectBoardSummary, Task, Team } from "../api.ts"
 import { BoardView } from "./board-view.tsx"
@@ -86,6 +87,8 @@ export function ProjectBoardPanel({
   onMove,
 }: Props) {
   const [filters, setFilters] = useState(() => readFilters(filterStorageKey))
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const filterGroupId = useId()
   useEffect(() => {
     try {
       if (Object.values(filters).some(Boolean))
@@ -140,20 +143,21 @@ export function ProjectBoardPanel({
             !completed.has(task.column_id)))
   )
   const activeBoard = boards.find((board) => board.board_id === boardId)
-  const isFiltered = !!(
-    query ||
-    teamFilter ||
-    columnFilter ||
-    priorityFilter ||
-    assigneeFilter ||
-    dueFilter
-  )
+  const activeFilterCount = [
+    teamFilter,
+    columnFilter,
+    priorityFilter,
+    assigneeFilter,
+    dueFilter,
+  ].filter(Boolean).length
+  const isFiltered = !!query || activeFilterCount > 0
 
   return (
     <>
       <PageToolbar
         search={{
           label: "Search project tasks",
+          placeholder: "Search…",
           value: search,
           onChange: update("search"),
         }}
@@ -165,8 +169,9 @@ export function ProjectBoardPanel({
         onRefresh={onRefresh}
         action={actions}
       />
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b pb-2">
         <FormCombobox
+          className="max-w-full max-sm:flex-1 max-sm:basis-32 sm:max-w-64 pointer-coarse:min-h-11"
           aria-label="Project board"
           value={boardId}
           onValueChange={(nextValue) => onSwitchBoard(nextValue)}
@@ -181,6 +186,7 @@ export function ProjectBoardPanel({
           <Button
             type="button"
             variant="ghost"
+            className="pointer-coarse:min-h-11"
             onClick={() => onBoardSettings(true)}
           >
             <Plus data-icon="inline-start" aria-hidden="true" /> New board
@@ -190,77 +196,113 @@ export function ProjectBoardPanel({
           <Button
             type="button"
             variant="ghost"
+            className="pointer-coarse:min-h-11"
             onClick={() => onBoardSettings()}
           >
             Board settings
           </Button>
         ) : null}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Filter
-          label="Filter by status"
-          value={columnFilter}
-          onChange={update("column")}
-          options={[
-            ["", "All statuses"],
-            ...columns.map<[string, string]>((column) => [
-              column.column_id,
-              column.name,
-            ]),
-          ]}
-        />
-        <Filter
-          label="Filter by team"
-          value={teamFilter}
-          onChange={update("team")}
-          options={[
-            ["", "All teams"],
-            ...teams.map<[string, string]>((team) => [team.team_id, team.name]),
-          ]}
-        />
-        <Filter
-          label="Filter by priority"
-          value={priorityFilter}
-          onChange={update("priority")}
-          options={[
-            ["", "All priorities"],
-            ...priorities.map<[string, string]>((priority) => [
-              priority,
-              priority[0].toUpperCase() + priority.slice(1),
-            ]),
-          ]}
-        />
-        <Filter
-          label="Filter by assignee"
-          value={assigneeFilter}
-          onChange={update("assignee")}
-          options={[
-            ["", "All assignees"],
-            ["unassigned", "Unassigned"],
-            ...memberNames,
-          ]}
-        />
-        <Filter
-          label="Filter by due date"
-          value={dueFilter}
-          onChange={update("due")}
-          options={[
-            ["", "All due dates"],
-            ["overdue", "Overdue"],
-            ["none", "No due date"],
-          ]}
-        />
-        <div className="ml-auto flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-1.5 sm:gap-x-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="lg:hidden pointer-coarse:min-h-11"
+          aria-expanded={filtersOpen}
+          aria-controls={filterGroupId}
+          onClick={() => setFiltersOpen((open) => !open)}
+        >
+          <SlidersHorizontal data-icon="inline-start" aria-hidden="true" />
+          Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
+        </Button>
+        <div
+          id={filterGroupId}
+          role="group"
+          aria-label="Board filters"
+          className={cn(
+            "w-full grid-cols-2 gap-2 py-1 lg:flex lg:w-auto lg:flex-wrap lg:py-0",
+            filtersOpen ? "grid" : "hidden"
+          )}
+        >
+          <Filter
+            label="Filter by status"
+            value={columnFilter}
+            onChange={update("column")}
+            options={[
+              ["", "All statuses"],
+              ...columns.map<[string, string]>((column) => [
+                column.column_id,
+                column.name,
+              ]),
+            ]}
+          />
+          <Filter
+            label="Filter by team"
+            value={teamFilter}
+            onChange={update("team")}
+            options={[
+              ["", "All teams"],
+              ...teams.map<[string, string]>((team) => [
+                team.team_id,
+                team.name,
+              ]),
+            ]}
+          />
+          <Filter
+            label="Filter by priority"
+            value={priorityFilter}
+            onChange={update("priority")}
+            options={[
+              ["", "All priorities"],
+              ...priorities.map<[string, string]>((priority) => [
+                priority,
+                priority[0].toUpperCase() + priority.slice(1),
+              ]),
+            ]}
+          />
+          <Filter
+            label="Filter by assignee"
+            value={assigneeFilter}
+            onChange={update("assignee")}
+            options={[
+              ["", "All assignees"],
+              ["unassigned", "Unassigned"],
+              ...memberNames,
+            ]}
+          />
+          <Filter
+            label="Filter by due date"
+            value={dueFilter}
+            onChange={update("due")}
+            options={[
+              ["", "All due dates"],
+              ["overdue", "Overdue"],
+              ["none", "No due date"],
+            ]}
+          />
+        </div>
+        <div className="ml-auto flex items-center gap-1 sm:gap-2">
           <Badge
             variant={status === "Synced" ? "secondary" : "outline"}
+            className="gap-1.5"
             role="status"
           >
+            <span
+              aria-hidden="true"
+              className={cn(
+                "size-1.5 shrink-0 rounded-full",
+                status === "Synced" ? "bg-success" : "bg-muted-foreground"
+              )}
+            />
             {status}
           </Badge>
           {canManageColumns ? (
             <Button
               type="button"
               variant="ghost"
+              size="sm"
+              className="max-sm:px-1.5 pointer-coarse:min-h-11"
               onClick={() => onColumnSettings()}
             >
               <Plus data-icon="inline-start" aria-hidden="true" /> Add column
@@ -315,6 +357,10 @@ function Filter({
 }) {
   return (
     <FormCombobox
+      className={cn(
+        "w-full lg:w-auto lg:max-w-44 pointer-coarse:min-h-11",
+        value && "border-primary"
+      )}
       aria-label={label}
       value={value}
       onValueChange={(nextValue) => onChange(nextValue)}

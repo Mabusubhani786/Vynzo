@@ -14,7 +14,7 @@ import {
 
 type SearchProps = Pick<
   ComponentProps<typeof RecordSearch>,
-  "label" | "value" | "onChange" | "maxLength"
+  "label" | "placeholder" | "value" | "onChange" | "maxLength"
 >;
 
 export function PageToolbar({
