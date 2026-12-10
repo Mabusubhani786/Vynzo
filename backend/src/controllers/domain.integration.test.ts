@@ -1,12 +1,15 @@
 import { randomUUID } from "node:crypto";
 import mongoose from "mongoose";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { connectPrisma, disconnectPrisma } from "@/infrastructure/db/prisma.ts";
+import { testDatabaseUri } from "@/infrastructure/db/test-database-uri.ts";
 import { Project } from "@/schemas/collections/project.schema.ts";
 import { Task } from "@/schemas/collections/task.schema.ts";
 import { Workspace } from "@/schemas/collections/workspace.schema.ts";
 import { WorkspaceMembership } from "@/schemas/collections/workspace_membership.schema.ts";
 import domain from "./domain.controller.ts";
 import { collaboration } from "./collaboration.controller.ts";
+import * as permissions from "./project-permissions.ts";
 
 const uri = process.env.VYNZO_TEST_MONGODB_URI;
 const owner = { member_id: "owner", email: "owner@example.test" };
@@ -16,10 +19,9 @@ const workspaceId = "workspace";
 
 describe.runIf(Boolean(uri))("project, board, and team-owned tasks", () => {
   beforeAll(async () => {
-    await mongoose.connect(uri!, {
-      dbName: `vynzo_domain_test_${randomUUID().replaceAll("-", "")}`,
-      serverSelectionTimeoutMS: 5_000,
-    });
+    const databaseUri = testDatabaseUri(uri!, `vynzo_domain_test_${randomUUID().replaceAll("-", "")}`);
+    await mongoose.connect(databaseUri, { serverSelectionTimeoutMS: 5_000 });
+    await connectPrisma(databaseUri);
     await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
     await Workspace.create({ workspace_id: workspaceId, name: "Studio", owner_member_id: owner.member_id });
     await WorkspaceMembership.create([
@@ -29,6 +31,7 @@ describe.runIf(Boolean(uri))("project, board, and team-owned tasks", () => {
   }, 15_000);
 
   afterAll(async () => {
+    await disconnectPrisma();
     if (mongoose.connection.readyState !== 1) return;
     await mongoose.connection.dropDatabase();
     await mongoose.disconnect();
@@ -145,16 +148,11 @@ describe.runIf(Boolean(uri))("project, board, and team-owned tasks", () => {
     });
     const lockStarted = Promise.withResolvers<void>();
     const continueWrite = Promise.withResolvers<void>();
-    const updateProject = Project.updateOne.bind(Project);
-    const lock = vi.spyOn(Project, "updateOne").mockImplementationOnce((...args) => {
+    const lockProject = permissions.lockProjectForPrisma;
+    const lock = vi.spyOn(permissions, "lockProjectForPrisma").mockImplementationOnce(async (...args) => {
       lockStarted.resolve();
-      const query = updateProject(...args);
-      const execute = query.exec.bind(query);
-      query.exec = async () => {
-        await continueWrite.promise;
-        return execute();
-      };
-      return query;
+      await continueWrite.promise;
+      await lockProject(...args);
     });
     const comment = collaboration.addComment(member, task.task_id, "In-flight comment");
     const result = comment.then(() => null, (error: unknown) => error);

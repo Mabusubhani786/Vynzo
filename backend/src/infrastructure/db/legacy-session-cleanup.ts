@@ -1,16 +1,26 @@
-import mongoose from "mongoose";
+import { z } from "zod";
+import { countDocuments } from "./mongo-commands.ts";
+import { getPrisma } from "./prisma.ts";
 
 export async function cleanLegacySessionFields(apply = false) {
-  const sessions = mongoose.connection.db?.collection("member_auth_token");
-  if (!sessions) throw new Error("Database connection unavailable");
-  const rawFields = { $or: [{ access_token: { $exists: true } }, { refresh_token: { $exists: true } }] };
+  const prisma = getPrisma();
+  const collection = "member_auth_token";
+  const access = { access_token: { $exists: true } };
+  const refresh = { refresh_token: { $exists: true } };
+  const rawFields = { $or: [access, refresh] };
   const [accessTokens, refreshTokens, withoutHash] = await Promise.all([
-    sessions.countDocuments({ access_token: { $exists: true } }),
-    sessions.countDocuments({ refresh_token: { $exists: true } }),
-    sessions.countDocuments({ ...rawFields, $nor: [{ token_hash: { $type: "string", $ne: "" } }] }),
+    countDocuments(prisma, collection, access),
+    countDocuments(prisma, collection, refresh),
+    countDocuments(prisma, collection, { ...rawFields, $nor: [{ token_hash: { $type: "string", $ne: "" } }] }),
   ]);
-  const result = apply
-    ? await sessions.updateMany(rawFields, { $unset: { access_token: "", refresh_token: "" } })
-    : undefined;
-  return { accessTokens, refreshTokens, withoutHash, changed: result?.modifiedCount ?? 0 };
+  let changed = 0;
+  if (apply && accessTokens + refreshTokens > 0) {
+    const result = await prisma.$runCommandRaw({
+      update: collection,
+      updates: [{ q: rawFields, u: { $unset: { access_token: "", refresh_token: "" } }, multi: true }],
+    });
+    changed = z.object({ nModified: z.number().int().nonnegative(), writeErrors: z.array(z.unknown()).max(0).optional() })
+      .parse(result).nModified;
+  }
+  return { accessTokens, refreshTokens, withoutHash, changed };
 }

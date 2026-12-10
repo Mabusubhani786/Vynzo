@@ -1,17 +1,10 @@
-import RestController from "@/helper/rest.controller.ts";
 import type { ClientSession } from "mongoose";
 import { Task } from "@/schemas/collections/task.schema.ts";
 import { TaskMember } from "@/schemas/collections/task_member.schema.ts";
 import type { ITask, TaskRecord } from "@/schemas/types/task.types.ts";
 import taskMemberController from "./task_member.controller.ts";
 
-class TaskController extends RestController<ITask> {
-  protected override readonly model = Task;
-
-  constructor() {
-    super({ tableName: "task", schema: "task", lookupID: "task_id" });
-  }
-
+class TaskController {
   private task(doc: ITask): TaskRecord {
     return { ...doc, labels: Array.isArray(doc.labels) ? doc.labels : [] };
   }

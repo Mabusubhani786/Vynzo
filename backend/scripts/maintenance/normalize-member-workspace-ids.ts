@@ -1,24 +1,24 @@
-import mongoose from "mongoose";
-import connectDB from "../../src/infrastructure/db/dbConfig.ts";
-import { Member } from "../../src/schemas/collections/member.schema.ts";
+import { buildMongoUri, mongoDatabaseName } from "../../src/infrastructure/db/mongo-uri.ts";
+import { connectPrisma, disconnectPrisma, getPrisma } from "../../src/infrastructure/db/prisma.ts";
 
 async function main() {
   const [mode, database, ...rest] = process.argv.slice(2);
   if (rest.length || (mode !== undefined && (mode !== "--apply" || !database))) {
     throw new Error("Usage: node --import tsx scripts/maintenance/normalize-member-workspace-ids.ts [--apply <expected-database>]");
   }
-  await connectDB({ autoCreate: false, autoIndex: false });
+  const uri = buildMongoUri();
+  if (database && mongoDatabaseName(uri) !== database) throw new Error("Unexpected database name");
+  await connectPrisma(uri);
   try {
-    if (database && mongoose.connection.name !== database) throw new Error("Unexpected database name");
-    // MongoDB's null equality filter also matches documents missing the field.
-    const filter = { workspace_id: null };
-    const matched = await Member.collection.countDocuments(filter);
+    const member = getPrisma().member;
+    const where = { OR: [{ workspace_id: null }, { workspace_id: { isSet: false } }] };
+    const matched = await member.count({ where });
     const changed = mode === "--apply"
-      ? (await Member.collection.updateMany(filter, { $set: { workspace_id: "" } })).modifiedCount
+      ? (await member.updateMany({ where, data: { workspace_id: "" } })).count
       : 0;
     console.log({ matched, changed });
   } finally {
-    await mongoose.disconnect();
+    await disconnectPrisma();
   }
 }
 

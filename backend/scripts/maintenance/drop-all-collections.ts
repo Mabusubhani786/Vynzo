@@ -1,5 +1,6 @@
-import mongoose from "mongoose";
-import connectDB from "../../src/infrastructure/db/dbConfig.ts";
+import { countDocuments, listCollections } from "../../src/infrastructure/db/mongo-commands.ts";
+import { buildMongoUri, mongoDatabaseName } from "../../src/infrastructure/db/mongo-uri.ts";
+import { connectPrisma, disconnectPrisma, getPrisma } from "../../src/infrastructure/db/prisma.ts";
 
 async function main() {
   const [mode, expectedDatabase, ...rest] = process.argv.slice(2);
@@ -7,22 +8,22 @@ async function main() {
     throw new Error("Usage: npm run db:drop [-- --apply <expected-database>]");
   }
 
-  await connectDB({ autoCreate: false, autoIndex: false });
+  const uri = buildMongoUri();
+  const database = mongoDatabaseName(uri);
+  if (expectedDatabase && database !== expectedDatabase) {
+    throw new Error(`Unexpected database name: ${database}. Expected ${expectedDatabase}.`);
+  }
+  await connectPrisma(uri);
   try {
-    const db = mongoose.connection.db;
-    if (!db) throw new Error("Connected database is unavailable.");
-    if (expectedDatabase && db.databaseName !== expectedDatabase) {
-      throw new Error(`Unexpected database name: ${db.databaseName}. Expected ${expectedDatabase}.`);
-    }
-
-    const collections = await db.listCollections({}, { nameOnly: true }).toArray();
+    const prisma = getPrisma();
+    const collections = await listCollections(prisma);
     if (!collections.length) {
       console.log("No collections to drop.");
       return;
     }
     const summary = await Promise.all(collections.map(async ({ name }) => ({
       collection: name,
-      documents: await db.collection(name).countDocuments(),
+      documents: await countDocuments(prisma, name),
     })));
 
     if (mode !== "--apply") {
@@ -32,11 +33,11 @@ async function main() {
       return;
     }
 
-    await db.dropDatabase();
+    await prisma.$runCommandRaw({ dropDatabase: 1 });
     const documents = summary.reduce((total, item) => total + item.documents, 0);
-    console.log(`Dropped ${summary.length} collections (${documents} documents) from ${db.databaseName}.`);
+    console.log(`Dropped ${summary.length} collections (${documents} documents) from ${database}.`);
   } finally {
-    await mongoose.disconnect();
+    await disconnectPrisma();
   }
 }
 

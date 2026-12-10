@@ -15,6 +15,7 @@ import {
 } from "fastify-type-provider-zod";
 import { getEnv } from "../config/env.ts";
 import { isDbConnected } from "../infrastructure/db/health.ts";
+import { disconnectPrisma } from "../infrastructure/db/prisma.ts";
 import { registerAuthRoutes } from "../routes/auth.routes.ts";
 import { registerWorkspaceRoutes } from "../routes/workspace.routes.ts";
 import { registerDomainRoutes } from "../routes/domain.routes.ts";
@@ -33,7 +34,7 @@ import { installProjectSockets } from "../shared/realtime/socket.ts";
 import { errorSchema, fail, ok, serializeDocumentIds, successSchema } from "../shared/utils/response.ts";
 
 export interface BuildAppOptions {
-  checkDb?: () => boolean;
+  checkDb?: () => boolean | Promise<boolean>;
   registerDocs?: boolean;
   startWorkers?: boolean;
 }
@@ -131,7 +132,7 @@ export const buildApp = async (options: BuildAppOptions = {}) => {
       },
     },
     async (_request, reply) => {
-      const database = checkDb() ? "up" : "down";
+      const database = await checkDb() ? "up" : "down";
       if (database === "down") {
         return reply.code(503).send(fail("unavailable", "Database unavailable"));
       }
@@ -159,7 +160,11 @@ export const buildApp = async (options: BuildAppOptions = {}) => {
     ]);
     const stopReminders = startDueReminders(notifyMember);
     const stopIntegrations = startIntegrationWorkers();
-    app.addHook("onClose", async () => { stopReminders(); stopIntegrations(); });
+    app.addHook("onClose", async () => {
+      stopReminders();
+      stopIntegrations();
+      await disconnectPrisma();
+    });
   }
   installProjectSockets(app);
   await app.ready();

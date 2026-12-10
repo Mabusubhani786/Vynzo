@@ -15,6 +15,7 @@ import { AppError } from "@/shared/errors/index.ts";
 import { projectTransaction as transaction, type NoticeIntent } from "@/shared/realtime/project-events.ts";
 import identityController from "./identity.controller.ts";
 import projectController from "./project.controller.ts";
+import { managerRoles, projectPrivileges, writerRoles } from "./project-permissions.ts";
 import { findMentionIds } from "./productivity.rules.ts";
 import taskController from "./task.controller.ts";
 import teamController from "./team.controller.ts";
@@ -42,8 +43,6 @@ type TaskCreation = Pick<TaskRecord, "column_id" | "team_id" | "title"> &
 type TeamRole = TeamRecord["member_ids"][number]["role"];
 
 const app_name = "vynzo";
-const managerRoles = ["OWNER", "ADMIN", "PROJECT_MANAGER"];
-const writerRoles = [...managerRoles, "MEMBER", "EMPLOYEE", "PROJECT_MEMBER"];
 const projectRoles = ["PROJECT_MANAGER", "MEMBER", "VIEWER"];
 const activeTasks = { status: "active", deleted_at: null } as const;
 
@@ -116,26 +115,13 @@ class DomainController {
     const project = await projectController.findProject(projectId, session);
     if (!project || project.status !== "active") throw missing("Project");
     const { role } = await this.workspaceAccess(project.workspace_id, memberId, session);
-    const ownerOrAdmin = ["OWNER", "ADMIN"].includes(role) || project.owner_member_id === memberId;
     const membership = await ProjectMembership.findOne({
       project_id: projectId,
       member_id: memberId,
       status: "active",
       explicit_access: true,
     }).session(session ?? null).lean().exec();
-    if (project.visibility === "private" && !ownerOrAdmin && !membership) throw missing("Project");
-    const canManage = ownerOrAdmin || membership?.role_code === "PROJECT_MANAGER" ||
-      (project.visibility !== "private" && role === "PROJECT_MANAGER");
-    const projectRole = membership?.role_code ?? role;
-    const permissions = project.custom_roles?.find(({ role_id }) => role_id === projectRole)?.permissions ?? [];
-    const workspaceWriter = writerRoles.includes(role);
-    return {
-      project,
-      can_manage: canManage,
-      can_write: canManage || (workspaceWriter && (writerRoles.includes(projectRole) || permissions.includes("write_tasks"))),
-      can_delete_tasks: canManage || (workspaceWriter && permissions.includes("delete_tasks")),
-      can_manage_columns: canManage || (workspaceWriter && permissions.includes("manage_columns")),
-    };
+    return { project, ...projectPrivileges(project, memberId, role, membership?.role_code) };
   }
 
   async requireProjectWrite(projectId: string, memberId: string, session?: ClientSession) {

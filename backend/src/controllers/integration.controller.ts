@@ -1,14 +1,12 @@
-import mongoose from "mongoose";
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import domainController from "./domain.controller.ts";
 import workspaceController from "./workspace.controller.ts";
 import { recurrenceTaskId, validateWebhookUrl, webhookOrigins } from "./integration.rules.ts";
 import { getEnv } from "@/config/env.ts";
-import { ProjectEventOutbox, ProjectKey, ProjectWebhook, TaskRecurrence, WebhookDelivery } from "@/schemas/collections/integration.schema.ts";
-import { ProjectActivity } from "@/schemas/collections/collaboration.schema.ts";
-import { Project } from "@/schemas/collections/project.schema.ts";
+import { activeMember } from "@/infrastructure/db/prisma-filters.ts";
+import { getPrisma, prismaTransaction } from "@/infrastructure/db/prisma.ts";
+import { TaskRecurrence } from "@/schemas/collections/integration.schema.ts";
 import { Member } from "@/schemas/collections/member.schema.ts";
-import { WorkspaceMembership } from "@/schemas/collections/workspace_membership.schema.ts";
 import type { Actor } from "@/schemas/types/member.types.ts";
 import { hashToken } from "@/shared/auth/token.ts";
 import { AppError } from "@/shared/errors/index.ts";
@@ -30,7 +28,7 @@ export const importTaskLimit = 100;
 
 interface AuditCursor {
   occurredAt: Date;
-  id: mongoose.Types.ObjectId;
+  id: string;
 }
 
 function encryptionKey() {
@@ -74,9 +72,12 @@ export const integrations = {
   async list(actor: Actor, projectId: string) {
     await domainController.requireProjectManager(projectId, actor.member_id);
     const [keys, hooks, recurrences] = await Promise.all([
-      ProjectKey.find({ project_id: projectId }).select("key_id name -_id").lean().exec(),
-      ProjectWebhook.find({ project_id: projectId }).select("hook_id url -_id").lean().exec(),
-      TaskRecurrence.find({ project_id: projectId }).select("recurrence_id title interval_days next_run_at halted_at halt_reason -_id").lean().exec(),
+      getPrisma().projectApiKey.findMany({ where: { project_id: projectId }, select: { key_id: true, name: true } }),
+      getPrisma().projectWebhook.findMany({ where: { project_id: projectId }, select: { hook_id: true, url: true } }),
+      getPrisma().taskRecurrence.findMany({
+        where: { project_id: projectId },
+        select: { recurrence_id: true, title: true, interval_days: true, next_run_at: true, halted_at: true, halt_reason: true },
+      }),
     ]);
     return { keys, hooks, recurrences, webhookOrigins: webhookOrigins(configuredOrigins()) };
   },
@@ -85,13 +86,21 @@ export const integrations = {
     await domainController.requireProjectManager(projectId, actor.member_id);
     const token = `vynzo_${randomBytes(32).toString("base64url")}`;
     const key_id = randomUUID();
-    await ProjectKey.create({ key_id, token_hash: hashToken(token), project_id: projectId, created_by: actor.member_id, name });
+    await getPrisma().projectApiKey.create({
+      data: { key_id, token_hash: hashToken(token), project_id: projectId, created_by: actor.member_id, name },
+      select: { id: true },
+    });
     return { key_id, token };
   },
 
   async publicExport(token: string) {
-    const key = await ProjectKey.findOne({ token_hash: hashToken(token) }).lean().exec();
-    const creator = key && await Member.findOne({ member_id: key.created_by, is_active: { $ne: false } }).select("member_id").lean().exec();
+    const key = await getPrisma().projectApiKey.findUnique({
+      where: { token_hash: hashToken(token) },
+      select: { created_by: true, project_id: true },
+    });
+    const creator = key && await getPrisma().member.findFirst({
+      where: { member_id: key.created_by, ...activeMember }, select: { member_id: true },
+    });
     if (!key || !creator) throw invalidKey();
     try {
       await domainController.requireProjectManager(key.project_id, creator.member_id);
@@ -107,7 +116,10 @@ export const integrations = {
     const url = validateWebhookUrl(input, configuredOrigins());
     const secret = randomBytes(32).toString("base64url");
     const hook_id = randomUUID();
-    await ProjectWebhook.create({ hook_id, project_id: projectId, url, secret: sealSecret(secret) });
+    await getPrisma().projectWebhook.create({
+      data: { hook_id, project_id: projectId, url, secret: sealSecret(secret) },
+      select: { id: true },
+    });
     return { hook_id, secret };
   },
 
@@ -120,16 +132,21 @@ export const integrations = {
     const starts = new Date(input.next_run_at);
     if (starts <= new Date()) throw new AppError(422, "validation_error", "First run must be in the future");
     const recurrence_id = randomUUID();
-    await TaskRecurrence.create({ ...input, recurrence_id, next_run_at: starts, project_id: projectId, created_by: actor.member_id });
+    await getPrisma().taskRecurrence.create({
+      data: { recurrence_id, project_id: projectId, created_by: actor.member_id, title: input.title,
+        team_id: input.team_id, column_id: input.column_id, interval_days: input.interval_days, next_run_at: starts },
+    });
     return { recurrence_id };
   },
 
   async remove(actor: Actor, projectId: string, kind: "keys" | "webhooks" | "recurrences", id: string) {
     await domainController.requireProjectManager(projectId, actor.member_id);
-    const result = kind === "keys" ? await ProjectKey.deleteOne({ key_id: id, project_id: projectId }).exec()
-      : kind === "webhooks" ? await ProjectWebhook.deleteOne({ hook_id: id, project_id: projectId }).exec()
-      : await TaskRecurrence.deleteOne({ recurrence_id: id, project_id: projectId }).exec();
-    if (!result.deletedCount) throw missing();
+    const count = kind === "keys"
+      ? (await getPrisma().projectApiKey.deleteMany({ where: { key_id: id, project_id: projectId } })).count
+      : kind === "webhooks"
+        ? (await getPrisma().projectWebhook.deleteMany({ where: { hook_id: id, project_id: projectId } })).count
+        : (await getPrisma().taskRecurrence.deleteMany({ where: { recurrence_id: id, project_id: projectId } })).count;
+    if (!count) throw missing();
     return null;
   },
 
@@ -158,42 +175,59 @@ export const integrations = {
 
   async audit(actor: Actor, workspaceId: string, limit: number, cursor?: AuditCursor) {
     const workspace = await workspaceController.getWorkspace(actor, workspaceId);
-    if (workspace.owner_member_id !== actor.member_id && !await WorkspaceMembership.exists({
-      workspace_id: workspaceId, member_id: actor.member_id, status: "active", role_code: "ADMIN",
+    const prisma = getPrisma();
+    if (workspace.owner_member_id !== actor.member_id && !await prisma.workspaceMembership.findFirst({
+      where: { workspace_id: workspaceId, member_id: actor.member_id, status: "active", role_code: "ADMIN" },
+      select: { id: true },
     })) {
       throw new AppError(403, "forbidden", "Workspace manager required");
     }
     // Include legacy project-only events, including events on archived projects.
-    const projectIds = await Project.distinct("project_id", { app_name: "vynzo", workspace_id: workspaceId }).exec();
-    const scope = { $or: [{ workspace_id: workspaceId }, { workspace_id: null, project_id: { $in: projectIds } }] };
-    const before = cursor ? { $or: [
-      { occurred_at: { $lt: cursor.occurredAt } },
-      { occurred_at: cursor.occurredAt, _id: { $lt: cursor.id } },
+    const projectRows = await prisma.project.findMany({
+      where: { app_name: "vynzo", workspace_id: workspaceId }, select: { project_id: true },
+    });
+    const scope = { OR: [{ workspace_id: workspaceId }, {
+      OR: [{ workspace_id: null }, { workspace_id: { isSet: false } }],
+      project_id: { in: projectRows.map(({ project_id }) => project_id) },
+    }] };
+    const before = cursor ? { OR: [
+      { occurred_at: { lt: cursor.occurredAt } },
+      { occurred_at: cursor.occurredAt, id: { lt: cursor.id } },
     ] } : null;
-    const rows = await ProjectActivity.find(before ? { $and: [scope, before] } : scope)
-      .select("event_id project_id type actor_id resource_id occurred_at").sort({ occurred_at: -1, _id: -1 })
-      .limit(limit + 1).lean().exec();
+    const rows = await prisma.projectActivity.findMany({
+      where: before ? { AND: [scope, before] } : scope,
+      select: { id: true, event_id: true, project_id: true, type: true, actor_id: true, resource_id: true, occurred_at: true },
+      orderBy: [{ occurred_at: "desc" }, { id: "desc" }],
+      take: limit + 1,
+    });
     const last = rows.length > limit ? rows[limit - 1] : undefined;
     return {
       rows: rows.slice(0, limit).map(({ event_id, project_id, type, actor_id, resource_id, occurred_at }) => ({
         event_id, project_id: project_id ?? undefined, type, actor_id, resource_id, occurred_at: occurred_at.toISOString(),
       })),
-      next: last ? `${last.occurred_at.getTime()}:${last._id}` : undefined,
+      next: last ? `${last.occurred_at.getTime()}:${last.id}` : undefined,
     };
   },
 };
 
+const unfinished = { OR: [{ finished_at: null }, { finished_at: { isSet: false } }] };
+
 async function deliverWebhooks() {
   const now = new Date();
+  const prisma = getPrisma();
+  const due = { ...unfinished, next_at: { lte: now } };
   for (let index = 0; index < 10; index++) {
-    const receipt = await WebhookDelivery.findOneAndUpdate(
-      { next_at: { $lte: now }, finished_at: null },
-      { $inc: { attempts: 1 }, $set: { next_at: new Date(now.getTime() + 120_000) } },
-      { sort: { next_at: 1 }, returnDocument: "after" },
-    ).lean().exec();
+    const receipt = await prisma.webhookDelivery.findFirst({ where: due, orderBy: { next_at: "asc" } });
     if (!receipt) return;
+    const lease = await prisma.webhookDelivery.updateMany({
+      where: { ...due, id: receipt.id },
+      data: { attempts: { increment: 1 }, next_at: new Date(now.getTime() + 120_000) },
+    });
+    if (!lease.count) continue;
+    const attempts = receipt.attempts + 1;
+    const owned = { ...unfinished, id: receipt.id, attempts };
     try {
-      const hook = await ProjectWebhook.findOne({ hook_id: receipt.hook_id }).lean().exec();
+      const hook = await prisma.projectWebhook.findUnique({ where: { hook_id: receipt.hook_id } });
       if (hook) {
         const url = validateWebhookUrl(hook.url, configuredOrigins());
         const timestamp = Math.floor(Date.now() / 1000).toString();
@@ -204,45 +238,52 @@ async function deliverWebhooks() {
         await response.body?.cancel();
         if (!response.ok) throw new Error("Webhook receiver rejected delivery");
       }
-      await WebhookDelivery.updateOne({ _id: receipt._id, attempts: receipt.attempts, finished_at: null }, {
-        $set: { outcome: hook ? "delivered" : "hook_removed", finished_at: now, purge_at: new Date(now.getTime() + 7 * day) },
-      }).exec();
+      await prisma.webhookDelivery.updateMany({
+        where: owned,
+        data: { outcome: hook ? "delivered" : "hook_removed", finished_at: now, purge_at: new Date(now.getTime() + 7 * day) },
+      });
     } catch {
-      const patch = receipt.attempts >= 6
+      const data = attempts >= 6
         ? { outcome: "failed", finished_at: now, purge_at: new Date(now.getTime() + 7 * day) }
-        : { next_at: new Date(Date.now() + 60_000 * 2 ** receipt.attempts) };
-      await WebhookDelivery.updateOne({ _id: receipt._id, attempts: receipt.attempts, finished_at: null }, { $set: patch }).exec();
+        : { next_at: new Date(Date.now() + 60_000 * 2 ** attempts) };
+      await prisma.webhookDelivery.updateMany({ where: owned, data });
     }
   }
 }
 
 export async function queueWebhookDeliveries(now = new Date()) {
+  const prisma = getPrisma();
+  const due = { ...unfinished, next_at: { lte: now } };
   for (let index = 0; index < 10; index++) {
     const claimId = randomUUID();
-    const item = await ProjectEventOutbox.findOneAndUpdate(
-      { finished_at: null, next_at: { $lte: now } },
-      { $set: { claim_id: claimId, next_at: new Date(now.getTime() + 120_000) } },
-      { sort: { next_at: 1 }, returnDocument: "after" },
-    ).lean().exec();
+    const item = await prisma.projectEventOutbox.findFirst({ where: due, orderBy: { next_at: "asc" } });
     if (!item) return;
+    const lease = await prisma.projectEventOutbox.updateMany({
+      where: { ...due, id: item.id },
+      data: { claim_id: claimId, next_at: new Date(now.getTime() + 120_000) },
+    });
+    if (!lease.count) continue;
 
-    await mongoose.connection.transaction(async (session) => {
-      const claimed = await ProjectEventOutbox.updateOne(
-        { _id: item._id, claim_id: claimId, finished_at: null },
-        { $set: { finished_at: now, purge_at: new Date(now.getTime() + 7 * day) }, $unset: { claim_id: 1 } },
-        { session },
-      ).exec();
-      if (!claimed.matchedCount) return;
-      const hooks = await ProjectWebhook.find({
-        project_id: item.project_id,
-        $or: [{ created_date: { $lte: item.occurred_at } }, { created_date: null }],
-      }).select("hook_id").session(session).lean().exec();
-      if (hooks.length) {
-        await WebhookDelivery.bulkWrite(hooks.map((hook) => ({ updateOne: {
-          filter: { hook_id: hook.hook_id, event_id: item.event_id },
-          update: { $setOnInsert: { payload: item.payload, next_at: now } },
-          upsert: true,
-        } })), { session });
+    await prismaTransaction(async (tx) => {
+      const claimed = await tx.projectEventOutbox.updateMany({
+        where: { ...unfinished, id: item.id, claim_id: claimId },
+        data: { finished_at: now, purge_at: new Date(now.getTime() + 7 * day), claim_id: { unset: true } },
+      });
+      if (!claimed.count) return;
+      const hooks = await tx.projectWebhook.findMany({
+        where: {
+          project_id: item.project_id,
+          OR: [{ created_date: { lte: item.occurred_at } }, { created_date: null }, { created_date: { isSet: false } }],
+        },
+        select: { hook_id: true },
+      });
+      for (const { hook_id } of hooks) {
+        const key = { hook_id, event_id: item.event_id };
+        await tx.webhookDelivery.upsert({
+          where: { hook_id_event_id: key },
+          create: { ...key, payload: item.payload, next_at: now },
+          update: {},
+        });
       }
     });
   }

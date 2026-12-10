@@ -6,14 +6,16 @@ import mongoose from "mongoose";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildApp } from "@/app/build_app.ts";
 import { cleanLegacySessionFields } from "@/infrastructure/db/legacy-session-cleanup.ts";
+import { connectPrisma, disconnectPrisma, getPrisma } from "@/infrastructure/db/prisma.ts";
+import { testDatabaseUri } from "@/infrastructure/db/test-database-uri.ts";
 import { MemberNotification, ProjectActivity } from "@/schemas/collections/collaboration.schema.ts";
 import { ProjectEventOutbox, ProjectWebhook, TaskRecurrence, WebhookDelivery } from "@/schemas/collections/integration.schema.ts";
 import { Invitation } from "@/schemas/collections/invitation.schema.ts";
-import { Role } from "@/schemas/collections/role.schema.ts";
 import { Task } from "@/schemas/collections/task.schema.ts";
 import { Member } from "@/schemas/collections/member.schema.ts";
 import { MemberAuthToken } from "@/schemas/collections/member_auth_token.schema.ts";
 import { parseSeedFile, seedRoles } from "@/seeds/roles.seed.ts";
+import * as workspaceActivity from "@/shared/utils/workspace-activity.ts";
 import { hashToken } from "@/shared/auth/token.ts";
 import { onProjectChange, projectTransaction } from "@/shared/realtime/project-events.ts";
 import { collaboration, dispatchNotices } from "./collaboration.controller.ts";
@@ -29,32 +31,20 @@ const register = (name: string) => identity.register({
   name, email: `${randomUUID()}@example.test`, password: "vynzo-fixture-password",
 });
 
-function testDatabaseUri(uri: string, name: string) {
-  const source = new mongoose.mongo.MongoClient(uri).options.credentials?.source;
-  // Preserve multi-host seed lists and the original URI's implicit authentication database.
-  const [connection, ...options] = uri.split("?");
-  const target = connection!.replace(/^(mongodb(?:\+srv)?:\/\/[^/]+)(?:\/.*)?$/, `$1/${name}`);
-  const query = new URLSearchParams(options.join("?"));
-  if (source && ![...query.keys()].some((key) => key.toLowerCase() === "authsource")) {
-    query.set("authSource", source);
-  }
-  return `${target}?${query}`;
-}
-
 describe.runIf(Boolean(uri))("database delivery and legacy safety", () => {
   beforeAll(async () => {
     process.env.JWT_SECRET = "disposable-test-secret-for-database";
     process.env.INVITATION_DELIVERY = "link";
     process.env.BCRYPT_SALT_ROUNDS = "4";
-    await mongoose.connect(uri!, {
-      dbName: `vynzo_database_test_${randomUUID().replaceAll("-", "")}`,
-      serverSelectionTimeoutMS: 5_000,
-    });
+    const databaseUri = testDatabaseUri(uri!, `vynzo_database_test_${randomUUID().replaceAll("-", "")}`);
+    await mongoose.connect(databaseUri, { serverSelectionTimeoutMS: 5_000 });
+    await connectPrisma(databaseUri);
     await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
-    await seedRoles(Role, parseSeedFile(JSON.parse(readFileSync(new URL("../seeds/roles.json", import.meta.url), "utf8"))));
+    await seedRoles(getPrisma(), parseSeedFile(JSON.parse(readFileSync(new URL("../seeds/roles.json", import.meta.url), "utf8"))));
   }, 15_000);
 
   afterAll(async () => {
+    await disconnectPrisma();
     if (mongoose.connection.readyState !== 1) return;
     await mongoose.connection.dropDatabase();
     await mongoose.disconnect();
@@ -70,6 +60,20 @@ describe.runIf(Boolean(uri))("database delivery and legacy safety", () => {
       title: "Database task", team_id: board.teams[0]!.team_id, column_id: board.columns[0]!.column_id,
     } };
   }
+
+  it("scopes API keys to their project and revokes public export when a key is removed", async () => {
+    const { owner, project } = await projectFixture();
+    const { key_id, token } = await integrations.createKey(owner, project.project_id, "Export");
+    expect((await integrations.list(owner, project.project_id)).keys).toEqual([{ key_id, name: "Export" }]);
+    expect(await integrations.publicExport(token)).toMatchObject({ project: { project_id: project.project_id } });
+    const other = await domain.createProject(owner, {
+      workspace_id: owner.workspace_id, name: "Other project", initial_team_name: "Engineering",
+    });
+    await expect(integrations.remove(owner, other.project_id, "keys", key_id))
+      .rejects.toMatchObject({ statusCode: 404 });
+    await integrations.remove(owner, project.project_id, "keys", key_id);
+    await expect(integrations.publicExport(token)).rejects.toMatchObject({ statusCode: 401 });
+  });
 
   async function joinProjectTeam(owner: Awaited<ReturnType<typeof register>>["member"], teamId: string) {
     const { member } = await register("Teammate");
@@ -129,7 +133,7 @@ describe.runIf(Boolean(uri))("database delivery and legacy safety", () => {
 
   it("rolls back an invitation and its inbox notice when its activity cannot be saved", async () => {
     const [{ member: owner }, { member: recipient }] = await Promise.all([register("Owner"), register("Recipient")]);
-    vi.spyOn(ProjectActivity, "create").mockRejectedValueOnce(new Error("Activity write failed"));
+    vi.spyOn(workspaceActivity, "recordWorkspaceActivity").mockRejectedValueOnce(new Error("Activity write failed"));
     await expect(workspace.createInvitation(owner, owner.workspace_id, {
       email: recipient.email, role_code: "EMPLOYEE",
     })).rejects.toThrow("Activity write failed");
@@ -142,7 +146,7 @@ describe.runIf(Boolean(uri))("database delivery and legacy safety", () => {
     const { token, invitation } = await workspace.createInvitation(owner, owner.workspace_id, {
       email: recipient.email, role_code: "EMPLOYEE",
     });
-    vi.spyOn(ProjectActivity, "create").mockRejectedValueOnce(new Error("Activity write failed"));
+    vi.spyOn(workspaceActivity, "recordWorkspaceActivity").mockRejectedValueOnce(new Error("Activity write failed"));
     await expect(workspace.acceptInvitation(recipient, token)).rejects.toThrow("Activity write failed");
     await expect(domain.requireWorkspaceMember(owner.workspace_id, recipient.member_id)).rejects.toMatchObject({ statusCode: 404 });
     await workspace.acceptInvitation(recipient, token);
@@ -343,7 +347,14 @@ describe.runIf(Boolean(uri))("database delivery and legacy safety", () => {
       expect(await target.listCollections({ name: "member" }).hasNext()).toBe(true);
       expect(await target.collection("member").indexes()).toEqual(expect.arrayContaining([
         expect.objectContaining({ name: "member_name_1", unique: true, sparse: true }),
+        expect.objectContaining({ name: "email_1", unique: true, sparse: true }),
       ]));
+      expect(await target.collection("role").indexes()).toContainEqual(expect.objectContaining({
+        name: "app_name_1_id_1", unique: true, partialFilterExpression: { id: { $type: "number" } },
+      }));
+      expect(await target.collection("webhook_delivery").indexes()).toContainEqual(expect.objectContaining({
+        name: "purge_at_1", expireAfterSeconds: 0,
+      }));
       expect(await runtime.listCollections().toArray()).toEqual([]);
       await runIndexes();
       expect(await runtime.listCollections({ name: "member" }).hasNext()).toBe(true);
@@ -407,6 +418,16 @@ describe.runIf(Boolean(uri))("database delivery and legacy safety", () => {
     await identity.logout(rotated.refreshToken);
     await expect(identity.refresh(rotated.refreshToken)).rejects.toMatchObject({ statusCode: 401 });
     expect((await identity.login({ email: auth.member.email, password: "vynzo-fixture-password" })).member.member_id).toBe(auth.member.member_id);
+  });
+
+  it("rotates a token at most once when two requests use it concurrently", async () => {
+    const { refreshToken } = await register("Concurrent session owner");
+    const attempts = await Promise.allSettled([identity.refresh(refreshToken), identity.refresh(refreshToken)]);
+    const issued = attempts.filter((attempt) => attempt.status === "fulfilled");
+    expect(issued).toHaveLength(1);
+    expect(attempts.find((attempt) => attempt.status === "rejected"))
+      .toMatchObject({ reason: { statusCode: 401 } });
+    await expect(identity.refresh(issued[0]!.value.refreshToken)).rejects.toMatchObject({ statusCode: 401 });
   });
 
   it("installs the live unique, claim, and TTL indexes", async () => {

@@ -1,16 +1,11 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import mongoose, { type ClientSession } from "mongoose";
+import type { Prisma, Workspace as StoredWorkspace } from "@prisma/client";
 import { getEnv } from "@/config/env.ts";
-import RestController from "@/helper/rest.controller.ts";
-import { Workspace } from "@/schemas/collections/workspace.schema.ts";
-import { Member } from "@/schemas/collections/member.schema.ts";
-import { Role } from "@/schemas/collections/role.schema.ts";
-import { MemberNotification } from "@/schemas/collections/collaboration.schema.ts";
-import { WorkspaceMembership } from "@/schemas/collections/workspace_membership.schema.ts";
+import { activeMember } from "@/infrastructure/db/prisma-filters.ts";
+import { getPrisma, isPrismaError, prismaTransaction } from "@/infrastructure/db/prisma.ts";
 import type { InvitationRecord } from "@/schemas/types/invitation.types.ts";
 import type { Actor } from "@/schemas/types/member.types.ts";
 import type {
-  IWorkspace,
   WorkspaceRecord,
 } from "@/schemas/types/workspace.types.ts";
 import { hashPassword, verifyPassword } from "@/shared/auth/password.ts";
@@ -37,55 +32,32 @@ const MANAGER_ROLES = ["OWNER", "ADMIN"];
 async function notifyInvitee(
   invitation: Pick<InvitationRecord, "email" | "invitation_id" | "workspace_id">,
   workspaceName: string,
-  session: ClientSession,
+  tx: Prisma.TransactionClient,
 ) {
-  const recipient = await Member.findOne({ email: invitation.email, is_active: { $ne: false } })
-    .select("member_id").session(session).lean().exec();
+  const recipient = await tx.member.findFirst({
+    where: { email: invitation.email, ...activeMember },
+    select: { member_id: true },
+  });
   if (!recipient) return;
-  await MemberNotification.updateOne(
-    { member_id: recipient.member_id, event_id: `invitation:${invitation.invitation_id}` },
-    { $setOnInsert: { kind: "workspace_invitation", notification_id: randomUUID(),
+  const key = { member_id: recipient.member_id, event_id: `invitation:${invitation.invitation_id}` };
+  await tx.memberNotification.upsert({
+    where: { member_id_event_id: key },
+    create: { ...key, kind: "workspace_invitation", notification_id: randomUUID(),
       workspace_id: invitation.workspace_id, invitation_id: invitation.invitation_id,
-      title: `You're invited to ${workspaceName}` } },
-    { upsert: true, session },
-  ).exec();
+      title: `You're invited to ${workspaceName}` },
+    update: {},
+  });
 }
 
-interface RawWorkspace {
-  workspace_id: string;
-  app_name: string;
-  name: string;
-  description?: string;
-  owner_member_id: string;
-  status: "active" | "archived";
-  total_projects?: number;
-  total_members?: number;
-  created_by?: string;
-  updated_by?: string;
-}
-
-class WorkspaceController extends RestController<
-  IWorkspace,
-  Partial<IWorkspace>
-> {
-  protected override readonly model = Workspace;
-
-  constructor() {
-    super({
-      tableName: "workspace",
-      schema: "workspace",
-      lookupID: "workspace_id",
-    });
-  }
-
-  private toWorkspace(doc: RawWorkspace): WorkspaceRecord {
+class WorkspaceController {
+  private toWorkspace(doc: Omit<StoredWorkspace, "image_data">): WorkspaceRecord {
     return {
       workspace_id: doc.workspace_id,
       app_name: doc.app_name,
       name: doc.name,
       ...(doc.description ? { description: doc.description } : {}),
       owner_member_id: doc.owner_member_id,
-      status: doc.status,
+      status: doc.status === "active" ? "active" : "archived",
       total_projects: doc.total_projects ?? 0,
       total_members: doc.total_members ?? 0,
       created_by: doc.created_by ?? "System",
@@ -93,58 +65,43 @@ class WorkspaceController extends RestController<
     };
   }
 
-  /** Query method; renamed from createWorkspace to avoid the route-facing business method. */
-  public async insertWorkspace(input: {
-    workspace_id: string;
-    app_name: string;
-    name: string;
-    description?: string;
-    owner_member_id: string;
-  }, session: mongoose.ClientSession): Promise<WorkspaceRecord> {
-    const doc = await new Workspace(input).save({ session });
-    return this.toWorkspace(doc.toObject() as RawWorkspace);
+  public async findWorkspaceById(workspace_id: string, app_name: string): Promise<WorkspaceRecord | null> {
+    const doc = await getPrisma().workspace.findUnique({
+      where: { app_name_workspace_id: { app_name, workspace_id } },
+      omit: { image_data: true },
+    });
+    return doc ? this.toWorkspace(doc) : null;
   }
 
-  public async findWorkspaceById(
-    workspace_id: string,
-    _app_name: string
-  ): Promise<WorkspaceRecord | null> {
-    const doc = await Workspace.findOne({ workspace_id }).lean().exec();
-    return doc ? this.toWorkspace(doc as RawWorkspace) : null;
+  public async listWorkspacesForMember(app_name: string, member_id: string): Promise<WorkspaceRecord[]> {
+    const prisma = getPrisma();
+    const memberOf = await prisma.workspaceMembership.findMany({
+      where: { app_name, member_id, status: "active" }, select: { workspace_id: true },
+    });
+    const docs = await prisma.workspace.findMany({
+      where: { app_name, status: "active", OR: [
+        { owner_member_id: member_id }, { workspace_id: { in: memberOf.map(({ workspace_id }) => workspace_id) } },
+      ] },
+      omit: { image_data: true },
+    });
+    return docs.map((doc) => this.toWorkspace(doc));
   }
 
-  public async listWorkspacesForMember(
-    app_name: string,
-    member_id: string
-  ): Promise<WorkspaceRecord[]> {
-    const memberOf = await WorkspaceMembership.find({
-      app_name,
-      member_id,
-      status: "active",
-    })
-      .lean()
-      .exec();
-    const ids = memberOf.map((membership) => membership.workspace_id);
-    const docs = await Workspace.find({
-      app_name,
-      status: "active",
-      $or: [{ owner_member_id: member_id }, { workspace_id: { $in: ids } }],
-    })
-      .lean()
-      .exec();
-    return docs.map((doc) => this.toWorkspace(doc as RawWorkspace));
-  }
-
-  public async updateWorkspaceRecord(
-    workspace_id: string,
-    patch: { name?: string; description?: string }
-  ): Promise<WorkspaceRecord | null> {
-    const doc = await Workspace.findOneAndUpdate(
-      { workspace_id },
-      { $set: patch },
-      { returnDocument: "after", runValidators: true, lean: true }
-    ).exec();
-    return doc ? this.toWorkspace(doc as RawWorkspace) : null;
+  public async updateWorkspaceRecord(workspace_id: string, patch: { name?: string; description?: string }) {
+    try {
+      const doc = await getPrisma().workspace.update({
+        where: { app_name_workspace_id: { app_name: APP_NAME, workspace_id }, status: "active" },
+        data: {
+          ...(patch.name !== undefined && { name: patch.name.trim() }),
+          ...(patch.description !== undefined && { description: patch.description.trim() }),
+        },
+        omit: { image_data: true },
+      });
+      return this.toWorkspace(doc);
+    } catch (error) {
+      if (isPrismaError(error, "P2025")) return null;
+      throw error;
+    }
   }
 
   /** Membership is authoritative; the owner field also grants access to workspaces created at register. */
@@ -162,8 +119,10 @@ class WorkspaceController extends RestController<
   ): Promise<string> {
     const workspace = await this.findWorkspaceOr404(workspaceId);
     if (workspace.owner_member_id === memberId) return "OWNER";
-    const membership = await WorkspaceMembership.findOne({ workspace_id: workspaceId, member_id: memberId, status: "active" })
-      .select("role_code").lean().exec();
+    const membership = await getPrisma().workspaceMembership.findFirst({
+      where: { app_name: APP_NAME, workspace_id: workspaceId, member_id: memberId, status: "active" },
+      select: { role_code: true },
+    });
     if (!membership) throw new AppError(404, "not_found", "Workspace not found");
     return membership.role_code;
   }
@@ -228,13 +187,15 @@ class WorkspaceController extends RestController<
       throw new AppError(403, "forbidden", "Admins cannot create workspaces");
     }
     const workspaceId = randomUUID();
-    await mongoose.connection.transaction(async (session) => {
-      await this.insertWorkspace({
-        workspace_id: workspaceId,
-        app_name: APP_NAME,
-        ...input,
-        owner_member_id: actor.member_id,
-      }, session);
+    await prismaTransaction(async (session) => {
+      await session.workspace.create({
+        data: {
+          workspace_id: workspaceId,
+          name: input.name.trim(),
+          ...(input.description !== undefined && { description: input.description.trim() }),
+          owner_member_id: actor.member_id,
+        },
+      });
       await workspaceMembershipController.addMembershipInSession(session, {
         workspace_id: workspaceId,
         member_id: actor.member_id,
@@ -271,8 +232,10 @@ class WorkspaceController extends RestController<
 
   public async getImage(actor: Actor, workspaceId: string) {
     await this.requireRole(workspaceId, actor.member_id);
-    const workspace = await Workspace.findOne({ app_name: APP_NAME, workspace_id: workspaceId, status: "active" })
-      .select("+image_data").lean().exec();
+    const workspace = await getPrisma().workspace.findUnique({
+      where: { app_name_workspace_id: { app_name: APP_NAME, workspace_id: workspaceId }, status: "active" },
+      select: { image_data: true },
+    });
     return { image: workspace?.image_data ?? null };
   }
 
@@ -284,11 +247,11 @@ class WorkspaceController extends RestController<
       const { bytes } = decodeAttachment({ name: `workspace.${match[2]}`, content_type: match[1]!, data: match[3]! });
       if (bytes.length > 256 * 1024) throw new AppError(422, "validation_error", "Choose an image up to 256 KB");
     }
-    const result = await Workspace.updateOne(
-      { app_name: APP_NAME, workspace_id: workspaceId, status: "active" },
-      image === null ? { $unset: { image_data: "" } } : { $set: { image_data: image } },
-    ).exec();
-    if (!result.matchedCount) throw new AppError(404, "not_found", "Workspace not found");
+    const { count } = await getPrisma().workspace.updateMany({
+      where: { app_name: APP_NAME, workspace_id: workspaceId, status: "active" },
+      data: { image_data: image === null ? { unset: true } : image },
+    });
+    if (!count) throw new AppError(404, "not_found", "Workspace not found");
     recordWorkspaceActivity(workspaceId, actor.member_id, "workspace.image_updated", workspaceId);
     return { image };
   }
@@ -311,16 +274,18 @@ class WorkspaceController extends RestController<
     }
     const workspace = await this.findWorkspaceOr404(workspaceId);
     if (workspace.owner_member_id === memberId) throw new AppError(422, "validation_error", "The workspace owner cannot be changed here");
-    await mongoose.connection.transaction(async (session) => {
-      const result = await WorkspaceMembership.updateOne(
-        { workspace_id: workspaceId, member_id: memberId, status: "active",
-          ...(actorRole === "ADMIN" ? { role_code: { $nin: ["OWNER", "ADMIN"] } } : {}) },
-        { $set: role ? { role_code: role } : { status: "removed" } },
-        { session },
-      );
-      if (!result.matchedCount) throw new AppError(404, "not_found", "Member not found");
+    await prismaTransaction(async (session) => {
+      const { count } = await session.workspaceMembership.updateMany({
+        where: { app_name: APP_NAME, workspace_id: workspaceId, member_id: memberId, status: "active",
+          ...(actorRole === "ADMIN" ? { role_code: { notIn: ["OWNER", "ADMIN"] } } : {}) },
+        data: role ? { role_code: role } : { status: "removed" },
+      });
+      if (!count) throw new AppError(404, "not_found", "Member not found");
       if (!role) {
-        await Workspace.updateOne({ workspace_id: workspaceId, total_members: { $gt: 0 } }, { $inc: { total_members: -1 } }, { session });
+        await session.workspace.updateMany({
+          where: { app_name: APP_NAME, workspace_id: workspaceId, total_members: { gt: 0 } },
+          data: { total_members: { decrement: 1 } },
+        });
       }
       await recordWorkspaceActivity(workspaceId, actor.member_id, role ? "member.role_changed" : "member.removed", memberId, session);
     });
@@ -329,8 +294,11 @@ class WorkspaceController extends RestController<
 
   public async listInvitationRoles(actor: Actor, workspaceId: string) {
     await this.requireManager(workspaceId, actor.member_id);
-    return Role.find({ ...invitationRoleFilter, code: { $in: WORKSPACE_INVITATION_ROLE_CODES } })
-      .select("code name -_id").sort({ id: 1, code: 1 }).lean().exec();
+    return getPrisma().role.findMany({
+      where: { ...invitationRoleFilter, code: { in: [...WORKSPACE_INVITATION_ROLE_CODES] } },
+      select: { code: true, name: true },
+      orderBy: [{ role_number: "asc" }, { code: "asc" }],
+    });
   }
 
   public async createInvitation(
@@ -344,10 +312,11 @@ class WorkspaceController extends RestController<
     }
   ): Promise<{ invitation: InvitationRecord; token: string; link: string; temporary_password?: string }> {
     await this.requireManager(workspaceId, actor.member_id);
-    if (!await Role.exists({
-      ...invitationRoleFilter,
-      code: { $in: WORKSPACE_INVITATION_ROLE_CODES, $eq: input.role_code },
-    })) {
+    if (!WORKSPACE_INVITATION_ROLE_CODES.some((code) => code === input.role_code)
+      || !await getPrisma().role.findFirst({
+        where: { ...invitationRoleFilter, code: input.role_code },
+        select: { id: true },
+      })) {
       throw new AppError(422, "validation_error", "Invalid role");
     }
     const email = input.email.trim().toLowerCase();
@@ -367,8 +336,12 @@ class WorkspaceController extends RestController<
       expires_at: new Date(Date.now() + getEnv().INVITATION_TTL_SECONDS * 1000),
       invited_by: actor.member_id,
     };
-    await mongoose.connection.transaction(async (session) => {
-      await Workspace.updateOne({ workspace_id: workspaceId }, { $currentDate: { updated_date: true } }, { session }).exec();
+    await prismaTransaction(async (session) => {
+      const { count } = await session.workspace.updateMany({
+        where: { app_name: APP_NAME, workspace_id: workspaceId, status: "active" },
+        data: { updated_date: new Date() },
+      });
+      if (!count) throw new AppError(404, "not_found", "Workspace not found");
       if (await invitationController.findActiveInvitationByEmail(workspaceId, email, session)) {
         throw new AppError(409, "conflict", "An active invitation already exists");
       }
@@ -525,7 +498,7 @@ class WorkspaceController extends RestController<
       expires_at: new Date(Date.now() + getEnv().INVITATION_TTL_SECONDS * 1000),
     };
     let updated!: InvitationRecord;
-    await mongoose.connection.transaction(async (session) => {
+    await prismaTransaction(async (session) => {
       const renewed = await invitationController.resendInvitation(patch, session);
       if (!renewed) throw new AppError(409, "conflict", "Invitation is no longer available");
       await notifyInvitee(renewed, workspace.name, session);
@@ -562,7 +535,7 @@ class WorkspaceController extends RestController<
     if (!invitation || invitation.workspace_id !== workspaceId) {
       throw new AppError(404, "not_found", "Invitation not found");
     }
-    await mongoose.connection.transaction(async (session) => {
+    await prismaTransaction(async (session) => {
       await invitationController.revokeInvitation(invitationId, session);
       await recordWorkspaceActivity(workspaceId, actor.member_id, "invitation.revoked", invitationId, session);
     });

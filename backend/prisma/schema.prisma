@@ -1,5 +1,5 @@
 // Mirrors the existing Mongoose collections in src/schemas/collections.
-// Mongoose owns sparse, partial, and TTL indexes. Shared indexes use the same MongoDB names.
+// The Prisma setup script installs sparse, partial, and TTL indexes.
 
 generator client {
   provider = "prisma-client-js"
@@ -14,7 +14,7 @@ model Member {
   id          String    @id @default(auto()) @map("_id") @db.ObjectId
   app_name    String    @default("vynzo")
   member_id     String
-  workspace_id String   @default("")
+  workspace_id String?  @default("")
   role_code   String?
   role_id     String    @default("")
   role_name   String?
@@ -23,11 +23,11 @@ model Member {
   first_name  String?
   middle_name String?
   last_name   String?
-  // Mongoose keeps member_name sparse-unique; Prisma cannot express sparse indexes.
+  // The setup script keeps member_name sparse-unique.
   member_name   String?
   password    String
   avatar      String?
-  is_active   Boolean   @default(true)
+  is_active   Boolean?  @default(true)
   created_by  String    @default("System")
   updated_by  String    @default("System")
   created_date DateTime? @default(now())
@@ -83,12 +83,12 @@ model Invitation {
   invitation_id     String @unique(map: "invitation_id_1")
   workspace_id      String
   email             String
-  first_name        String
-  last_name         String
+  first_name        String?
+  last_name         String?
   role_code         String
   token_hash        String @unique(map: "token_hash_1")
-  temp_password_hash String
-  invited_by_name   String
+  temp_password_hash String?
+  invited_by_name   String?
   expires_at        DateTime
   revoked_at        DateTime?
   accepted_at       DateTime?
@@ -395,8 +395,8 @@ model TaskComment {
   author_id    String
   author_name  String
   content      String
-  created_date DateTime?
-  updated_date DateTime?
+  created_date DateTime? @default(now())
+  updated_date DateTime? @updatedAt
 
   @@index([task_id, created_date(sort: Desc)], map: "task_id_1_created_date_-1")
   @@map("task_comment")
@@ -411,8 +411,8 @@ model ProjectActivity {
   actor_id     String
   resource_id  String
   occurred_at  DateTime
-  created_date DateTime?
-  updated_date DateTime?
+  created_date DateTime? @default(now())
+  updated_date DateTime? @updatedAt
 
   @@index([project_id, id(sort: Desc)], map: "project_id_1__id_-1")
   @@index([workspace_id, id(sort: Desc)], map: "workspace_id_1__id_-1")
@@ -431,8 +431,8 @@ model MemberNotification {
   invitation_id   String?
   title           String
   read_at         DateTime?
-  created_date    DateTime?
-  updated_date    DateTime?
+  created_date    DateTime? @default(now())
+  updated_date    DateTime? @updatedAt
 
   @@unique([member_id, event_id], map: "member_id_1_event_id_1")
   @@index([member_id, created_date(sort: Desc)], map: "member_id_1_created_date_-1")
@@ -447,8 +447,8 @@ model ProjectApiKey {
   project_id   String
   created_by   String
   name         String
-  created_date DateTime?
-  updated_date DateTime?
+  created_date DateTime? @default(now())
+  updated_date DateTime? @updatedAt
 
   @@index([project_id], map: "project_id_1")
   @@map("project_api_key")
@@ -460,8 +460,8 @@ model ProjectWebhook {
   project_id   String
   url          String
   secret       String
-  created_date DateTime?
-  updated_date DateTime?
+  created_date DateTime? @default(now())
+  updated_date DateTime? @updatedAt
 
   @@index([project_id], map: "project_id_1")
   @@map("project_webhook")
@@ -477,8 +477,8 @@ model WebhookDelivery {
   finished_at  DateTime?
   outcome      String?
   purge_at     DateTime?
-  created_date DateTime?
-  updated_date DateTime?
+  created_date DateTime? @default(now())
+  updated_date DateTime? @updatedAt
 
   @@unique([hook_id, event_id], map: "hook_id_1_event_id_1")
   @@index([next_at], map: "next_at_1")
@@ -499,8 +499,8 @@ model ProjectEventOutbox {
   notice_claim_id String?
   finished_at  DateTime?
   purge_at     DateTime?
-  created_date DateTime?
-  updated_date DateTime?
+  created_date DateTime? @default(now())
+  updated_date DateTime? @updatedAt
 
   @@index([finished_at, next_at], map: "finished_at_1_next_at_1")
   @@map("project_event_outbox")
@@ -520,8 +520,8 @@ model TaskRecurrence {
   claim_id       String?
   halted_at      DateTime?
   halt_reason    String?
-  created_date   DateTime?
-  updated_date   DateTime?
+  created_date   DateTime? @default(now())
+  updated_date   DateTime? @updatedAt
 
   @@index([project_id], map: "project_id_1")
   @@index([next_run_at], map: "next_run_at_1")

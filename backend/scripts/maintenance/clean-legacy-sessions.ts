@@ -1,18 +1,19 @@
-import mongoose from "mongoose";
-import connectDB from "../../src/infrastructure/db/dbConfig.ts";
 import { cleanLegacySessionFields } from "../../src/infrastructure/db/legacy-session-cleanup.ts";
+import { buildMongoUri, mongoDatabaseName } from "../../src/infrastructure/db/mongo-uri.ts";
+import { connectPrisma, disconnectPrisma } from "../../src/infrastructure/db/prisma.ts";
 
 async function main() {
   const [mode, database, ...rest] = process.argv.slice(2);
   if (rest.length || (mode !== undefined && (mode !== "--apply" || !database))) {
     throw new Error("Usage: node --import tsx scripts/maintenance/clean-legacy-sessions.ts [--apply <expected-database>]");
   }
-  await connectDB({ autoCreate: false, autoIndex: false });
+  const uri = buildMongoUri();
+  if (database && mongoDatabaseName(uri) !== database) throw new Error("Unexpected database name");
+  await connectPrisma(uri);
   try {
-    if (database && mongoose.connection.name !== database) throw new Error("Unexpected database name");
     console.log(await cleanLegacySessionFields(mode === "--apply"));
   } finally {
-    await mongoose.disconnect();
+    await disconnectPrisma();
   }
 }
 

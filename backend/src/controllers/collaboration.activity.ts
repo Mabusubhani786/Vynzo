@@ -1,19 +1,15 @@
-import type { Types } from "mongoose";
-import { ProjectActivity } from "@/schemas/collections/collaboration.schema.ts";
-import { ProjectMembership } from "@/schemas/collections/project_membership.schema.ts";
-import { ProjectPlanning } from "@/schemas/collections/project_planning.schema.ts";
-import { Task } from "@/schemas/collections/task.schema.ts";
-import { Team } from "@/schemas/collections/team.schema.ts";
-import { Member } from "@/schemas/collections/member.schema.ts";
-import { Workspace } from "@/schemas/collections/workspace.schema.ts";
-import { WorkspaceMembership } from "@/schemas/collections/workspace_membership.schema.ts";
+import { activeMember, nonDeletedTask } from "@/infrastructure/db/prisma-filters.ts";
+import { getPrisma } from "@/infrastructure/db/prisma.ts";
 import type { IProject } from "@/schemas/types/project.types.ts";
 
 type ActivityRow = Awaited<ReturnType<typeof findActivity>>[number];
 
-export function findActivity(projectId: string, before?: Types.ObjectId) {
-  return ProjectActivity.find({ project_id: projectId, ...(before && { _id: { $lt: before } }) })
-    .sort({ _id: -1 }).limit(50).lean().exec();
+export function findActivity(projectId: string, before?: string) {
+  return getPrisma().projectActivity.findMany({
+    where: { project_id: projectId, ...(before && { id: { lt: before } }) },
+    orderBy: { id: "desc" },
+    take: 50,
+  });
 }
 
 function resourceKind(type: string) {
@@ -32,10 +28,8 @@ function resourceKind(type: string) {
 type ResourceKind = ReturnType<typeof resourceKind>;
 
 function present(row: ActivityRow, kind: ResourceKind, actorName?: string, label?: string) {
-  const { _id, ...fields } = row;
   return {
-    ...fields,
-    id: _id.toHexString(),
+    ...row,
     occurred_at: row.occurred_at.toISOString(),
     actor_name: actorName ?? "Unavailable member",
     resource: { kind, label: label ?? "Unavailable resource", available: Boolean(label) },
@@ -54,32 +48,43 @@ export async function describeActivity(project: IProject, rows: ActivityRow[]) {
   const teamIds = resources("team").filter((id) => project.team_ids.includes(id));
   const boards = (project.additional_boards ?? []).filter((board) => !board.archived);
   const boardIds = [...boards.map((board) => board.board_id), ...(project.primary_board_id ? [project.primary_board_id] : [])];
+  const { app_name, workspace_id, project_id } = project;
+  const prisma = getPrisma();
   const [workspace, memberships, grants, members, tasks, teams, plan] = await Promise.all([
-    Workspace.findOne({ app_name: project.app_name, workspace_id: project.workspace_id, status: "active" })
-      .select("owner_member_id").lean().exec(),
-    WorkspaceMembership.find({
-      app_name: project.app_name, workspace_id: project.workspace_id, member_id: { $in: memberIds }, status: "active",
-    }).select("member_id role_code").lean().exec(),
+    prisma.workspace.findUnique({
+      where: { app_name_workspace_id: { app_name, workspace_id }, status: "active" },
+      select: { owner_member_id: true },
+    }),
+    prisma.workspaceMembership.findMany({
+      where: { app_name, workspace_id, member_id: { in: memberIds }, status: "active" },
+      select: { member_id: true, role_code: true },
+    }),
     project.visibility === "private"
-      ? ProjectMembership.find({
-        app_name: project.app_name, workspace_id: project.workspace_id, project_id: project.project_id, member_id: { $in: memberIds },
-        status: "active", explicit_access: true,
-      }).select("member_id").lean().exec()
+      ? prisma.projectMembership.findMany({
+        where: { app_name, workspace_id, project_id, member_id: { in: memberIds },
+          status: "active", explicit_access: true },
+        select: { member_id: true },
+      })
       : [],
-    Member.find({ member_id: { $in: memberIds }, is_active: { $ne: false } })
-      .select("member_id name").lean().exec(),
+    prisma.member.findMany({
+      where: { member_id: { in: memberIds }, ...activeMember },
+      select: { member_id: true, name: true },
+    }),
     taskIds.length
-      ? Task.find({
-        app_name: project.app_name, project_id: project.project_id, task_id: { $in: taskIds },
-        board_id: { $in: boardIds }, status: "active", deleted_at: null,
-      }).select("task_id title").lean().exec()
+      ? prisma.task.findMany({
+        where: { app_name, project_id, task_id: { in: taskIds }, board_id: { in: boardIds },
+          status: "active", ...nonDeletedTask },
+        select: { task_id: true, title: true },
+      })
       : [],
     teamIds.length
-      ? Team.find({ app_name: project.app_name, workspace_id: project.workspace_id, team_id: { $in: teamIds }, status: "active" })
-        .select("team_id name").lean().exec()
+      ? prisma.team.findMany({
+        where: { app_name, workspace_id, team_id: { in: teamIds }, status: "active" },
+        select: { team_id: true, name: true },
+      })
       : [],
     events.some(({ kind }) => kind === "sprint" || kind === "milestone")
-      ? ProjectPlanning.findOne({ project_id: project.project_id }).select("sprints milestones").lean().exec()
+      ? prisma.projectPlanning.findUnique({ where: { project_id }, select: { sprints: true, milestones: true } })
       : null,
   ]);
   const roles = new Map(memberships.map((member) => [member.member_id, member.role_code]));

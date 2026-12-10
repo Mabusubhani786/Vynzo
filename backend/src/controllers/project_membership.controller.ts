@@ -1,22 +1,11 @@
-import RestController from "@/helper/rest.controller.ts";
 import type { ClientSession } from "mongoose";
+import { getPrisma } from "@/infrastructure/db/prisma.ts";
 import { ProjectMembership } from "@/schemas/collections/project_membership.schema.ts";
-import type { IProjectMembership } from "@/schemas/types/project_membership.types.ts";
 import identityController from "./identity.controller.ts";
 import workspaceController from "./workspace.controller.ts";
 import workspaceMembershipController from "./workspace_membership.controller.ts";
 
-class ProjectMembershipController extends RestController<IProjectMembership> {
-  protected override readonly model = ProjectMembership;
-
-  constructor() {
-    super({
-      tableName: "project_membership",
-      schema: "project_membership",
-      lookupID: "member_id",
-    });
-  }
-
+class ProjectMembershipController {
   async syncProjectMembers(input: {
     workspace_id: string;
     project_id: string;
@@ -65,13 +54,9 @@ class ProjectMembershipController extends RestController<IProjectMembership> {
   }
 
   listProjectsForMember(memberId: string, workspaceId: string) {
-    return ProjectMembership.find({
-      member_id: memberId,
-      workspace_id: workspaceId,
-      status: "active",
-    })
-      .lean()
-      .exec();
+    return getPrisma().projectMembership.findMany({
+      where: { member_id: memberId, workspace_id: workspaceId, status: "active" },
+    });
   }
 }
 

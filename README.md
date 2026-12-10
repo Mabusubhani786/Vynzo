@@ -68,9 +68,9 @@ npm --prefix frontend ci
 npm --prefix backend ci
 ```
 
-Vynzo uses Mongoose with a MongoDB replica set. Prisma 6 mirrors the runtime collections. From `backend/`, run `npm run prisma:setup` when setting up the project or changing the Prisma schema. It checks collection coverage, validates the schema, pushes additive schema changes to MongoDB, runs the runtime index setup, and generates the client.
+Vynzo uses a MongoDB replica set and pins Prisma CLI and Prisma Client to 6.19.3. The Prisma schema and config are already initialized. From `backend/`, run `npm run prisma:setup` for a fresh database or after a schema change. It validates the schema, applies additive changes, sets up custom indexes, and generates Prisma Client. For other CLI commands, use the installed version with `npm exec -- prisma <command>`. The Prisma 8 CLI uses a different configuration and generated client.
 
-Set `MONGODB_URI` for the API. `prisma:setup` uses `DATABASE_URL` when supplied, then falls back to `MONGODB_URI` or the `DB_*` settings. Both schema setup and its index step use the selected database. Mongoose owns sparse, partial, and TTL indexes. See the [backend script guide](backend/scripts/README.md) for database operations.
+Set `MONGODB_URI` for the API and seed. Prisma Client and Mongoose share this connection target at runtime. `prisma:setup` uses `DATABASE_URL` when supplied, then falls back to `MONGODB_URI` or the `DB_*` settings. Both setup stages use the selected database. Prisma installs the sparse, partial, and TTL indexes through MongoDB commands. See the [backend script guide](backend/scripts/README.md) for database operations.
 
 Run the [member naming migration](docs/DATABASE.md#member-naming-migration) before starting the updated app or running schema setup against an existing pre-rename database.
 

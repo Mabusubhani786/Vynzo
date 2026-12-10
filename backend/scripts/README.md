@@ -12,7 +12,7 @@ Run these commands from `backend/`.
 
 `verify` runs the TypeScript build, Vitest, OpenAPI drift check, and collection mapping check. Set `VYNZO_TEST_MONGODB_URI` to a disposable replica set to include the database integration tests. `prisma:setup` checks collection mappings, validates the schema, applies guarded schema changes, sets up indexes, and generates the client.
 
-The schema push uses Prisma’s datasource and reviews the diff before writing. It applies additions when the diff has no removals. Mongoose manages sparse, partial, and TTL indexes. If the diff contains only extra runtime indexes, the command leaves them in place and reports that there are no additions.
+The schema push uses Prisma’s datasource and reviews the diff before writing. It applies additions when the diff has no removals. Prisma Client installs sparse, partial, and TTL indexes through MongoDB commands. If the diff contains only extra runtime indexes, the command leaves them in place and reports that there are no additions.
 
 ## Explicit database operations
 

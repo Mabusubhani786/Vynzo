@@ -1,11 +1,10 @@
 import { randomUUID } from "node:crypto";
-import type { FastifyRequest } from "fastify";
+import type { Member as StoredMember, Prisma } from "@prisma/client";
+import { getPrisma, isPrismaError, prismaTransaction } from "@/infrastructure/db/prisma.ts";
 import mongoose from "mongoose";
-import RestController from "@/helper/rest.controller.ts";
 import { getEnv } from "@/config/env.ts";
 import {
   hashPassword,
-  isPasswordHashed,
   verifyPassword,
 } from "@/shared/auth/password.ts";
 import { createRefreshToken, generateAccessToken, hashToken } from "@/shared/auth/token.ts";
@@ -18,51 +17,16 @@ import type {
 } from "@/schemas/types/member.types.ts";
 import memberAuthTokenController from "./member_auth_token.controller.ts";
 import workspaceController from "./workspace.controller.ts";
-import workspaceMembershipController from "./workspace_membership.controller.ts";
-
-
-interface RawMember {
-  _id: mongoose.Types.ObjectId;
-  member_id: string;
-  workspace_id?: string | null;
-  role_code?: string;
-  role_id?: string;
-  role_name?: string;
-  app_name?: string;
-  name?: string;
-  email?: string;
-  first_name?: string;
-  middle_name?: string;
-  last_name?: string;
-  member_name?: string;
-  avatar?: string;
-  is_active?: boolean;
-  password: string;
-  created_date?: Date;
-  updated_date?: Date;
-  created_by?: string;
-  updated_by?: string;
-}
 
 export interface Member {
   id: string;
   name: string;
 }
 
-class IdentityController extends RestController<MemberRecord, Partial<MemberRecord>> {
-  protected override readonly model = Member;
-
-  constructor() {
-    super({
-      tableName: "member",
-      schema: "member",
-      lookupID: "_id",
-    });
-  }
-
-  private toMemberRecord(doc: RawMember): MemberRecord {
+class IdentityController {
+  private toMemberRecord(doc: StoredMember): MemberRecord {
     return {
-      id: String(doc._id),
+      id: doc.id,
       member_id: doc.member_id,
       workspace_id: doc.workspace_id ?? "",
       role_code: doc.role_code ?? "",
@@ -71,79 +35,30 @@ class IdentityController extends RestController<MemberRecord, Partial<MemberReco
       app_name: doc.app_name ?? "vynzo",
       name: doc.name ?? "",
       email: doc.email ?? "",
-      first_name: doc.first_name,
-      middle_name: doc.middle_name,
-      last_name: doc.last_name,
-      member_name: doc.member_name,
-      avatar: doc.avatar,
+      first_name: doc.first_name ?? undefined,
+      middle_name: doc.middle_name ?? undefined,
+      last_name: doc.last_name ?? undefined,
+      member_name: doc.member_name ?? undefined,
+      avatar: doc.avatar ?? undefined,
       is_active: doc.is_active ?? true,
       created_date: doc.created_date?.toISOString(),
       updated_date: doc.updated_date?.toISOString(),
-      created_by: doc.created_by,
-      updated_by: doc.updated_by,
+      created_by: doc.created_by ?? undefined,
+      updated_by: doc.updated_by ?? undefined,
       passwordHash: doc.password,
       createdAt: (doc.created_date ?? new Date()).toISOString(),
     };
   }
 
-  private stripPassword<T>(value: T): T {
-    if (value === null || typeof value !== "object") return value;
-    if (Array.isArray(value)) return value.map((item) => this.stripPassword(item)) as T;
-    const record = value as Record<string, unknown>;
-    if (typeof record.toObject === "function") {
-      return this.stripPassword(record.toObject()) as T;
-    }
-    if (!Object.prototype.hasOwnProperty.call(record, "password")) return value;
-    const copy = { ...record };
-    delete copy.password;
-    return copy as T;
-  }
-
-  protected override async preSave(
-    payload: MemberRecord | Partial<MemberRecord>,
-    _request: FastifyRequest,
-    _operation: "create" | "update",
-  ): Promise<MemberRecord | Partial<MemberRecord>> {
-    const password = (payload as { password?: unknown }).password;
-    if (typeof password !== "string" || isPasswordHashed(password)) return payload;
-    return { ...payload, password: await hashPassword(password) } as unknown as MemberRecord | Partial<MemberRecord>;
-  }
-
-  protected override async postSave(
-    response: unknown,
-    request: FastifyRequest,
-    operation: "create" | "update",
-  ): Promise<unknown> {
-    return this.stripPassword(await super.postSave(response, request, operation));
-  }
-
   findMemberByEmail = async (email: string): Promise<MemberRecord | null> => {
-    const doc = await Member.findOne({ email }).select("+password").lean().exec();
-    return doc ? this.toMemberRecord(doc as unknown as RawMember) : null;
+    const doc = await getPrisma().member.findFirst({ where: { email: email.trim().toLowerCase() } });
+    return doc ? this.toMemberRecord(doc) : null;
   };
 
   findMemberById = async (id: string): Promise<MemberRecord | null> => {
     if (!mongoose.Types.ObjectId.isValid(id)) return null;
-    const doc = await Member.findById(id).select("+password").lean().exec();
-    return doc ? this.toMemberRecord(doc as unknown as RawMember) : null;
-  };
-
-  createMember = async (input: {
-    name: string;
-    email: string;
-    passwordHash: string;
-    member_id: string;
-    workspace_id: string;
-  }, session?: mongoose.ClientSession): Promise<MemberRecord> => {
-    const doc = await new Member({
-      name: input.name,
-      email: input.email,
-      member_name: input.email,
-      password: input.passwordHash,
-      member_id: input.member_id,
-      workspace_id: input.workspace_id,
-    }).save(session ? { session } : {});
-    return this.toMemberRecord(doc.toObject() as unknown as RawMember);
+    const doc = await getPrisma().member.findUnique({ where: { id } });
+    return doc ? this.toMemberRecord(doc) : null;
   };
 
   updateMember = async (
@@ -151,20 +66,24 @@ class IdentityController extends RestController<MemberRecord, Partial<MemberReco
     patch: { name?: string; updated_by?: string | undefined },
   ): Promise<MemberRecord | null> => {
     if (!mongoose.Types.ObjectId.isValid(id)) return null;
-    const doc = await Member.findByIdAndUpdate(
-      id,
-      { $set: { ...(patch.name !== undefined ? { name: patch.name } : {}), ...(patch.updated_by !== undefined ? { updated_by: patch.updated_by } : {}) } },
-      { returnDocument: "after", runValidators: true },
-    )
-      .select("+password")
-      .lean()
-      .exec();
-    return doc ? this.toMemberRecord(doc as unknown as RawMember) : null;
+    try {
+      const doc = await getPrisma().member.update({
+        where: { id },
+        data: {
+          ...(patch.name !== undefined && { name: patch.name.trim() }),
+          ...(patch.updated_by !== undefined && { updated_by: patch.updated_by.trim() }),
+        },
+      });
+      return this.toMemberRecord(doc);
+    } catch (error) {
+      if (isPrismaError(error, "P2025")) return null;
+      throw error;
+    }
   };
 
   updatePasswordHash = async (id: string, passwordHash: string): Promise<void> => {
     if (!mongoose.Types.ObjectId.isValid(id)) return;
-    await Member.updateOne({ _id: id }, { $set: { password: passwordHash } }).exec();
+    await getPrisma().member.updateMany({ where: { id }, data: { password: passwordHash } });
   };
 
   canonicalMemberId = async (
@@ -241,7 +160,7 @@ class IdentityController extends RestController<MemberRecord, Partial<MemberReco
     member: MemberRecord,
     familyId: string = randomUUID(),
     rotatedFrom: string | null = null,
-    databaseSession?: mongoose.ClientSession,
+    databaseSession?: Prisma.TransactionClient,
   ): Promise<IssuedAuth> {
     const publicMember = await this.toPublicMember(member);
     const access = generateAccessToken({
@@ -292,29 +211,32 @@ class IdentityController extends RestController<MemberRecord, Partial<MemberReco
     const memberId = randomUUID();
     const workspaceId = randomUUID();
     const passwordHash = await hashPassword(input.password);
-    let member: MemberRecord | undefined;
-    await mongoose.connection.transaction(async (session) => {
-      member = await this.createMember({
-        name: input.name.trim(),
-        email,
-        passwordHash,
-        member_id: memberId,
-        workspace_id: workspaceId,
-      }, session);
-      await workspaceController.insertWorkspace({
-        app_name: "vynzo",
-        workspace_id: workspaceId,
-        name: `${input.name.trim()}'s Workspace`,
-        owner_member_id: memberId,
-      }, session);
-      await workspaceMembershipController.addMembershipInSession(session, {
-        workspace_id: workspaceId,
-        member_id: memberId,
-        role_code: "OWNER",
+    const name = input.name.trim();
+    const workspaceName = `${name}'s Workspace`;
+    const membership = { workspace_id: workspaceId, member_id: memberId, role_code: "OWNER" };
+    try {
+      const member = await prismaTransaction(async (tx) => {
+        const created = await tx.member.create({
+          data: { name, email, member_name: email, password: passwordHash, member_id: memberId, workspace_id: workspaceId },
+        });
+        await tx.workspace.create({
+          data: {
+            workspace_id: workspaceId, name: workspaceName, owner_member_id: memberId, total_members: 1,
+          },
+        });
+        await tx.workspaceMembership.create({ data: membership });
+        await tx.workspaceMember.create({
+          data: { ...membership, member_name: name, workspace_name: workspaceName },
+        });
+        return this.toMemberRecord(created);
       });
-    });
-    if (!member) throw new AppError(500, "internal_error", "Account creation failed");
-    return this.issueTokens(member);
+      return this.issueTokens(member);
+    } catch (error) {
+      if (isPrismaError(error, "P2002") && await this.findMemberByEmail(email)) {
+        throw new AppError(409, "conflict", "Account already exists");
+      }
+      throw error;
+    }
   }
 
   async login(input: { email: string; password: string }): Promise<IssuedAuth> {
@@ -340,12 +262,9 @@ class IdentityController extends RestController<MemberRecord, Partial<MemberReco
     }
     const member = await this.findMemberById(session.memberId);
     if (!member?.is_active) throw new AppError(401, "unauthorized", "Unauthorized");
-    let result: IssuedAuth | undefined;
-    await mongoose.connection.transaction(async (databaseSession) => {
-      result = undefined;
-      if (await memberAuthTokenController.revokeSession(session.id, databaseSession)) {
-        result = await this.issueTokens(member, session.familyId, tokenHash, databaseSession);
-      }
+    const result = await prismaTransaction(async (tx) => {
+      if (!await memberAuthTokenController.revokeSession(session.id, tx)) return undefined;
+      return this.issueTokens(member, session.familyId, tokenHash, tx);
     });
     if (!result) {
       await memberAuthTokenController.revokeFamily(session.familyId);

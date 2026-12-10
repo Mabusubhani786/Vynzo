@@ -1,6 +1,5 @@
-import type { Model } from "mongoose";
+import type { Prisma } from "@prisma/client";
 import { z } from "zod";
-import type { IRole } from "@/schemas/types/role.types.ts";
 
 export const seedRoleSchema = z.strictObject({
   id: z.int32().positive(),
@@ -28,11 +27,6 @@ const seedFileSchema = z.strictObject({
 export type SeedRoleInput = z.infer<typeof seedRoleSchema>;
 export type SeedFile = z.infer<typeof seedFileSchema>;
 
-export interface RoleUpsert {
-  filter: { app_name: string; code: string };
-  update: { $set: Partial<IRole> };
-}
-
 export const parseSeedFile = (value: unknown, appName?: string): SeedFile => {
   const parsed = seedFileSchema.parse(value);
   return appName === undefined
@@ -40,34 +34,23 @@ export const parseSeedFile = (value: unknown, appName?: string): SeedFile => {
     : { ...parsed, app_name: appNameSchema.parse(appName) };
 };
 
-export const buildRoleUpserts = (seed: SeedFile): RoleUpsert[] =>
-  seed.roles.map((role) => ({
-    filter: { app_name: seed.app_name, code: role.code },
-    update: {
-      $set: {
-        id: role.id,
-        app_name: seed.app_name,
-        code: role.code,
-        name: role.name,
-        scope: role.scope,
-        ...(role.description ? { description: role.description } : {}),
-        is_system: role.is_system,
-        is_active: true,
-      },
-    },
-  }));
-
-export type SeedCounts = { inserted: number; updated: number; total: number };
-
-export const seedRoles = async (
-  model: Model<IRole>,
-  seed: SeedFile,
-): Promise<SeedCounts> => {
-  const upserts = buildRoleUpserts(seed);
-  const result = await model.bulkWrite(
-    upserts.map(({ filter, update }) => ({ updateOne: { filter, update, upsert: true } })),
-  );
-  const inserted = result.upsertedCount ?? 0;
-  const updated = result.modifiedCount ?? 0;
+export async function seedRoles(tx: Prisma.TransactionClient, seed: SeedFile) {
+  let inserted = 0;
+  let updated = 0;
+  for (const { id: role_number, code, name, scope, description, is_system } of seed.roles) {
+    const where = { app_name: seed.app_name, code };
+    const data = { ...where, role_number, name, scope, is_system, is_active: true,
+      ...(description && { description }),
+    };
+    const existing = await tx.role.findFirst({ where });
+    if (!existing) {
+      await tx.role.create({ data });
+      inserted++;
+    } else if (existing.role_number !== role_number || existing.name !== name || existing.scope !== scope
+        || existing.is_system !== is_system || !existing.is_active || (description && existing.description !== description)) {
+      await tx.role.update({ where: { id: existing.id }, data });
+      updated++;
+    }
+  }
   return { inserted, updated, total: inserted + updated };
-};
+}

@@ -1,9 +1,4 @@
 import { z } from "zod";
-import {
-  buildRoleUpserts,
-  parseSeedFile,
-} from "./roles.seed.ts";
-
 const appNameSchema = z
   .string()
   .trim()
@@ -17,14 +12,14 @@ const collectionSeedSchema = z.strictObject({
   documents: z.array(z.record(z.string(), z.unknown())).min(1),
 });
 
-const seedWorkspaceDocument = z.strictObject({
+export const seedWorkspaceDocument = z.strictObject({
   workspace_id: z.string().uuid(),
   name: z.string().trim().min(1),
   owner_member_id: z.string().uuid(),
   status: z.enum(["active", "archived"]).default("active"),
 });
 
-const seedMemberDocument = z.strictObject({
+export const seedMemberDocument = z.strictObject({
   member_id: z.string().uuid(),
   workspace_id: z.union([z.string().uuid(), z.literal(""), z.null()])
     .default("")
@@ -45,17 +40,6 @@ export interface CollectionSeed {
   collection: "role" | "member" | "workspace";
   key_fields: string[];
   documents: Record<string, unknown>[];
-}
-
-export interface CollectionUpsert {
-  filter: Record<string, unknown>;
-  update: { $set: Record<string, unknown> };
-}
-
-export interface SeedModel {
-  bulkWrite(
-    operations: unknown[],
-  ): Promise<{ upsertedCount?: number; modifiedCount?: number }>;
 }
 
 export class MissingSeedKeyError extends Error {
@@ -84,37 +68,4 @@ export const parseCollectionSeed = (
     }
   }
   return seed;
-};
-
-export const buildCollectionUpserts = (seed: CollectionSeed): CollectionUpsert[] => {
-  if (seed.collection === "role") {
-    return buildRoleUpserts(parseSeedFile({ app_name: seed.app_name, roles: seed.documents }));
-  }
-
-  if (seed.collection === "workspace") {
-    return seed.documents.map((document) => {
-      const workspace = seedWorkspaceDocument.parse(document);
-      const filter = Object.fromEntries(
-        seed.key_fields.map((field) => [
-          field,
-          field === "app_name" ? seed.app_name : document[field],
-        ]),
-      );
-      return { filter, update: { $set: { app_name: seed.app_name, ...workspace } } };
-    });
-  }
-
-  return seed.documents.map((document) => {
-    const member = seedMemberDocument.parse(document);
-    const filter = Object.fromEntries(
-      seed.key_fields.map((field) => [
-        field,
-        field === "app_name" ? seed.app_name : document[field],
-      ]),
-    );
-    return {
-      filter,
-      update: { $set: { app_name: seed.app_name, ...member, role_id: member.role_id ?? "" } },
-    };
-  });
 };

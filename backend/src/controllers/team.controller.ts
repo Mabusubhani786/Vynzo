@@ -1,15 +1,8 @@
-import RestController from "@/helper/rest.controller.ts";
 import type { ClientSession } from "mongoose";
 import { Team } from "@/schemas/collections/team.schema.ts";
-import type { ITeam, TeamRecord } from "@/schemas/types/team.types.ts";
+import type { TeamRecord } from "@/schemas/types/team.types.ts";
 
-class TeamController extends RestController<ITeam> {
-  protected override readonly model = Team;
-
-  constructor() {
-    super({ tableName: "team", schema: "team", lookupID: "team_id" });
-  }
-
+class TeamController {
   async createTeam(
     input: Omit<TeamRecord, "status" | "member_ids"> & Partial<Pick<TeamRecord, "member_ids">>,
     session: ClientSession,

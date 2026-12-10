@@ -1,10 +1,12 @@
 import domainController from "@/controllers/domain.controller.ts";
 import projectController from "@/controllers/project.controller.ts";
-import { ProjectPlanning } from "@/schemas/collections/project_planning.schema.ts";
+import { nonDeletedTask } from "@/infrastructure/db/prisma-filters.ts";
+import { getPrisma, isPrismaError } from "@/infrastructure/db/prisma.ts";
 import type { Actor } from "@/schemas/types/member.types.ts";
 import type { TaskRecord } from "@/schemas/types/task.types.ts";
 import { AppError } from "@/shared/errors/index.ts";
-import { projectTransaction } from "@/shared/realtime/project-events.ts";
+import { prismaProjectTransaction } from "@/shared/realtime/project-events.ts";
+import { prismaProjectAccess } from "./project-permissions.ts";
 import { planSchema, type PlanningChange, type ProjectPlan } from "./planning.contract.ts";
 import { addDependency, assignPlannedTask } from "./planning.rules.ts";
 
@@ -15,7 +17,7 @@ const emptyPlan = (): ProjectPlan => ({
 const missing = (name: string) => new AppError(404, "not_found", `${name} not found`);
 const stale = () => new AppError(409, "conflict", "Project planning changed elsewhere. Refresh and try again");
 
-function filterPlanning(plan: ProjectPlan, tasks: TaskRecord[], teamIds: string[]) {
+function filterPlanning(plan: ProjectPlan, tasks: Pick<TaskRecord, "task_id" | "position">[], teamIds: string[]) {
   const known = new Set(tasks.map((task) => task.task_id));
   const included = new Set<string>();
   const assignments = plan.assignments.filter((assignment) => {
@@ -103,7 +105,7 @@ export async function getProjectPlanning(actor: Actor, projectId: string) {
   await domainController.getProject(actor, projectId);
   const [project, stored, tasks] = await Promise.all([
     projectController.findProject(projectId),
-    ProjectPlanning.findOne({ project_id: projectId }).lean().exec(),
+    getPrisma().projectPlanning.findUnique({ where: { project_id: projectId } }),
     domainController.listTasks(actor, projectId),
   ]);
   if (!project) throw missing("Project");
@@ -166,10 +168,13 @@ export function formatProjectWorkloadCsv({ rows }: Awaited<ReturnType<typeof get
 }
 
 export async function updateProjectPlanning(actor: Actor, projectId: string, expected: number, change: PlanningChange) {
-  const tasks = await domainController.listTasks(actor, projectId);
-  return projectTransaction(async (session, record) => {
-    const project = await domainController.requireProjectManager(projectId, actor.member_id, session);
-    const stored = await ProjectPlanning.findOne({ project_id: projectId }).session(session).lean().exec();
+  return prismaProjectTransaction(async (tx, record) => {
+    const { project, can_manage } = await prismaProjectAccess(tx, projectId, actor.member_id);
+    if (!can_manage) throw new AppError(403, "forbidden", "Insufficient permissions");
+    const tasks = await tx.task.findMany({
+      where: { project_id: projectId, status: "active", ...nonDeletedTask }, select: { task_id: true, position: true },
+    });
+    const stored = await tx.projectPlanning.findUnique({ where: { project_id: projectId } });
     const plan = filterPlanning(stored ? planSchema.parse(stored) : emptyPlan(), tasks, project.team_ids);
     if (plan.revision !== expected) throw stale();
     applyChange(plan, change, project.team_ids);
@@ -180,15 +185,15 @@ export async function updateProjectPlanning(actor: Actor, projectId: string, exp
     }
     plan.revision += 1;
     if (stored) {
-      const result = await ProjectPlanning.updateOne(
-        { project_id: projectId, revision: expected }, { $set: plan }, { runValidators: true, session },
-      ).exec();
-      if (!result.matchedCount) throw stale();
+      const { count } = await tx.projectPlanning.updateMany({
+        where: { project_id: projectId, revision: expected }, data: plan,
+      });
+      if (!count) throw stale();
     } else {
       try {
-        await ProjectPlanning.create([{ project_id: projectId, ...plan }], { session });
+        await tx.projectPlanning.create({ data: { project_id: projectId, ...plan } });
       } catch (cause) {
-        if (cause instanceof Error && "code" in cause && cause.code === 11000) throw stale();
+        if (isPrismaError(cause, "P2002")) throw stale();
         throw cause;
       }
     }

@@ -1,20 +1,20 @@
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
-import mongoose from "mongoose";
 import "../../prisma.config.ts";
+import { connectPrisma, disconnectPrisma, getPrisma } from "../../src/infrastructure/db/prisma.ts";
+import { listCollections } from "../../src/infrastructure/db/mongo-commands.ts";
 
 const legacyCollections = ["user", "user_auth_token", "user_notification"];
 
 async function checkMemberCollections() {
   const uri = process.env.DATABASE_URL;
   if (!uri) return false;
-  const connection = mongoose.createConnection(uri, { autoCreate: false, autoIndex: false });
+  await connectPrisma(uri);
   try {
-    await connection.asPromise();
-    const collections = await connection.db?.listCollections({}, { nameOnly: true }).toArray();
-    return collections?.some(({ name }) => legacyCollections.includes(name)) ?? false;
+    const collections = await listCollections(getPrisma(), { name: { $in: legacyCollections } });
+    return collections.length > 0;
   } finally {
-    await connection.close();
+    await disconnectPrisma();
   }
 }
 
@@ -24,8 +24,7 @@ try {
     process.exit(1);
   }
 } catch (error: unknown) {
-  const code = error instanceof mongoose.mongo.MongoError ? error.code ?? error.name : undefined;
-  console.error("Could not check the configured MongoDB collections.", code ?? "");
+  console.error("Could not check the configured MongoDB collections.", error instanceof Error ? error.name : "");
   process.exit(1);
 }
 

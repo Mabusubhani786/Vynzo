@@ -1,17 +1,10 @@
-import RestController from "@/helper/rest.controller.ts";
 import type { ClientSession } from "mongoose";
 import { Project } from "@/schemas/collections/project.schema.ts";
 import { Workspace } from "@/schemas/collections/workspace.schema.ts";
 import type { IProject, ProjectColumn, ProjectRecord } from "@/schemas/types/project.types.ts";
 import projectMembershipController from "./project_membership.controller.ts";
 
-class ProjectController extends RestController<IProject> {
-  protected override readonly model = Project;
-
-  constructor() {
-    super({ tableName: "project", schema: "project", lookupID: "project_id" });
-  }
-
+class ProjectController {
   async createProject(
     input: Omit<ProjectRecord, "status"> & { primary_columns: ProjectColumn[] },
     session: ClientSession,

@@ -1,5 +1,4 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { Types } from "mongoose";
 import { z } from "zod";
 import { auditPageLimit, importTaskLimit, integrations } from "@/controllers/integration.controller.ts";
 import identityController from "@/controllers/identity.controller.ts";
@@ -103,7 +102,7 @@ export function registerIntegrationRoutes(app: FastifyInstance): void {
     const { workspaceId } = workspace.parse(request.params);
     const { limit, before } = auditQuery.parse(request.query);
     const [timestamp, id] = before?.split(":") ?? [];
-    const cursor = timestamp && id ? { occurredAt: new Date(Number(timestamp)), id: new Types.ObjectId(id) } : undefined;
+    const cursor = timestamp && id ? { occurredAt: new Date(Number(timestamp)), id: id.toLowerCase() } : undefined;
     const page = await integrations.audit(actor(request), workspaceId, limit, cursor);
     reply.header("Cache-Control", "no-store");
     if (page.next) {

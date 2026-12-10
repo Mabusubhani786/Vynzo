@@ -1,19 +1,16 @@
 import { randomUUID } from "node:crypto";
-import mongoose from "mongoose";
+import type { Prisma } from "@prisma/client";
+import { activeMember, nonDeletedTask, pendingInvitation } from "@/infrastructure/db/prisma-filters.ts";
+import { getPrisma, isPrismaError, prismaRecord } from "@/infrastructure/db/prisma.ts";
 import domainController from "./domain.controller.ts";
 import workspaceController from "./workspace.controller.ts";
+import { lockProjectForPrisma, prismaProjectAccess } from "./project-permissions.ts";
 import { describeActivity, fallbackActivity, findActivity } from "./collaboration.activity.ts";
 import { findMentionIds } from "./productivity.rules.ts";
-import { ProjectEventOutbox } from "@/schemas/collections/integration.schema.ts";
-import { TaskComment, ProjectActivity, MemberNotification } from "@/schemas/collections/collaboration.schema.ts";
-import { Task } from "@/schemas/collections/task.schema.ts";
 import { Project } from "@/schemas/collections/project.schema.ts";
-import { Invitation } from "@/schemas/collections/invitation.schema.ts";
-import { Member } from "@/schemas/collections/member.schema.ts";
-import { Workspace } from "@/schemas/collections/workspace.schema.ts";
 import type { Actor } from "@/schemas/types/member.types.ts";
 import { AppError } from "@/shared/errors/index.ts";
-import { onProjectChange, projectTransaction, type NoticeIntent } from "@/shared/realtime/project-events.ts";
+import { onProjectChange, prismaProjectTransaction, type NoticeIntent } from "@/shared/realtime/project-events.ts";
 import { logger } from "@/shared/utils/logger.ts";
 
 interface Notice {
@@ -36,33 +33,53 @@ export async function notifyMember(input: Notice): Promise<void> {
       if (error instanceof AppError && [403, 404].includes(error.statusCode)) return null;
       throw error;
     });
-  if (!project || !await Member.exists({ member_id: input.memberId, is_active: { $ne: false } })) return;
-  await MemberNotification.updateOne(
-    { member_id: input.memberId, event_id: input.eventId },
-    { $setOnInsert: { kind: "task", notification_id: randomUUID(), project_id: input.projectId, workspace_id: project.workspace_id,
-      task_id: input.taskId, title: input.title } },
-    { upsert: true },
-  ).exec();
+  const prisma = getPrisma();
+  if (!project || !await prisma.member.findFirst({
+    where: { member_id: input.memberId, ...activeMember }, select: { id: true },
+  })) return;
+  const key = { member_id: input.memberId, event_id: input.eventId };
+  const where = { member_id_event_id: key };
+  try {
+    await prisma.memberNotification.upsert({
+      where,
+      create: { ...key, kind: "task", notification_id: randomUUID(), project_id: input.projectId,
+        workspace_id: project.workspace_id, task_id: input.taskId, title: input.title },
+      update: {},
+      select: { id: true },
+    });
+  } catch (error) {
+    if (!isPrismaError(error, "P2002") || !await prisma.memberNotification.findUnique({ where, select: { id: true } })) {
+      throw error;
+    }
+  }
 }
 
 export async function dispatchNotices(now = new Date(), eventId?: string) {
+  const prisma = getPrisma();
+  const due = { notice_next_at: { lte: now }, ...(eventId ? { event_id: eventId } : {}) };
   for (let i = 0; i < (eventId ? 1 : 20); i++) {
     const claim = randomUUID();
-    const row = await ProjectEventOutbox.findOneAndUpdate(
-      { notice_next_at: { $lte: now }, ...(eventId ? { event_id: eventId } : {}) },
-      { $set: { notice_claim_id: claim, notice_next_at: new Date(now.getTime() + 120_000) } },
-      { sort: { notice_next_at: 1 }, returnDocument: "after" },
-    ).lean().exec();
+    const row = await prisma.projectEventOutbox.findFirst({ where: due, orderBy: { notice_next_at: "asc" } });
     if (!row) return;
+    const lease = await prisma.projectEventOutbox.updateMany({
+      where: { ...due, id: row.id },
+      data: { notice_claim_id: claim, notice_next_at: new Date(now.getTime() + 120_000) },
+    });
+    if (!lease.count) continue;
     const { resourceId } = JSON.parse(row.payload) as { resourceId: string };
-    const task = await Task.exists({ task_id: resourceId, project_id: row.project_id, status: "active", deleted_at: null });
+    const task = await prisma.task.findFirst({
+      where: { task_id: resourceId, project_id: row.project_id, status: "active", ...nonDeletedTask },
+      select: { id: true },
+    });
     if (task) {
       for (const notice of JSON.parse(row.notice_payload ?? "[]") as NoticeIntent[]) {
         await notifyMember({ ...notice, projectId: row.project_id, taskId: resourceId, eventId: notice.dedupeKey ?? row.event_id });
       }
     }
-    await ProjectEventOutbox.updateOne({ _id: row._id, notice_claim_id: claim },
-      { $unset: { notice_payload: "", notice_next_at: "", notice_claim_id: "" } }).exec();
+    await prisma.projectEventOutbox.updateMany({
+      where: { id: row.id, notice_claim_id: claim },
+      data: { notice_payload: { unset: true }, notice_next_at: { unset: true }, notice_claim_id: { unset: true } },
+    });
   }
 }
 
@@ -78,6 +95,18 @@ export function installCollaborationEvents() {
   return () => { unsubscribe(); clearInterval(timer); };
 }
 
+async function writableCommentTask(tx: Prisma.TransactionClient, taskId: string, memberId: string) {
+  const task = await tx.task.findFirst({
+    where: { task_id: taskId, status: "active", ...nonDeletedTask },
+    select: { project_id: true, reporter_id: true, assignee_id: true, title: true },
+  });
+  if (!task) throw new AppError(404, "not_found", "Task not found");
+  const access = await prismaProjectAccess(tx, task.project_id, memberId);
+  if (!access.can_write) throw new AppError(403, "forbidden", "Insufficient permissions");
+  await lockProjectForPrisma(tx, access.project.id);
+  return { task, project: access.project };
+}
+
 function commentMentions(content: string, actorId: string, commentId: string): NoticeIntent[] {
   return findMentionIds(content).filter((memberId) => memberId !== actorId)
     .map((memberId) => ({ memberId, title: "You were mentioned on a task", dedupeKey: `${commentId}:mention` }));
@@ -89,16 +118,21 @@ export const collaboration = {
   async comments(actor: Actor, taskId: string, before?: string) {
     const task = await activeTask(taskId);
     await domainController.getProject(actor, task.project_id);
-    return TaskComment.find({ task_id: taskId, ...(before && { _id: { $lt: new mongoose.Types.ObjectId(before) } }) })
-      .sort({ _id: -1 }).limit(50).lean().exec();
+    return getPrisma().taskComment.findMany({
+      where: { task_id: taskId, ...(before && { id: { lt: before } }) },
+      orderBy: { id: "desc" },
+      take: 50,
+    });
   },
 
   async addComment(actor: Actor, taskId: string, content: string) {
     const commentId = randomUUID();
-    const comment = await projectTransaction(async (session, record) => {
-      const { task, project } = await domainController.taskInTransaction(actor, taskId, session);
-      const [created] = await TaskComment.create([{ comment_id: commentId, task_id: taskId, project_id: task.project_id,
-        author_id: actor.member_id, author_name: actor.name || "Member", content }], { session });
+    return prismaProjectTransaction(async (tx, record) => {
+      const { task, project } = await writableCommentTask(tx, taskId, actor.member_id);
+      const created = await tx.taskComment.create({
+        data: { comment_id: commentId, task_id: taskId, project_id: task.project_id,
+          author_id: actor.member_id, author_name: actor.name || "Member", content },
+      });
       const participants = [...new Set([task.reporter_id, task.assignee_id])].filter(
         (memberId): memberId is string => Boolean(memberId && memberId !== actor.member_id),
       );
@@ -108,19 +142,17 @@ export const collaboration = {
         .map((memberId) => ({ memberId, title: `New comment on ${task.title}` }));
       record(project.workspace_id, { projectId: task.project_id, type: "comment.created", resourceId: taskId, actorId: actor.member_id },
         [...notices, ...mentions]);
-      return created!;
+      return created;
     });
-    return comment.toObject();
   },
 
   async changeComment(actor: Actor, taskId: string, commentId: string, content?: string) {
     const filter = { task_id: taskId, comment_id: commentId, author_id: actor.member_id };
-    const result = await projectTransaction(async (session, record) => {
-      const { task, project } = await domainController.taskInTransaction(actor, taskId, session);
-      const changed = content === undefined
-        ? await TaskComment.findOneAndDelete(filter, { session }).lean().exec()
-        : await TaskComment.findOneAndUpdate(filter, { $set: { content } }, { returnDocument: "after", session }).lean().exec();
-      if (!changed) throw new AppError(404, "not_found", "Comment not found");
+    const result = await prismaProjectTransaction(async (tx, record) => {
+      const { task, project } = await writableCommentTask(tx, taskId, actor.member_id);
+      const changed = await prismaRecord(content === undefined
+        ? tx.taskComment.delete({ where: filter })
+        : tx.taskComment.update({ where: filter, data: { content } }), "Comment not found");
       record(project.workspace_id, { projectId: task.project_id, type: content === undefined ? "comment.deleted" : "comment.updated",
         resourceId: taskId, actorId: actor.member_id }, content === undefined ? [] : commentMentions(content, actor.member_id, commentId));
       return changed;
@@ -133,7 +165,7 @@ export const collaboration = {
     const [project, rows] = await Promise.all([
       Project.findOne({ app_name: access.app_name, workspace_id: access.workspace_id, project_id: projectId, status: "active" })
         .lean().exec(),
-      findActivity(projectId, before ? new mongoose.Types.ObjectId(before) : undefined),
+      findActivity(projectId, before),
     ]);
     if (!project) throw new AppError(404, "not_found", "Project not found");
     if (!rows.length) return [];
@@ -146,12 +178,14 @@ export const collaboration = {
   },
 
   async notifications(actor: Actor, before?: string) {
-    const candidates = await MemberNotification.find({
-      member_id: actor.member_id,
-      ...(before && { _id: { $lt: new mongoose.Types.ObjectId(before) } }),
-    }).sort({ _id: -1 }).limit(inboxPageSize + 1).lean().exec();
+    const prisma = getPrisma();
+    const candidates = await prisma.memberNotification.findMany({
+      where: { member_id: actor.member_id, ...(before && { id: { lt: before } }) },
+      orderBy: { id: "desc" },
+      take: inboxPageSize + 1,
+    });
     const rows = candidates.slice(0, inboxPageSize);
-    const next = candidates.length > inboxPageSize ? rows.at(-1)?._id.toHexString() : undefined;
+    const next = candidates.length > inboxPageSize ? rows.at(-1)?.id : undefined;
     if (!rows.length) return { notices: [], next };
     const taskNotices = rows.filter((row) => row.kind === "task" || row.kind == null);
     const invitationNotices = rows.filter((row) => row.kind === "workspace_invitation");
@@ -165,32 +199,39 @@ export const collaboration = {
         throw error;
       }
     }));
-    const active = await Task.find({
-      task_id: { $in: taskNotices.flatMap((row) => row.task_id ? [row.task_id] : []) }, deleted_at: null,
-    }).select("task_id project_id").lean().exec();
+    const active = await prisma.task.findMany({
+      where: { task_id: { in: taskNotices.flatMap((row) => row.task_id ? [row.task_id] : []) }, ...nonDeletedTask },
+      select: { task_id: true, project_id: true },
+    });
     const tasks = new Map(active.map((task) => [task.task_id, task.project_id]));
     const invites = new Map<string, string>();
     if (invitationNotices.length) {
-      const recipient = await Member.findOne({ member_id: actor.member_id, is_active: { $ne: false } }).select("email").lean().exec();
+      const recipient = await prisma.member.findFirst({
+        where: { member_id: actor.member_id, ...activeMember }, select: { email: true },
+      });
       if (recipient?.email) {
-        const workspaces = await Workspace.find({
-          workspace_id: { $in: invitationNotices.map((row) => row.workspace_id) }, app_name: "vynzo", status: "active",
-        }).select("workspace_id").lean().exec();
-        const pending = await Invitation.find({
-          invitation_id: { $in: invitationNotices.flatMap((row) => row.invitation_id ? [row.invitation_id] : []) }, email: recipient.email,
-          workspace_id: { $in: workspaces.map((workspace) => workspace.workspace_id) }, app_name: "vynzo",
-          revoked_at: null, accepted_at: null, expires_at: { $gt: new Date() },
-        }).select("invitation_id workspace_id").lean().exec();
+        const workspaces = await prisma.workspace.findMany({
+          where: { workspace_id: { in: invitationNotices.map((row) => row.workspace_id) }, app_name: "vynzo", status: "active" },
+          select: { workspace_id: true },
+        });
+        const pending = await prisma.invitation.findMany({
+          where: {
+            invitation_id: { in: invitationNotices.flatMap((row) => row.invitation_id ? [row.invitation_id] : []) },
+            email: recipient.email, workspace_id: { in: workspaces.map(({ workspace_id }) => workspace_id) },
+            app_name: "vynzo", ...pendingInvitation, expires_at: { gt: new Date() },
+          },
+          select: { invitation_id: true, workspace_id: true },
+        });
         for (const invitation of pending) invites.set(invitation.invitation_id, invitation.workspace_id);
       }
     }
     const notices = [];
     for (const row of rows) {
       const base = {
-        id: row._id.toHexString(), notification_id: row.notification_id, member_id: row.member_id,
+        id: row.id, notification_id: row.notification_id, member_id: row.member_id,
         event_id: row.event_id, workspace_id: row.workspace_id, title: row.title,
         read_at: row.read_at?.toISOString() ?? null,
-        created_date: (row.created_date ?? row._id.getTimestamp()).toISOString(),
+        created_date: (row.created_date ?? new Date(Number.parseInt(row.id.slice(0, 8), 16) * 1000)).toISOString(),
         updated_date: row.updated_date?.toISOString(),
       };
       if (row.kind === "workspace_invitation") {
@@ -206,9 +247,11 @@ export const collaboration = {
   },
 
   async readNotification(actor: Actor, notificationId: string) {
-    const result = await MemberNotification.updateOne({ member_id: actor.member_id, notification_id: notificationId },
-      { $set: { read_at: new Date() } }).exec();
-    if (!result.matchedCount) throw new AppError(404, "not_found", "Notification not found");
+    const { count } = await getPrisma().memberNotification.updateMany({
+      where: { member_id: actor.member_id, notification_id: notificationId },
+      data: { read_at: new Date() },
+    });
+    if (!count) throw new AppError(404, "not_found", "Notification not found");
     return null;
   },
 
@@ -217,16 +260,24 @@ export const collaboration = {
     const projects = (await Promise.all(workspaces.filter((workspace) => workspace.status === "active")
       .map((workspace) => domainController.listProjects(actor, workspace.workspace_id)))).flat();
     const projectIds = projects.map((project) => project.project_id);
-    const workflows = await Project.find({ app_name: "vynzo", project_id: { $in: projectIds }, status: "active" })
-      .select("project_id primary_board_id primary_columns additional_boards").lean().exec();
+    const prisma = getPrisma();
+    const workflows = await prisma.project.findMany({
+      where: { app_name: "vynzo", project_id: { in: projectIds }, status: "active" },
+      select: { project_id: true, primary_board_id: true, primary_columns: true, additional_boards: true },
+    });
     const repairedBoards = new Map(await Promise.all(workflows
       .filter((project) => !project.primary_board_id || !project.primary_columns?.length)
       .map(async ({ project_id }) => [project_id, await domainController.getBoard(actor, project_id)] as const)));
     const [tasks, activity] = await Promise.all([
-      Task.find({ app_name: "vynzo", project_id: { $in: projectIds }, deleted_at: null, status: "active" })
-        .select("task_id project_id board_id title column_id team_id assignee_id due_date updated_date parent_task_id")
-        .sort({ updated_date: -1 }).lean().exec(),
-      ProjectActivity.find({ project_id: { $in: projectIds } }).sort({ _id: -1 }).limit(10).lean().exec(),
+      prisma.task.findMany({
+        where: { app_name: "vynzo", project_id: { in: projectIds }, ...nonDeletedTask, status: "active" },
+        select: { task_id: true, project_id: true, board_id: true, title: true, column_id: true,
+          team_id: true, assignee_id: true, due_date: true, updated_date: true, parent_task_id: true, id: true },
+        orderBy: { updated_date: "desc" },
+      }),
+      prisma.projectActivity.findMany({
+        where: { project_id: { in: projectIds } }, orderBy: { id: "desc" }, take: 10,
+      }),
     ]);
     const statusBuckets = workflows.flatMap((project) => {
       const repaired = repairedBoards.get(project.project_id);

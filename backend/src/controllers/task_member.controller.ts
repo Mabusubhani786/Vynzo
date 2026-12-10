@@ -1,21 +1,10 @@
-import RestController from "@/helper/rest.controller.ts";
 import type { ClientSession } from "mongoose";
+import { getPrisma } from "@/infrastructure/db/prisma.ts";
 import { TaskMember } from "@/schemas/collections/task_member.schema.ts";
-import type { ITaskMember } from "@/schemas/types/task_member.types.ts";
 import identityController from "./identity.controller.ts";
 import projectController from "./project.controller.ts";
 
-class TaskMemberController extends RestController<ITaskMember> {
-  protected override readonly model = TaskMember;
-
-  constructor() {
-    super({
-      tableName: "task_member",
-      schema: "task_member",
-      lookupID: "task_id",
-    });
-  }
-
+class TaskMemberController {
   async syncTaskMembers(input: {
     project_id: string;
     task_id: string;
@@ -69,7 +58,7 @@ class TaskMemberController extends RestController<ITaskMember> {
   }
 
   listTasksForMember(memberId: string, projectId: string) {
-    return TaskMember.find({ member_id: memberId, project_id: projectId }).lean().exec();
+    return getPrisma().taskMember.findMany({ where: { member_id: memberId, project_id: projectId } });
   }
 }
 

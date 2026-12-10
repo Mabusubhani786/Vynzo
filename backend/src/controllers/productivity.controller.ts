@@ -1,15 +1,16 @@
 import { randomUUID } from "node:crypto";
+import type { z } from "zod";
 import domainController from "@/controllers/domain.controller.ts";
-import { SavedView } from "@/schemas/collections/saved_view.schema.ts";
-import { TaskAttachment } from "@/schemas/collections/task_attachment.schema.ts";
-import { TaskChecklistItem } from "@/schemas/collections/task_checklist_item.schema.ts";
+import { getPrisma, prismaRecord } from "@/infrastructure/db/prisma.ts";
 import type { Actor } from "@/schemas/types/member.types.ts";
 import { AppError } from "@/shared/errors/index.ts";
+import { savedViewFilters } from "./productivity.contract.ts";
 import { decodeAttachment } from "./productivity.rules.ts";
 
-const checklistFields = "item_id title done -_id";
-const attachmentFields = "attachment_id uploader_id name content_type size -_id";
-const savedViewFields = "view_id name filters -_id";
+const checklistFields = { item_id: true, title: true, done: true } as const;
+const attachmentFields = { attachment_id: true, uploader_id: true, name: true, content_type: true, size: true } as const;
+const savedViewFields = { view_id: true, name: true, filters: true } as const;
+type SavedViewFilters = z.infer<typeof savedViewFilters>;
 
 export async function requireProductivityTask(actor: Actor, taskId: string, write = false) {
   const task = await domainController.findTask(taskId);
@@ -27,18 +28,17 @@ export async function requireProductivityTask(actor: Actor, taskId: string, writ
 export const productivityController = {
   async listChecklist(actor: Actor, taskId: string) {
     await requireProductivityTask(actor, taskId);
-    return TaskChecklistItem.find({ task_id: taskId })
-      .select(checklistFields)
-      .sort({ _id: 1 })
-      .lean()
-      .exec();
+    return getPrisma().taskChecklistItem.findMany({
+      where: { task_id: taskId }, select: checklistFields, orderBy: { id: "asc" },
+    });
   },
 
   async createChecklistItem(actor: Actor, taskId: string, title: string) {
     await requireProductivityTask(actor, taskId, true);
-    const item = { item_id: randomUUID(), title, done: false };
-    await TaskChecklistItem.create({ ...item, task_id: taskId });
-    return item;
+    return getPrisma().taskChecklistItem.create({
+      data: { item_id: randomUUID(), title, task_id: taskId },
+      select: checklistFields,
+    });
   },
 
   async updateChecklistItem(
@@ -48,28 +48,30 @@ export const productivityController = {
     update: { title?: string | undefined; done?: boolean | undefined },
   ) {
     await requireProductivityTask(actor, taskId, true);
-    const item = await TaskChecklistItem.findOneAndUpdate(
-      { task_id: taskId, item_id: itemId },
-      { $set: update },
-      { returnDocument: "after", runValidators: true },
-    ).select(checklistFields).lean().exec();
-    if (!item) throw new AppError(404, "not_found", "Checklist item not found");
-    return item;
+    const { title, done } = update;
+    return prismaRecord(getPrisma().taskChecklistItem.update({
+      where: { task_id: taskId, item_id: itemId },
+      data: {
+        ...(title !== undefined && { title }),
+        ...(done !== undefined && { done }),
+      },
+      select: checklistFields,
+    }), "Checklist item not found");
   },
 
   async deleteChecklistItem(actor: Actor, taskId: string, itemId: string) {
     await requireProductivityTask(actor, taskId, true);
-    const result = await TaskChecklistItem.deleteOne({ task_id: taskId, item_id: itemId }).exec();
-    if (!result.deletedCount) throw new AppError(404, "not_found", "Checklist item not found");
+    const { count } = await getPrisma().taskChecklistItem.deleteMany({
+      where: { task_id: taskId, item_id: itemId },
+    });
+    if (!count) throw new AppError(404, "not_found", "Checklist item not found");
   },
 
   async listAttachments(actor: Actor, taskId: string) {
     await requireProductivityTask(actor, taskId);
-    const files = await TaskAttachment.find({ task_id: taskId })
-      .select(attachmentFields)
-      .sort({ _id: -1 })
-      .lean()
-      .exec();
+    const files = await getPrisma().taskAttachment.findMany({
+      where: { task_id: taskId }, select: attachmentFields, orderBy: { id: "desc" },
+    });
     return files.map(({ uploader_id, ...file }) => ({
       ...file,
       can_delete: uploader_id === actor.member_id,
@@ -89,68 +91,65 @@ export const productivityController = {
       size: bytes.length,
       content_type: contentType,
     };
-    await TaskAttachment.create({
-      ...file,
-      task_id: taskId,
-      uploader_id: actor.member_id,
-      bytes,
+    await getPrisma().taskAttachment.create({
+      data: { ...file, task_id: taskId, uploader_id: actor.member_id, bytes: new Uint8Array(bytes) },
+      select: { id: true },
     });
     return { ...file, can_delete: true };
   },
 
   async downloadAttachment(actor: Actor, taskId: string, attachmentId: string) {
     await requireProductivityTask(actor, taskId);
-    const file = await TaskAttachment.findOne({ task_id: taskId, attachment_id: attachmentId })
-      .select("name content_type +bytes")
-      .exec();
+    const file = await getPrisma().taskAttachment.findUnique({
+      where: { task_id: taskId, attachment_id: attachmentId },
+      select: { name: true, content_type: true, bytes: true },
+    });
     if (!file) throw new AppError(404, "not_found", "Attachment not found");
     return { name: file.name, content_type: file.content_type, bytes: Buffer.from(file.bytes) };
   },
 
   async removeAttachment(actor: Actor, taskId: string, attachmentId: string) {
     await requireProductivityTask(actor, taskId, true);
-    const result = await TaskAttachment.deleteOne({
-      task_id: taskId,
-      attachment_id: attachmentId,
-      uploader_id: actor.member_id,
-    }).exec();
-    if (!result.deletedCount) throw new AppError(404, "not_found", "Attachment not found");
+    const { count } = await getPrisma().taskAttachment.deleteMany({
+      where: { task_id: taskId, attachment_id: attachmentId, uploader_id: actor.member_id },
+    });
+    if (!count) throw new AppError(404, "not_found", "Attachment not found");
   },
 
   async listViews(actor: Actor, projectId: string) {
     await domainController.getProject(actor, projectId);
-    return SavedView.find({ project_id: projectId, member_id: actor.member_id })
-      .select(savedViewFields)
-      .sort({ name: 1, view_id: 1 })
-      .lean()
-      .exec();
+    const views = await getPrisma().savedView.findMany({
+      where: { project_id: projectId, member_id: actor.member_id },
+      select: savedViewFields,
+      orderBy: [{ name: "asc" }, { view_id: "asc" }],
+    });
+    return views.map((view) => ({ ...view, filters: savedViewFilters.parse(view.filters) }));
   },
 
-  async createView(actor: Actor, projectId: string, name: string, filters: object) {
+  async createView(actor: Actor, projectId: string, name: string, filters: SavedViewFilters) {
     await domainController.getProject(actor, projectId);
-    const view = { view_id: randomUUID(), name, filters };
-    await SavedView.create({ ...view, project_id: projectId, member_id: actor.member_id });
-    return view;
+    const view = await getPrisma().savedView.create({
+      data: { view_id: randomUUID(), name, filters, project_id: projectId, member_id: actor.member_id },
+      select: savedViewFields,
+    });
+    return { ...view, filters: savedViewFilters.parse(view.filters) };
   },
 
-  async updateView(actor: Actor, projectId: string, viewId: string, name: string, filters: object) {
+  async updateView(actor: Actor, projectId: string, viewId: string, name: string, filters: SavedViewFilters) {
     await domainController.getProject(actor, projectId);
-    const view = await SavedView.findOneAndUpdate(
-      { project_id: projectId, member_id: actor.member_id, view_id: viewId },
-      { $set: { name, filters } },
-      { returnDocument: "after", runValidators: true },
-    ).select(savedViewFields).lean().exec();
-    if (!view) throw new AppError(404, "not_found", "Saved view not found");
-    return view;
+    const view = await prismaRecord(getPrisma().savedView.update({
+      where: { project_id: projectId, member_id: actor.member_id, view_id: viewId },
+      data: { name, filters },
+      select: savedViewFields,
+    }), "Saved view not found");
+    return { ...view, filters: savedViewFilters.parse(view.filters) };
   },
 
   async deleteView(actor: Actor, projectId: string, viewId: string) {
     await domainController.getProject(actor, projectId);
-    const result = await SavedView.deleteOne({
-      project_id: projectId,
-      member_id: actor.member_id,
-      view_id: viewId,
-    }).exec();
-    if (!result.deletedCount) throw new AppError(404, "not_found", "Saved view not found");
+    const { count } = await getPrisma().savedView.deleteMany({
+      where: { project_id: projectId, member_id: actor.member_id, view_id: viewId },
+    });
+    if (!count) throw new AppError(404, "not_found", "Saved view not found");
   },
 };

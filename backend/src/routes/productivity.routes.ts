@@ -10,6 +10,7 @@ import {
   requireProductivityTask,
 } from "@/controllers/productivity.controller.ts";
 import { maxAttachmentEncodingLength } from "@/controllers/productivity.rules.ts";
+import { savedViewFilters } from "@/controllers/productivity.contract.ts";
 import { listMentionableMembers } from "@/controllers/productivity.notifications.ts";
 import { makeAuthenticate } from "@/shared/auth/authenticate.ts";
 import { AppError } from "@/shared/errors/index.ts";
@@ -47,15 +48,7 @@ const attachment = z.object({
   size: z.number().int(),
   can_delete: z.boolean(),
 });
-const filters = z.strictObject({
-  q: z.string().trim().max(200).optional(),
-  team_id: id.optional(),
-  column_id: id.optional(),
-  priority: priorities.optional(),
-  assignee_id: id.optional(),
-  due: z.enum(["overdue", "scheduled", "unscheduled"]).optional(),
-});
-const viewInput = z.strictObject({ name: z.string().trim().min(1).max(100), filters });
+const viewInput = z.strictObject({ name: z.string().trim().min(1).max(100), filters: savedViewFilters });
 const savedView = viewInput.extend({ view_id: id });
 const tags = ["Project Productivity"];
 

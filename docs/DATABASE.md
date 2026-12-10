@@ -1,6 +1,6 @@
 # Vynzo database reference
 
-Vynzo stores application data in one MongoDB replica set. The Fastify API and background workers use Mongoose for runtime reads and writes. Prisma 6.19.3 mirrors the 24 MongoDB collections for schema validation and client generation. The replica set supports the transactions used for account setup, invitations, task changes, and background jobs.
+Vynzo stores application data in one MongoDB replica set. The Prisma schema maps all 24 MongoDB collections. The generated Prisma 6.19.3 Client handles sign-up and session rotation, workspace and invitation changes, planning, comments, checklists, attachments, saved views, API keys, webhooks, and inbox persistence. Mongoose still handles project, board, team, and task transactions, including recurring task creation, and some application queries.
 
 The [Mongoose schemas](../backend/src/schemas/collections/) define runtime validation and indexes. The [Prisma schema](../backend/prisma/schema.prisma) maps those collections. The [database task checklist](../tasks/modules/database.md) records rollout steps and verification results.
 
@@ -22,7 +22,7 @@ The owner fixture specifies `role_id: 1` and `role_code: "OWNER"`. When insertin
 
 ### Member workspace
 
-`Member.workspace_id` is a required string. Unassigned accounts store `""`. For older databases, run `node --import tsx scripts/maintenance/normalize-member-workspace-ids.ts` from `backend/` to count null or missing values. With the target confirmed, add `--apply <expected-database>` to replace those values with `""` and preserve populated IDs.
+New accounts without a workspace store `""`. Prisma accepts null and missing workspace IDs from older documents, and the API represents both as `""`. Run `node --import tsx scripts/maintenance/normalize-member-workspace-ids.ts` from `backend/` to count legacy values. With the target confirmed, add `--apply <expected-database>` to normalize them.
 
 The authentication API returns `member.workspace_name` from the currently accessible workspace matching `member.workspace_id`. It returns `""` for empty, missing, archived, or inaccessible workspaces. Renaming a workspace updates the next member response.
 
@@ -41,7 +41,7 @@ Existing databases need this migration before running the updated API, workers, 
 | --- | --- | --- |
 | `MONGODB_URI` | API, workers, setup scripts | Preferred connection string. Include the target database name and, for a local replica set, its replica set name. |
 | `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_NAME`, `DB_OPTIONS` | API and Prisma fallback | Builds an Atlas-style `mongodb+srv` URL when a full URI is absent. `DB_OPTIONS` holds the optional query string. |
-| `DATABASE_URL` | Prisma CLI, generated client and `prisma:setup` | Optional setup target. Both stages of `prisma:setup` use it before `MONGODB_URI` and the `DB_*` fallback. The standalone index script uses the API database settings. |
+| `DATABASE_URL` | Prisma CLI, setup, and runtime fallback | Setup checks this first. The API and seed prefer the existing `MONGODB_URI` and `DB_*` settings, then fall back to `DATABASE_URL`. Set one URI for a new install. |
 | `VYNZO_TEST_MONGODB_URI` | Vitest and Playwright | Connection to a disposable replica set. Integration tests use isolated databases and remove their fixtures. |
 
 Set connection values in [`backend/.env`](../backend/.env.example) or inject them from the deployment environment. The browser connects to the API through `VITE_API_URL`. Keep MongoDB credentials on the backend.
@@ -59,7 +59,17 @@ npm run prisma:setup
 npm run db:seed
 ```
 
-`prisma:setup` checks collection mappings, validates the schema, applies additive Prisma changes to MongoDB, sets up runtime indexes, and generates the client. Shared indexes use the same names in Prisma and Mongoose. Runtime index setup initializes the unique sparse username index and the inbox, outbox, webhook delivery, and recurrence indexes. Use `npm run db:seed -- --roles-only` on shared databases. See the [backend script guide](../backend/scripts/README.md).
+The backend already includes `prisma/schema.prisma` and `prisma.config.ts`. Use `npm exec -- prisma --version` to check the pinned CLI and `npm exec -- prisma generate` to regenerate the client. The backend build also generates the client.
+
+`prisma:setup` checks collection mappings, validates the schema, generates Prisma Client, applies guarded additive schema changes, and installs the custom indexes through Prisma. The schema defines standard indexes. The setup script defines sparse member indexes, partial role indexes, and the webhook and outbox retention indexes. Use `npm run db:seed -- --roles-only` on shared databases. See the [backend script guide](../backend/scripts/README.md).
+
+### Prisma-only cutover design
+
+Keep the MongoDB replica set, collection names, BSON values, and public IDs. Use generated Prisma delegates for application reads and writes. Move each multi-collection write and its prerequisite authorization checks into one interactive transaction, including the data change, outbox event, and activity row. Emit WebSocket events after commit. Claims and versioned writes use conditional updates so competing workers cannot overwrite each other.
+
+Use the pinned CLI and `db push` for fresh initialization. Keep collection inspection and index options that Prisma cannot declare in explicit Prisma Client commands. Replace the remaining Mongoose call sites as transaction groups and remove the dependency once integration tests cover the cutover on a fresh replica set and older document shapes.
+
+Prisma 6 supports interactive MongoDB transactions and reached end of support in November 2026. Prisma 8 MongoDB Early Access currently requires direct driver sessions for multi-document transactions. Reevaluate the pinned major when Prisma offers MongoDB transactions on a supported release. [Prisma release status](https://www.prisma.io/docs/orm/release-status) · [MongoDB upgrade guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/mongodb)
 
 ## Collection inventory
 
