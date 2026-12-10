@@ -1,4 +1,5 @@
 import { Spinner } from "@/components/ui/spinner";
+import { PasswordInput } from "@/components/password-input";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -165,26 +166,44 @@ function InvitationPage({ token }: { token: string }) {
                 <FieldGroup className="sm:grid sm:grid-cols-2">
                   <Field>
                     <FieldLabel htmlFor="invite-first-name">First name</FieldLabel>
-                    <Input id="invite-first-name" className="pointer-coarse:min-h-11" autoComplete="given-name" required maxLength={100} value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+                    <Input id="invite-first-name" placeholder="Jordan" className="pointer-coarse:min-h-11" autoComplete="given-name" required maxLength={100} value={firstName} onChange={(e) => setFirstName(e.target.value)} />
                   </Field>
                   <Field>
                     <FieldLabel htmlFor="invite-last-name">Last name</FieldLabel>
-                    <Input id="invite-last-name" className="pointer-coarse:min-h-11" autoComplete="family-name" required maxLength={100} value={lastName} onChange={(e) => setLastName(e.target.value)} />
+                    <Input id="invite-last-name" placeholder="Lee" className="pointer-coarse:min-h-11" autoComplete="family-name" required maxLength={100} value={lastName} onChange={(e) => setLastName(e.target.value)} />
                   </Field>
                   <Field className="sm:col-span-2">
                     <FieldLabel htmlFor="invite-email">Email</FieldLabel>
-                    <Input id="invite-email" value={preview.email} readOnly aria-readonly />
+                    <Input id="invite-email" placeholder="jordan@example.com" value={preview.email} readOnly aria-readonly />
                   </Field>
                   <Field data-invalid={Boolean(passwordError)}>
                     <FieldLabel htmlFor="invite-temp-password">Temporary password</FieldLabel>
-                    <Input id="invite-temp-password" className="pointer-coarse:min-h-11" autoComplete="current-password" required type="password" value={temporaryPassword}
-                      aria-invalid={Boolean(passwordError)} aria-describedby={passwordError ? "invite-temp-password-error" : undefined}
-                      onChange={(e) => { setTemporaryPassword(e.target.value); setPasswordError(null); }} />
+                    <PasswordInput
+                      id="invite-temp-password"
+                      visibilityLabel="temporary password"
+                      placeholder="From your invitation email"
+                      autoComplete="current-password"
+                      required
+                      value={temporaryPassword}
+                      aria-invalid={Boolean(passwordError)}
+                      aria-describedby={passwordError ? "invite-temp-password-error" : undefined}
+                      onChange={(e) => { setTemporaryPassword(e.target.value); setPasswordError(null); }}
+                    />
                     {passwordError && <FieldError id="invite-temp-password-error" role="alert">{passwordError}</FieldError>}
                   </Field>
                   <Field>
                     <FieldLabel htmlFor="invite-new-password">New password</FieldLabel>
-                    <Input id="invite-new-password" className="pointer-coarse:min-h-11" autoComplete="new-password" required minLength={8} maxLength={128} type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+                    <PasswordInput
+                      id="invite-new-password"
+                      visibilityLabel="new password"
+                      placeholder="At least 8 characters"
+                      autoComplete="new-password"
+                      required
+                      minLength={8}
+                      maxLength={128}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                    />
                   </Field>
                 </FieldGroup>
                 <Button type="submit" className="pointer-coarse:min-h-11" disabled={busy} aria-busy={busy}>

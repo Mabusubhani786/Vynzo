@@ -113,6 +113,7 @@ function RoleForm({
             <FieldLabel htmlFor={id + "-name"}>Role name</FieldLabel>
             <Input
               id={id + "-name"}
+              placeholder="Content reviewer"
               name="name"
               defaultValue={role?.name}
               required

@@ -9,7 +9,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/password-input";
 import { changePassword } from "@/features/workspace/api.ts";
 import { useAppStore } from "@/store/app-store";
 
@@ -69,11 +69,28 @@ function RouteComponent() {
               <FieldGroup>
                 <Field>
                   <FieldLabel htmlFor="current-password">Current password</FieldLabel>
-                  <Input id="current-password" type="password" autoComplete="current-password" required value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
+                  <PasswordInput
+                    id="current-password"
+                    visibilityLabel="current password"
+                    placeholder="Enter your current password"
+                    autoComplete="current-password"
+                    required
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                  />
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="new-password">New password</FieldLabel>
-                  <Input id="new-password" type="password" autoComplete="new-password" required minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+                  <PasswordInput
+                    id="new-password"
+                    visibilityLabel="new password"
+                    placeholder="At least 8 characters"
+                    autoComplete="new-password"
+                    required
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                  />
                 </Field>
               </FieldGroup>
               <Button type="submit" disabled={busy} aria-busy={busy} className="w-fit">

@@ -70,6 +70,7 @@ export function InviteMemberForm({ workspaceId, roles, onInvited }: Props) {
           <FieldLabel htmlFor="invite-first-name">First name</FieldLabel>
           <Input
             id="invite-first-name"
+            placeholder="Jordan"
             required
             value={firstName}
             onChange={(event) => setFirstName(event.target.value)}
@@ -79,6 +80,7 @@ export function InviteMemberForm({ workspaceId, roles, onInvited }: Props) {
           <FieldLabel htmlFor="invite-last-name">Last name</FieldLabel>
           <Input
             id="invite-last-name"
+            placeholder="Lee"
             required
             value={lastName}
             onChange={(event) => setLastName(event.target.value)}
@@ -88,6 +90,7 @@ export function InviteMemberForm({ workspaceId, roles, onInvited }: Props) {
           <FieldLabel htmlFor="invite-email">Email</FieldLabel>
           <Input
             id="invite-email"
+            placeholder="jordan@example.com"
             type="email"
             required
             value={email}

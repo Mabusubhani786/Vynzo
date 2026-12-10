@@ -78,6 +78,7 @@ export function WorkspaceTeamSettings({
               <FieldLabel htmlFor={id + "-name"}>Team name</FieldLabel>
               <Input
                 id={id + "-name"}
+                placeholder="Product engineering"
                 name="name"
                 required
                 maxLength={150}
@@ -88,6 +89,7 @@ export function WorkspaceTeamSettings({
               <FieldLabel htmlFor={id + "-description"}>Description</FieldLabel>
               <Textarea
                 id={id + "-description"}
+                placeholder="Describe what this team owns"
                 name="description"
                 defaultValue={team?.description}
                 maxLength={5000}

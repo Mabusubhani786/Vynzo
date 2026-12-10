@@ -455,6 +455,7 @@ function ProjectProductivity({
                   <FieldLabel htmlFor={`${id}-view-name`}>View name</FieldLabel>
                   <Input
                     id={`${id}-view-name`}
+                    placeholder="My open tasks"
                     name="view-name"
                     value={name}
                     onChange={(event) => setName(event.target.value)}

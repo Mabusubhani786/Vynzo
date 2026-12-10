@@ -379,6 +379,7 @@ function MilestoneForm({
           <FieldLabel htmlFor={`${id}-name`}>Milestone name</FieldLabel>
           <Input
             id={`${id}-name`}
+            placeholder="Launch readiness review"
             name="name"
             defaultValue={milestone?.name ?? ""}
             autoComplete="off"
@@ -637,6 +638,7 @@ function HoursForm({
           <FieldLabel htmlFor={`${id}-hours`}>Hours</FieldLabel>
           <Input
             id={`${id}-hours`}
+            placeholder="8"
             name="hours"
             type="number"
             inputMode="numeric"

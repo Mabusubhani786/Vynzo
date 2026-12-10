@@ -263,6 +263,7 @@ function TaskProductivitySections({
                     </FieldLabel>
                     <Input
                       id={`${labelId}-subtask-title`}
+                      placeholder="Draft the release notes"
                       name="title"
                       autoComplete="off"
                       required
@@ -418,6 +419,7 @@ function TaskProductivitySections({
                   </FieldLabel>
                   <Input
                     id={`${labelId}-checklist-title`}
+                    placeholder="Check the mobile layout"
                     name="title"
                     autoComplete="off"
                     required

@@ -43,6 +43,7 @@ export function ProjectBoardSettings({
           <FieldLabel htmlFor={id + "-name"}>Board name</FieldLabel>
           <Input
             id={id + "-name"}
+            placeholder="Launch board"
             name="name"
             defaultValue={board?.name}
             required

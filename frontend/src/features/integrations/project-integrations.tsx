@@ -257,6 +257,7 @@ export function ProjectIntegrations({
                     <FieldLabel htmlFor={id + "-key"}>Key name</FieldLabel>
                     <Input
                       id={id + "-key"}
+                      placeholder="Reporting integration"
                       name="name"
                       required
                       maxLength={100}
@@ -445,6 +446,7 @@ export function ProjectIntegrations({
                     <FieldLabel htmlFor={id + "-title"}>Task title</FieldLabel>
                     <Input
                       id={id + "-title"}
+                      placeholder="Review the weekly metrics"
                       name="title"
                       required
                       maxLength={200}
@@ -488,6 +490,7 @@ export function ProjectIntegrations({
                     </FieldLabel>
                     <Input
                       id={id + "-interval"}
+                      placeholder="7"
                       name="interval"
                       type="number"
                       min={1}

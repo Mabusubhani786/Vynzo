@@ -63,6 +63,7 @@ export function ColumnSettings({
             <FieldLabel htmlFor={id + "-name"}>Column name</FieldLabel>
             <Input
               id={id + "-name"}
+              placeholder="Ready for review"
               name="name"
               required
               maxLength={150}

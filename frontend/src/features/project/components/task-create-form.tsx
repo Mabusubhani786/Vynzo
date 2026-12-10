@@ -166,6 +166,7 @@ export function TaskForm({
               <FieldLabel htmlFor={id + "-title"}>Title</FieldLabel>
               <Input
                 id={id + "-title"}
+                placeholder="Review the checkout flow"
                 name="title"
                 required
                 maxLength={250}
@@ -280,6 +281,7 @@ export function TaskForm({
               <FieldLabel htmlFor={id + "-labels"}>Labels</FieldLabel>
               <Textarea
                 id={id + "-labels"}
+                placeholder={"Design\nLaunch"}
                 name="labels"
                 rows={2}
                 aria-describedby={id + "-labels-help"}
@@ -296,6 +298,7 @@ export function TaskForm({
               <FieldLabel htmlFor={id + "-description"}>Description</FieldLabel>
               <Textarea
                 id={id + "-description"}
+                placeholder="Describe the work and what done looks like"
                 name="description"
                 maxLength={5000}
                 defaultValue={task?.description}

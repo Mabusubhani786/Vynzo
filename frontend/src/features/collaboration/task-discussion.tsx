@@ -160,6 +160,7 @@ export function TaskDiscussion({
             </FieldLabel>
             <Textarea
               id="comment-content"
+              placeholder="Share an update or ask a question"
               value={content}
               onChange={(event) => setContent(event.target.value)}
               required

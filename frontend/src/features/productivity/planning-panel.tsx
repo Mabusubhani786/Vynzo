@@ -400,6 +400,7 @@ function SprintForm({
           <FieldLabel htmlFor={`${id}-name`}>Sprint name</FieldLabel>
           <Input
             id={`${id}-name`}
+            placeholder="December release sprint"
             name="name"
             defaultValue={sprint?.name ?? ""}
             autoComplete="off"

@@ -76,6 +76,7 @@ export function ProjectForm(props: Props) {
           <FieldLabel htmlFor={id + "-name"}>Project name</FieldLabel>
           <Input
             id={id + "-name"}
+            placeholder="Website launch"
             name="name"
             required
             maxLength={150}
@@ -86,6 +87,7 @@ export function ProjectForm(props: Props) {
           <FieldLabel htmlFor={id + "-description"}>Description</FieldLabel>
           <Textarea
             id={id + "-description"}
+            placeholder="Summarize the goal and scope"
             name="description"
             maxLength={5000}
             defaultValue={project?.description}
@@ -119,6 +121,7 @@ export function ProjectForm(props: Props) {
                 </FieldLabel>
                 <Input
                   id={id + "-new-team"}
+                  placeholder="Product engineering"
                   name="team"
                   maxLength={150}
                   required

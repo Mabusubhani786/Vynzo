@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { PageHeading } from "@/components/page-heading";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
+import { PasswordInput } from "@/components/password-input";
 import { ApiError } from "@/lib/api.ts";
 import { useAuth } from "@/lib/auth.tsx";
 
@@ -110,40 +111,43 @@ export function AuthForm({ mode, returnTo }: { mode: "sign-in" | "sign-up"; retu
       ? [["form", formError]]
       : [];
 
-  const renderField = (field: FieldName, type: string, label: string, placeholder?: string) => (
-    <Field data-invalid={Boolean(fieldErrors[field])}>
-      <FieldLabel htmlFor={field}>{label}</FieldLabel>
-      <Input
-        id={field}
-        name={field}
-        type={type}
-        autoComplete={
-          field === "email"
-            ? "email"
-            : field === "name"
-              ? "name"
-              : isSignUp
-                ? "new-password"
-                : "current-password"
-        }
-        required
-        minLength={field === "password" ? 8 : undefined}
-        value={values[field]}
-        onChange={(event) => change(field, event.target.value)}
-        onBlur={() =>
-          setFieldErrors((current) => ({
-            ...current,
-            [field]: validateField(field, values[field]),
-          }))
-        }
-        aria-invalid={Boolean(fieldErrors[field])}
-        aria-describedby={fieldErrors[field] ? `${field}-error` : undefined}
-        placeholder={placeholder}
-        className="pointer-coarse:min-h-11"
-      />
-      <FieldError id={`${field}-error`}>{fieldErrors[field]}</FieldError>
-    </Field>
-  );
+  const renderField = (field: FieldName, type: string, label: string, placeholder: string) => {
+    const Control = field === "password" ? PasswordInput : Input;
+    return (
+      <Field data-invalid={Boolean(fieldErrors[field])}>
+        <FieldLabel htmlFor={field}>{label}</FieldLabel>
+        <Control
+          id={field}
+          name={field}
+          type={type}
+          autoComplete={
+            field === "email"
+              ? "email"
+              : field === "name"
+                ? "name"
+                : isSignUp
+                  ? "new-password"
+                  : "current-password"
+          }
+          required
+          minLength={field === "password" ? 8 : undefined}
+          value={values[field]}
+          onChange={(event) => change(field, event.target.value)}
+          onBlur={() =>
+            setFieldErrors((current) => ({
+              ...current,
+              [field]: validateField(field, values[field]),
+            }))
+          }
+          aria-invalid={Boolean(fieldErrors[field])}
+          aria-describedby={fieldErrors[field] ? `${field}-error` : undefined}
+          placeholder={placeholder}
+          className="pointer-coarse:min-h-11"
+        />
+        <FieldError id={`${field}-error`}>{fieldErrors[field]}</FieldError>
+      </Field>
+    );
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -182,9 +186,9 @@ export function AuthForm({ mode, returnTo }: { mode: "sign-in" | "sign-up"; retu
         ) : null}
 
         <FieldGroup>
-          {isSignUp ? renderField("name", "text", "Name", "John Doe") : null}
-          {renderField("email", "email", "Email", "m@example.com")}
-          {renderField("password", "password", "Password")}
+          {isSignUp ? renderField("name", "text", "Name", "Jordan Lee") : null}
+          {renderField("email", "email", "Email", "jordan@example.com")}
+          {renderField("password", "password", "Password", isSignUp ? "At least 8 characters" : "Enter your password")}
         </FieldGroup>
 
         <Button type="submit" size="default" disabled={busy} aria-busy={busy}>

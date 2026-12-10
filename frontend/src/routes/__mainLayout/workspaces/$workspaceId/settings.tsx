@@ -108,8 +108,8 @@ function EditWorkspace({ workspace, image }: { workspace: Workspace; image: stri
       <WorkspaceImage workspaceId={workspace.workspace_id} image={image} editable onSaved={() => router.invalidate()} />
       <form onSubmit={submit} className="flex flex-col items-start gap-4">
         <FieldGroup>
-          <Field><FieldLabel htmlFor="workspace-name">Name</FieldLabel><Input id="workspace-name" name="name" defaultValue={workspace.name} required maxLength={100} /></Field>
-          <Field><FieldLabel htmlFor="workspace-description">Description</FieldLabel><Textarea id="workspace-description" name="description" defaultValue={workspace.description ?? ""} maxLength={500} /></Field>
+          <Field><FieldLabel htmlFor="workspace-name">Name</FieldLabel><Input id="workspace-name" placeholder="Product team" name="name" defaultValue={workspace.name} required maxLength={100} /></Field>
+          <Field><FieldLabel htmlFor="workspace-description">Description</FieldLabel><Textarea id="workspace-description" placeholder="Describe what this workspace is for" name="description" defaultValue={workspace.description ?? ""} maxLength={500} /></Field>
         </FieldGroup>
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
         {saved && <p role="status" className="text-sm text-muted-foreground">Workspace settings saved.</p>}
