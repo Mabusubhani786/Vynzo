@@ -70,7 +70,7 @@ Each status is paired with a text label (and an icon where space allows). Soft b
 - Rendering was not measured in a browser here — treat contrast as a target to verify visually.
 
 ### Typography / spacing / radius / motion
-- Inter Variable; sizes 12 (meta), 14 (body), 18 (card/panel title), 24 (page title), 28 (hero only).
+- Inter Variable with a shared rem-based scale. Short labels are 12px, compact controls are 12.5px, and default body text is 13.5px at the default browser font size. Section headings are 15–17px, and page headings are 22–26px. Editable touch fields use 16px.
 - 4px rhythm: 4/8/12/16/24/32/48.
 - Radius 6–10px controls/cards; 12px sheets.
 - Motion 120–180ms ease-out; `@media (prefers-reduced-motion: reduce)` disables non-essential transitions.

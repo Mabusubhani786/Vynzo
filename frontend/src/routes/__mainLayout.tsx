@@ -50,7 +50,6 @@ import {
   SidebarMenuItem,
   SidebarProvider,
   SidebarRail,
-  SidebarSeparator,
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
@@ -92,11 +91,11 @@ function RouteComponent() {
         Skip to content
       </a>
       <AppSidebar />
-      <SidebarInset className="h-dvh min-h-0 min-w-0 overflow-hidden bg-background">
+      <SidebarInset className="vynzo-app-shell h-dvh min-h-0 min-w-0 overflow-hidden bg-background">
         <LayoutHeader />
         <div
           id="main-content"
-          className="min-h-0 min-w-0 flex-1 overflow-y-auto p-2"
+          className="vynzo-content-scroll min-h-0 min-w-0 flex-1 overflow-y-auto"
           tabIndex={-1}
         >
           <div className="vynzo-app-content">
@@ -121,7 +120,7 @@ function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="px-3 py-4">
+      <SidebarHeader className="vynzo-shell-header justify-center border-sidebar-border px-3 py-0">
         <SidebarMenu>
           <SidebarMenuItem className="group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center">
             <Link
@@ -141,7 +140,6 @@ function AppSidebar() {
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
-      <SidebarSeparator className="mx-0" />
       <SidebarContent className="py-2">
         <SidebarLinks label="Navigation" links={accountLinks} />
         {workspace ? (
@@ -344,7 +342,7 @@ function LayoutHeader() {
   const navigate = useNavigate();
   const dashboard = pathname === "/home" || pathname === "/";
   return (
-    <header className="flex min-h-16 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border bg-card px-4 py-2 sm:px-8 lg:px-10">
+    <header className="vynzo-shell-header vynzo-content-header flex flex-wrap items-center gap-x-2 gap-y-1 border-border bg-card py-2 md:flex-nowrap">
       <SidebarTrigger className="size-11 sm:size-9" />
       <div className="min-w-0 flex-1">
         <Breadcrumb>

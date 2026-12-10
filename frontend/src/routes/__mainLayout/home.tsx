@@ -83,7 +83,7 @@ function MetricSummary({ data }: { data: Dashboard }) {
           <Icon className="hidden size-5 shrink-0 text-muted-foreground sm:block xl:size-6" aria-hidden="true" />
           <div className="min-w-0">
             <dt className="text-sm text-muted-foreground">{label}</dt>
-            <dd className="mt-1 break-words text-[1.625rem] leading-none font-semibold tracking-tight tabular-nums">{value}</dd>
+            <dd className="mt-1 break-words text-3xl leading-none font-semibold tracking-tight tabular-nums">{value}</dd>
           </div>
         </div>
       ))}
