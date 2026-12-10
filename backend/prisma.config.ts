@@ -2,9 +2,8 @@ import "dotenv/config";
 import { defineConfig } from "prisma/config";
 
 const buildUrl = (): string | undefined => {
-  if (process.env.DATABASE_URL || process.env.MONGODB_URI) {
-    return process.env.DATABASE_URL ?? process.env.MONGODB_URI;
-  }
+  const configuredUrl = process.env.DATABASE_URL || process.env.MONGODB_URI;
+  if (configuredUrl) return configuredUrl;
 
   const { DB_USER, DB_PASSWORD, DB_HOST, DB_NAME, DB_OPTIONS } = process.env;
   if (!DB_USER || !DB_PASSWORD || !DB_HOST || !DB_NAME) return undefined;
