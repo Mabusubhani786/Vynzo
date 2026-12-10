@@ -16,8 +16,9 @@ import { menuLinkOptions, menuLinks } from "@/config/menu";
 import { useWorkspaceMenu } from "@/features/workspace/use-workspace-menu";
 import { useWorkspaces } from "@/features/workspace/context";
 import { useAppStore } from "@/store/app-store";
+import { cn } from "@/lib/utils";
 
-export function PageSearch() {
+export function PageSearch({ triggerClassName }: { triggerClassName?: string }) {
   const [open, setOpen] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const member = useAppStore((store) => store.member);
@@ -48,7 +49,7 @@ export function PageSearch() {
           type="button"
           variant="outline"
           aria-label="Search"
-          className="min-w-0 justify-start sm:w-40"
+          className={cn("min-w-0 justify-start sm:w-40", triggerClassName)}
         >
           <Search data-icon="inline-start" aria-hidden="true" />
           <span className="max-[359px]:sr-only">Search</span>

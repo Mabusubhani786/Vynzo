@@ -461,6 +461,22 @@
   }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .vynzo-sign-in-preview-card {
+    --preview-start: calc(-100% - var(--preview-gap));
+    animation: vynzo-sign-in-preview-move 560ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .vynzo-sign-in-preview-card:dir(rtl) {
+    --preview-start: calc(100% + var(--preview-gap));
+  }
+}
+
+@keyframes vynzo-sign-in-preview-move {
+  from {
+    transform: translateX(var(--preview-start)) rotate(-3deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
