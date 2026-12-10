@@ -1,59 +1,106 @@
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { z } from "zod";
 import "../../prisma.config.ts";
 import { connectPrisma, disconnectPrisma, getPrisma } from "../../src/infrastructure/db/prisma.ts";
 import { listCollections } from "../../src/infrastructure/db/mongo-commands.ts";
+import { customIndexes } from "./custom-indexes.ts";
 
 const legacyCollections = ["user", "user_auth_token", "user_notification"];
+const prisma = createRequire(import.meta.url).resolve("prisma/build/index.js");
+const schema = "prisma/schema.prisma";
+const additions = /^\s*\[\+\]/m;
+const removals = /^\s*\[-\]/m;
+const indexNames = z.array(z.object({ name: z.string() }));
+const run = (...args: string[]) => spawnSync(process.execPath, [prisma, ...args], { encoding: "utf8" });
 
-async function checkMemberCollections() {
+function compare(target: string) {
+  const diff = run("migrate", "diff", "--from-schema-datasource", schema, "--to-schema-datamodel", target, "--exit-code");
+  if (diff.status !== 0 && diff.status !== 2) {
+    throw new PushError("Prisma could not compare the configured database with its schema.");
+  }
+  return diff.stdout;
+}
+
+async function retainCustomIndexes() {
+  const client = getPrisma();
+  const options = { pipeline: [{ $indexStats: {} }, { $project: { name: 1 } }] };
+  const indexStats = {
+    member: () => client.member.aggregateRaw(options),
+    project_event_outbox: () => client.projectEventOutbox.aggregateRaw(options),
+    webhook_delivery: () => client.webhookDelivery.aggregateRaw(options),
+  };
+  const collections = await listCollections(client, { name: { $in: Object.keys(indexStats) } });
+  let source = readFileSync(schema, "utf8");
+  for (const collection of Object.keys(indexStats) as Array<keyof typeof indexStats>) {
+    if (!collections.some(({ name }) => name === collection)) continue;
+    const existing = new Set(indexNames.parse(await indexStats[collection]()).map(({ name }) => name));
+    source = source.replace(/^model\s+\w+\s*\{[\s\S]*?^\}/gm, (model) => {
+      if (!model.includes(`@@map("${collection}")`)) return model;
+      // Prisma 6 compares keys and uniqueness for these indexes but cannot represent their sparse or TTL options.
+      // Include only indexes that already exist, and use this schema solely for diff and push.
+      const indexes = customIndexes[collection].flatMap((index) => {
+        if (!existing.has(index.name) || new RegExp(`\\bmap\\s*:\\s*"${index.name}"`).test(model)) return [];
+        const attribute = "unique" in index && index.unique ? "unique" : "index";
+        return [`  @@${attribute}([${Object.keys(index.key).join(", ")}], map: "${index.name}")`];
+      });
+      return indexes.length ? `${model.slice(0, -1)}${indexes.join("\n")}\n}` : model;
+    });
+  }
+  return source;
+}
+
+function push(target: string, diff: string) {
+  if (removals.test(diff)) {
+    console.error(diff.trim());
+    throw new PushError("Prisma push stopped because this diff includes removals. Review the indexes before applying changes.");
+  }
+  const result = run("db", "push", "--schema", target, "--skip-generate");
+  if (result.status !== 0) {
+    const code = result.stderr.match(/\bP\d{4}\b/)?.[0];
+    throw new PushError(`Prisma push failed. Check the connection or conflicting indexes.${code ? ` (${code})` : ""}`);
+  }
+  console.log(result.stdout.trim());
+}
+
+async function main() {
   const uri = process.env.DATABASE_URL;
-  if (!uri) return false;
+  if (!uri) throw new PushError("Configure a MongoDB connection string before pushing the Prisma schema.");
   await connectPrisma(uri);
   try {
-    const collections = await listCollections(getPrisma(), { name: { $in: legacyCollections } });
-    return collections.length > 0;
+    const legacy = await listCollections(getPrisma(), { name: { $in: legacyCollections } });
+    if (legacy.length) {
+      throw new PushError("Migrate the existing member collections with node --import tsx scripts/maintenance/migrate-member-names.ts before setup.");
+    }
+    const diff = compare(schema);
+    if (!additions.test(diff)) {
+      console.log("No Prisma collections or indexes need to be added.");
+      return;
+    }
+    if (!removals.test(diff)) {
+      push(schema, diff);
+      return;
+    }
+
+    const source = await retainCustomIndexes();
+    const directory = mkdtempSync(join(tmpdir(), "vynzo-prisma-push-"));
+    try {
+      const target = join(directory, "schema.prisma");
+      writeFileSync(target, source);
+      push(target, compare(target));
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   } finally {
     await disconnectPrisma();
   }
 }
 
-try {
-  if (await checkMemberCollections()) {
-    console.error("Migrate the existing member collections with node --import tsx scripts/maintenance/migrate-member-names.ts before setup.");
-    process.exit(1);
-  }
-} catch (error: unknown) {
-  console.error("Could not check the configured MongoDB collections.", error instanceof Error ? error.name : "");
-  process.exit(1);
-}
-
-const prisma = createRequire(import.meta.url).resolve("prisma/build/index.js");
-const schema = "prisma/schema.prisma";
-const run = (...args: string[]) =>
-  spawnSync(process.execPath, [prisma, ...args], { encoding: "utf8" });
-
-const diff = run(
-  "migrate", "diff", "--from-schema-datasource", schema,
-  "--to-schema-datamodel", schema, "--exit-code",
-);
-
-if (diff.status !== 0 && diff.status !== 2) {
-  console.error("Prisma could not compare the configured database with its schema.");
+class PushError extends Error {}
+main().catch((error: unknown) => {
+  console.error(error instanceof PushError ? error.message : "Could not push the configured MongoDB schema.");
   process.exitCode = 1;
-} else if (!/^\s*\[\+\]/m.test(diff.stdout)) {
-  console.log("No Prisma collections or indexes need to be added.");
-} else if (/^\s*\[-\]/m.test(diff.stdout)) {
-  console.error(diff.stdout.trim());
-  console.error("Prisma push stopped because this diff includes removals. Review the indexes before applying changes.");
-  process.exitCode = 1;
-} else {
-  const push = run("db", "push", "--schema", schema, "--skip-generate");
-  if (push.status === 0) {
-    console.log(push.stdout.trim());
-  } else {
-    const code = push.stderr.match(/\bP\d{4}\b/)?.[0];
-    console.error("Prisma push failed. Check the connection or conflicting indexes.", code ?? "");
-    process.exitCode = 1;
-  }
-}
+});

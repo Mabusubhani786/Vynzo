@@ -59,9 +59,17 @@ npm run prisma:setup
 npm run db:seed
 ```
 
-The backend already includes `prisma/schema.prisma` and `prisma.config.ts`. Use `npm exec -- prisma --version` to check the pinned CLI and `npm exec -- prisma generate` to regenerate the client. The backend build also generates the client.
+The backend already includes `prisma/schema.prisma` and `prisma.config.ts`. Use `npm exec -- prisma --version` to check the pinned CLI.
 
-`prisma:setup` checks collection mappings, validates the schema, generates Prisma Client, applies guarded additive schema changes, and installs the custom indexes through Prisma. The schema defines standard indexes. The setup script defines sparse member indexes, partial role indexes, and the webhook and outbox retention indexes. Use `npm run db:seed -- --roles-only` on shared databases. See the [backend script guide](../backend/scripts/README.md).
+### Add a collection or update the Prisma schema
+
+1. Edit `backend/prisma/schema.prisma`. For a new model, declare the MongoDB document ID as `id String @id @default(auto()) @map("_id") @db.ObjectId` and use `@@map("collection_name")` to name the collection.
+2. From `backend/`, run `npm run db:push`. It checks collection mappings, validates the schema, generates Prisma Client, and applies additive changes to the configured MongoDB database. The push preserves the project's custom indexes. Review any other removals separately.
+3. Use `npm run prisma:generate` when you only need to refresh the local client and `npm run prisma:validate` when you want to validate the schema with the configured connection string. The backend build also generates the client.
+
+Existing MongoDB documents keep their field values during a schema push. Use a separate data migration when a schema change requires updating those documents. [Prisma MongoDB connector](https://www.prisma.io/docs/orm/v6/overview/databases/mongodb#how-to-migrate-existing-data-to-match-your-prisma-schema)
+
+`prisma:setup` runs `db:push` and installs the custom sparse member indexes, partial role indexes, and webhook and outbox retention indexes. Use `npm run db:seed -- --roles-only` on shared databases. See the [backend script guide](../backend/scripts/README.md).
 
 ### Prisma-only cutover design
 

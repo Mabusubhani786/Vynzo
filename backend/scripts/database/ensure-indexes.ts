@@ -1,30 +1,7 @@
-import type { Prisma } from "@prisma/client";
 import { buildMongoUri, prismaSetupUri } from "../../src/infrastructure/db/mongo-uri.ts";
 import { connectPrisma, disconnectPrisma, getPrisma } from "../../src/infrastructure/db/prisma.ts";
 import { logger } from "../../src/shared/utils/logger.ts";
-
-// Prisma's MongoDB schema cannot declare sparse, partial, or TTL options.
-const customIndexes: Record<string, Prisma.InputJsonObject[]> = {
-  member: [
-    { name: "member_id_1", key: { member_id: 1 }, sparse: true, unique: true },
-    { name: "email_1", key: { email: 1 }, sparse: true, unique: true },
-    { name: "member_name_1", key: { member_name: 1 }, sparse: true, unique: true },
-    { name: "workspace_id_1", key: { workspace_id: 1 }, sparse: true },
-  ],
-  role: [
-    { name: "app_name_1_code_1", key: { app_name: 1, code: 1 }, unique: true,
-      partialFilterExpression: { code: { $exists: true } } },
-    { name: "app_name_1_id_1", key: { app_name: 1, id: 1 }, unique: true,
-      partialFilterExpression: { id: { $type: "number" } } },
-  ],
-  project_event_outbox: [
-    { name: "notice_next_at_1", key: { notice_next_at: 1 }, sparse: true },
-    { name: "purge_at_1", key: { purge_at: 1 }, expireAfterSeconds: 0 },
-  ],
-  webhook_delivery: [
-    { name: "purge_at_1", key: { purge_at: 1 }, expireAfterSeconds: 0 },
-  ],
-};
+import { customIndexes } from "./custom-indexes.ts";
 
 async function main() {
   const uri = process.argv[2] === "--prisma-target" ? prismaSetupUri() : buildMongoUri();

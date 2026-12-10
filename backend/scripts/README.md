@@ -6,13 +6,17 @@ Run these commands from `backend/`.
 |---|---|
 | Daily development | `npm run dev` |
 | Verify a backend change | `npm run verify` |
-| Set up Prisma or change its schema | `npm run prisma:setup` |
+| Initialize a database and install custom indexes | `npm run prisma:setup` |
+| Apply new collections or indexes from the Prisma schema | `npm run db:push` |
+| Validate the Prisma schema and connection configuration | `npm run prisma:validate` |
+| Regenerate Prisma Client | `npm run prisma:generate` |
+| Check collection mappings and MongoDB IDs | `npm run db:check` |
 | Update the exported API contract after a route change | `npm run openapi:generate` |
 | Load all development seeds | `npm run db:seed` |
 
-`verify` runs the TypeScript build, Vitest, OpenAPI drift check, and collection mapping check. Set `VYNZO_TEST_MONGODB_URI` to a disposable replica set to include the database integration tests. `prisma:setup` checks collection mappings, validates the schema, applies guarded schema changes, sets up indexes, and generates the client.
+`verify` runs the collection mapping check, TypeScript build, Vitest, and OpenAPI drift check. Set `VYNZO_TEST_MONGODB_URI` to a disposable replica set to include the database integration tests. The build also generates Prisma Client.
 
-The schema push uses Prisma’s datasource and reviews the diff before writing. It applies additions when the diff has no removals. Prisma Client installs sparse, partial, and TTL indexes through MongoDB commands. If the diff contains only extra runtime indexes, the command leaves them in place and reports that there are no additions.
+`db:push` checks collection mappings, validates the schema, generates Prisma Client, and applies a guarded schema push. It uses `DATABASE_URL` first, then `MONGODB_URI` or the `DB_*` settings. The push preserves the project's existing custom indexes and stops if applying additions would remove other indexes. `prisma:setup` also installs missing sparse, partial, and TTL indexes on the same database.
 
 ## Explicit database operations
 
@@ -29,5 +33,5 @@ Maintenance commands default to read-only mode. After verifying the target, pass
 
 - `checks/` validates model mappings.
 - `openapi/` checks and regenerates the API contract.
-- `database/` contains explicit index and seed commands.
+- `database/` contains schema push, index setup, and seed commands.
 - `maintenance/` contains guarded legacy data updates.

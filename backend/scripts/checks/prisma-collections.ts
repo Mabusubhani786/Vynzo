@@ -30,18 +30,17 @@ const invalidIds = prismaModels.filter(({ idFields }) => {
 });
 
 const missing = mongooseCollections.filter((name) => !prismaCollections.includes(name));
-const extra = prismaCollections.filter((name) => !mongooseCollections.includes(name));
+const unmapped = prismaModels.filter(({ collection }) => !collection);
 const duplicateMappings = [...new Set(
-  prismaCollections.filter((name, index) => prismaCollections.indexOf(name) !== index),
+  prismaCollections.filter((name, index) => name && prismaCollections.indexOf(name) !== index),
 )];
 
-if (missing.length || extra.length || invalidIds.length || duplicateMappings.length) {
+if (missing.length || unmapped.length || invalidIds.length || duplicateMappings.length) {
   if (missing.length) {
     console.error(`Missing Prisma models for collections: ${missing.join(", ")}`);
   }
-  if (extra.length) {
-    const unmapped = prismaModels.filter(({ collection }) => !mongooseCollections.includes(collection));
-    console.error(`Prisma models without a Mongoose collection: ${unmapped.map(({ name }) => name).join(", ")}`);
+  if (unmapped.length) {
+    console.error(`Prisma models without a collection name in @@map: ${unmapped.map(({ name }) => name).join(", ")}`);
   }
   if (invalidIds.length) {
     console.error(`Prisma models must expose MongoDB ObjectId as id: ${invalidIds.map(({ name }) => name).join(", ")}`);
@@ -52,4 +51,4 @@ if (missing.length || extra.length || invalidIds.length || duplicateMappings.len
   process.exit(1);
 }
 
-console.log(`All ${mongooseCollections.length} collections are mapped and expose their primary key as id in Prisma`);
+console.log(`All ${prismaModels.length} Prisma models map to collections and expose their primary key as id`);
